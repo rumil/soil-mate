@@ -1,22 +1,112 @@
-"""The Soil Mate integration.
-
-M0 skeleton: sets up and unloads the main config entry. Plants (subentries), entities and
-services arrive in M1.
-"""
+"""The Soil Mate integration."""
 
 from __future__ import annotations
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+import logging
+from dataclasses import dataclass
 
-type SoilMateConfigEntry = ConfigEntry[None]
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_AREA_ID, DOMAIN
+from .coordinator import PlantCoordinator
+from .issues import async_check_issues
+from .knowledge.library import Library
+from .manager import SoilMateManager
+from .services import async_setup_services
+from .store import KnowledgeCache, SoilMateStore
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.SENSOR,
+    Platform.TODO,
+]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+@dataclass
+class SoilMateData:
+    manager: SoilMateManager
+
+
+type SoilMateConfigEntry = ConfigEntry[SoilMateData]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register services once (they validate the entry on each call)."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> bool:
-    """Set up Soil Mate from a config entry."""
+    """Load stored data, sync sensor assignments and start one coordinator per plant."""
+    store = SoilMateStore(hass, entry.entry_id)
+    knowledge = KnowledgeCache(hass, entry.entry_id)
+    await store.async_load()
+    await knowledge.async_load()
+    library = await hass.async_add_executor_job(Library.load)
+    manager = SoilMateManager(hass, entry, store, knowledge, library)
+    manager.async_sync_plants(dt_util.utcnow())
+
+    for plant_id in manager.plants():
+        coordinator = PlantCoordinator(hass, manager, plant_id)
+        await coordinator.async_config_entry_first_refresh()
+        entry.async_on_unload(coordinator.async_add_listener(manager.async_coordinator_updated))
+        manager.coordinators[plant_id] = coordinator
+
+    entry.runtime_data = SoilMateData(manager)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _async_sync_devices(hass, entry, manager)
+    async_check_issues(hass, manager)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
+
+
+def _async_sync_devices(
+    hass: HomeAssistant, entry: SoilMateConfigEntry, manager: SoilMateManager
+) -> None:
+    """Apply area and archive state to plant devices (decision D-009)."""
+    registry = dr.async_get(hass)
+    for plant_id, plant in manager.plants().items():
+        device = registry.async_get_device_by_identifier((DOMAIN, plant_id), entry.entry_id)
+        if device is None:
+            continue
+        subentry = entry.subentries[plant_id]
+        changes: dict[str, object] = {}
+        if plant.archived and device.disabled_by is None:
+            changes["disabled_by"] = dr.DeviceEntryDisabler.INTEGRATION
+        elif not plant.archived and device.disabled_by is dr.DeviceEntryDisabler.INTEGRATION:
+            changes["disabled_by"] = None
+        area_id = subentry.data.get(CONF_AREA_ID)
+        if area_id and device.area_id != area_id:
+            changes["area_id"] = area_id
+        if changes:
+            registry.async_update_device(device.id, **changes)  # type: ignore[arg-type]
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: SoilMateConfigEntry) -> None:
+    """Plants were added, changed or removed: reload."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> bool:
-    """Unload a config entry."""
-    return True
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        manager = entry.runtime_data.manager
+        await manager.store.async_save()
+        await manager.knowledge.async_save()
+    return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> None:
+    """The integration was deleted: remove its stored data."""
+    await SoilMateStore(hass, entry.entry_id).async_remove()
+    await KnowledgeCache(hass, entry.entry_id).async_remove()

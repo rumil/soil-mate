@@ -1,0 +1,28 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {"default": "mdi:sprout"},
+      "last_watered": {"default": "mdi:watering-can"},
+      "last_fertilized": {"default": "mdi:bottle-tonic"},
+      "learning_status": {"default": "mdi:school"},
+      "tasks_today": {"default": "mdi:clipboard-list"}
+    },
+    "binary_sensor": {
+      "needs_attention": {"default": "mdi:sprout-outline", "state": {"on": "mdi:alert-circle"}}
+    },
+    "button": {
+      "mark_watered": {"default": "mdi:watering-can-outline"},
+      "mark_fertilized": {"default": "mdi:bottle-tonic-plus"}
+    },
+    "todo": {
+      "tasks": {"default": "mdi:format-list-checks"}
+    }
+  },
+  "services": {
+    "record_event": {"service": "mdi:note-plus"},
+    "update_event": {"service": "mdi:note-edit"},
+    "delete_event": {"service": "mdi:note-remove"},
+    "snooze_task": {"service": "mdi:alarm-snooze"},
+    "get_status": {"service": "mdi:clipboard-text-search"}
+  }
+}

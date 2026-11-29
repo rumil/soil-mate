@@ -1,12 +1,166 @@
-"""Config flow for Soil Mate."""
+"""Config flow: one main entry with global options, one subentry per plant."""
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Mapping
 from typing import Any
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+import probatio
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    ConfigSubentryFlow,
+    OptionsFlow,
+    SubentryFlowResult,
+)
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import (
+    CONF_ARCHIVED,
+    CONF_AREA_ID,
+    CONF_CHECK_UNASSIGNED,
+    CONF_EXTERNAL_ACCEPTED,
+    CONF_GBIF_KEY,
+    CONF_MANUAL_THRESHOLD,
+    CONF_OPB_CLIENT_ID,
+    CONF_OPB_CLIENT_SECRET,
+    CONF_OVERRIDES,
+    CONF_SCIENTIFIC_NAME,
+    CONF_SENSORS,
+    CONF_SPECIES_ID,
+    CONF_STALE_HOURS,
+    DEFAULT_STALE_HOURS,
+    DOMAIN,
+    MIRRORING_PLATFORMS,
+    SUBENTRY_PLANT,
+)
+from .core.assignments import Role
+from .core.profile import ProfileError, Sensitivity, WateringStyle, validate_overrides
+from .knowledge.gbif import GbifError, match_name
+from .knowledge.library import Library
+from .knowledge.openplantbook import (
+    OpenPlantbookAuthError,
+    OpenPlantbookClient,
+    OpenPlantbookError,
+    best_pid,
+)
+from .knowledge.resolver import plant_profile
+
+_LOGGER = logging.getLogger(__name__)
+
+CONF_NAME = "name"
+CONF_QUERY = "species_query"
+CONF_SPECIES = "species"
+CONF_DEVICE = "device"
+CONF_ALLOW_SHARED = "allow_shared"
+CUSTOM_SPECIES = "custom"
+
+# Device class (or unit) of a sensor entity → role. Never matched by entity names.
+DEVICE_CLASS_ROLES: Mapping[str, Role] = {
+    "moisture": Role.SOIL_MOISTURE,
+    "conductivity": Role.CONDUCTIVITY,
+    "temperature": Role.SOIL_TEMPERATURE,
+    "illuminance": Role.ILLUMINANCE,
+    "battery": Role.BATTERY,
+}
+UNIT_ROLES: Mapping[str, Role] = {
+    "µS/cm": Role.CONDUCTIVITY,
+    "μS/cm": Role.CONDUCTIVITY,
+    "lx": Role.ILLUMINANCE,
+}
+ROLE_FILTERS: Mapping[Role, selector.EntityWithDeviceFilterSelectorConfig] = {
+    Role.SOIL_MOISTURE: {"domain": "sensor", "device_class": "moisture"},
+    Role.CONDUCTIVITY: {"domain": "sensor", "device_class": "conductivity"},
+    Role.SOIL_TEMPERATURE: {"domain": "sensor", "device_class": "temperature"},
+    Role.ILLUMINANCE: {"domain": "sensor", "device_class": "illuminance"},
+    Role.BATTERY: {"domain": "sensor", "device_class": "battery"},
+    Role.AIR_HUMIDITY: {"domain": "sensor", "device_class": "humidity"},
+    Role.AIR_TEMPERATURE: {"domain": "sensor", "device_class": "temperature"},
+}
+OVERRIDE_FIELDS = (
+    "watering_style",
+    "overwatering_sensitivity",
+    "air_humidity_min",
+    "temperature_min",
+    "temperature_max",
+)
+
+
+def _entity_role(entry: er.RegistryEntry, hass: HomeAssistant) -> Role | None:
+    device_class = entry.device_class or entry.original_device_class
+    if device_class and device_class in DEVICE_CLASS_ROLES:
+        return DEVICE_CLASS_ROLES[device_class]
+    state = hass.states.get(entry.entity_id)
+    unit = entry.unit_of_measurement or (
+        state.attributes.get("unit_of_measurement") if state else None
+    )
+    return UNIT_ROLES.get(unit) if unit else None
+
+
+def suggest_device_sensors(hass: HomeAssistant, device_id: str) -> dict[Role, str]:
+    """Map a plant sensor device's entities to roles by device class and unit."""
+    found: dict[Role, str] = {}
+    for entry in sorted(
+        er.async_entries_for_device(er.async_get(hass), device_id), key=lambda e: e.entity_id
+    ):
+        if entry.domain != Platform.SENSOR or entry.disabled_by is not None:
+            continue
+        if (role := _entity_role(entry, hass)) is not None:
+            found.setdefault(role, entry.entity_id)
+    return found
+
+
+def suggest_air_sensors(
+    hass: HomeAssistant, area_id: str | None, exclude_device: str | None
+) -> dict[Role, str]:
+    """Air humidity/temperature sensors in the plant's area (a suggestion only)."""
+    if not area_id:
+        return {}
+    registry = er.async_get(hass)
+    devices = dr.async_get(hass)
+    found: dict[Role, str] = {}
+    for entry in sorted(registry.entities.values(), key=lambda e: e.entity_id):
+        if (
+            entry.domain != Platform.SENSOR
+            or entry.platform in MIRRORING_PLATFORMS
+            or entry.disabled_by
+        ):
+            continue
+        if entry.device_id and entry.device_id == exclude_device:
+            continue
+        device = devices.async_get(entry.device_id) if entry.device_id else None
+        if (entry.area_id or (device.area_id if device else None)) != area_id:
+            continue
+        device_class = entry.device_class or entry.original_device_class
+        role = {"humidity": Role.AIR_HUMIDITY, "temperature": Role.AIR_TEMPERATURE}.get(
+            device_class or ""
+        )
+        if role and (
+            device is None or not suggest_device_sensors(hass, device.id).get(Role.SOIL_MOISTURE)
+        ):
+            found.setdefault(role, entry.entity_id)
+    return found
+
+
+def _sensor_schema() -> probatio.Schema:
+    fields: dict[Any, Any] = {}
+    for role in Role:
+        fields[probatio.Optional(role.value)] = selector.EntitySelector(
+            selector.EntitySelectorConfig(filter=ROLE_FILTERS[role])
+        )
+    fields[probatio.Optional(CONF_AREA_ID)] = selector.AreaSelector()
+    fields[probatio.Optional(CONF_ALLOW_SHARED, default=False)] = selector.BooleanSelector()
+    return probatio.Schema(fields)
 
 
 class SoilMateConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -16,7 +170,393 @@ class SoilMateConfigFlow(ConfigFlow, domain=DOMAIN):
     MINOR_VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Confirm adding the integration."""
         if user_input is not None:
-            return self.async_create_entry(title="Soil Mate", data={})
+            return self.async_create_entry(
+                title="Soil Mate",
+                data={},
+                options={CONF_STALE_HOURS: DEFAULT_STALE_HOURS, CONF_CHECK_UNASSIGNED: True},
+            )
         return self.async_show_form(step_id="user")
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return SoilMateOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        return {SUBENTRY_PLANT: PlantSubentryFlow}
+
+
+class SoilMateOptionsFlow(OptionsFlow):
+    """Global settings."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            client_id = (user_input.get(CONF_OPB_CLIENT_ID) or "").strip()
+            secret = (user_input.get(CONF_OPB_CLIENT_SECRET) or "").strip()
+            if bool(client_id) != bool(secret):
+                errors["base"] = "openplantbook_incomplete"
+            elif client_id:
+                client = OpenPlantbookClient(async_get_clientsession(self.hass), client_id, secret)
+                try:
+                    await client.validate(dt_util.utcnow())
+                except OpenPlantbookAuthError:
+                    errors["base"] = "openplantbook_auth"
+                except OpenPlantbookError:
+                    errors["base"] = "openplantbook_unreachable"
+            if not errors:
+                return self.async_create_entry(
+                    data={
+                        CONF_STALE_HOURS: int(user_input[CONF_STALE_HOURS]),
+                        CONF_CHECK_UNASSIGNED: bool(user_input[CONF_CHECK_UNASSIGNED]),
+                        CONF_OPB_CLIENT_ID: client_id,
+                        CONF_OPB_CLIENT_SECRET: secret,
+                    }
+                )
+        schema = probatio.Schema(
+            {
+                probatio.Required(CONF_STALE_HOURS): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=1, max=72, step=1, unit_of_measurement="h")
+                ),
+                probatio.Required(CONF_CHECK_UNASSIGNED): selector.BooleanSelector(),
+                probatio.Optional(CONF_OPB_CLIENT_ID): selector.TextSelector(),
+                probatio.Optional(CONF_OPB_CLIENT_SECRET): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                ),
+            }
+        )
+        current = {
+            CONF_STALE_HOURS: DEFAULT_STALE_HOURS,
+            CONF_CHECK_UNASSIGNED: True,
+        } | dict(self.config_entry.options)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or current),
+            errors=errors,
+        )
+
+
+class PlantSubentryFlow(ConfigSubentryFlow):
+    """Add or reconfigure a plant."""
+
+    def __init__(self) -> None:
+        self._data: dict[str, Any] = {}
+        self._name: str = ""
+        self._query: str = ""
+        self._options: dict[str, tuple[str | None, str | None, int | None]] = {}
+        self._device_id: str | None = None
+
+    # ----- helpers -----------------------------------------------------------------------
+
+    async def _library(self) -> Library:
+        entry = self._get_entry()
+        runtime = getattr(entry, "runtime_data", None)
+        if runtime is not None:
+            return runtime.manager.library  # type: ignore[no-any-return]
+        return await self.hass.async_add_executor_job(Library.load)
+
+    def _other_plants_sensor(self, entity_id: str, exclude: str | None) -> str | None:
+        """Name of an active plant (other than ``exclude``) already using this soil sensor."""
+        for subentry in self._get_entry().get_subentries_of_type(SUBENTRY_PLANT):
+            if subentry.subentry_id == exclude or subentry.data.get(CONF_ARCHIVED):
+                continue
+            if (subentry.data.get(CONF_SENSORS) or {}).get(Role.SOIL_MOISTURE.value) == entity_id:
+                return subentry.title
+        return None
+
+    async def _fetch_external(self, scientific_name: str) -> None:
+        """Cache OpenPlantbook data for a species outside the library (optional)."""
+        entry = self._get_entry()
+        client_id = entry.options.get(CONF_OPB_CLIENT_ID)
+        secret = entry.options.get(CONF_OPB_CLIENT_SECRET)
+        runtime = getattr(entry, "runtime_data", None)
+        if not client_id or not secret or runtime is None:
+            return
+        client = OpenPlantbookClient(async_get_clientsession(self.hass), client_id, secret)
+        now = dt_util.utcnow()
+        try:
+            pid = best_pid(await client.search(scientific_name, now), scientific_name)
+            detail = await client.detail(pid, now) if pid else None
+        except OpenPlantbookError as err:
+            _LOGGER.info("OpenPlantbook lookup for %s failed: %s", scientific_name, err)
+            return
+        if detail:
+            runtime.manager.knowledge.async_put(
+                scientific_name.casefold(), {"fetched": now.isoformat(), "openplantbook": detail}
+            )
+
+    # ----- add -----------------------------------------------------------------------------
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if user_input is not None:
+            self._name = user_input[CONF_NAME].strip()
+            self._query = (user_input.get(CONF_QUERY) or self._name).strip()
+            return await self.async_step_species()
+        schema = probatio.Schema(
+            {
+                probatio.Required(CONF_NAME): selector.TextSelector(),
+                probatio.Optional(CONF_QUERY): selector.TextSelector(),
+            }
+        )
+        return self.async_show_form(step_id="user", data_schema=schema)
+
+    async def async_step_species(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        if user_input is not None:
+            species_id, scientific_name, gbif_key = self._options[user_input[CONF_SPECIES]]
+            self._data |= {
+                CONF_SPECIES_ID: species_id,
+                CONF_SCIENTIFIC_NAME: scientific_name,
+                CONF_GBIF_KEY: gbif_key,
+            }
+            if species_id is None and scientific_name:
+                await self._fetch_external(scientific_name)
+                self._data[CONF_EXTERNAL_ACCEPTED] = False
+            if self.source == SOURCE_RECONFIGURE:
+                return self.async_update_and_abort(
+                    self._get_entry(), self._get_reconfigure_subentry(), data_updates=self._data
+                )
+            return await self.async_step_device()
+
+        library = await self._library()
+        language = self.hass.config.language.split("-")[0]
+        self._options = {}
+        choices: list[selector.SelectOptionDict] = []
+        for entry in library.search(self._query):
+            key = f"lib:{entry.species_id}"
+            self._options[key] = (entry.species_id, entry.scientific_name, entry.gbif_key)
+            choices.append({"value": key, "label": entry.label(language)})
+        if not choices:
+            try:
+                found = await match_name(async_get_clientsession(self.hass), self._query)
+            except GbifError:
+                found = None
+            if found is not None:
+                in_library = library.by_scientific_name(found.canonical_name)
+                if in_library is not None:
+                    key = f"lib:{in_library.species_id}"
+                    self._options[key] = (
+                        in_library.species_id,
+                        in_library.scientific_name,
+                        in_library.gbif_key,
+                    )
+                    choices.append({"value": key, "label": in_library.label(language)})
+                else:
+                    key = f"gbif:{found.key}"
+                    self._options[key] = (None, found.canonical_name, found.key)
+                    choices.append({"value": key, "label": f"{found.scientific_name} (GBIF)"})
+        self._options[CUSTOM_SPECIES] = (None, None, None)
+        choices.append({"value": CUSTOM_SPECIES, "label": CUSTOM_SPECIES})
+        schema = probatio.Schema(
+            {
+                probatio.Required(
+                    CONF_SPECIES, default=choices[0]["value"]
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=choices,
+                        mode=selector.SelectSelectorMode.LIST,
+                        translation_key="species_choice",
+                    )
+                )
+            }
+        )
+        return self.async_show_form(
+            step_id="species", data_schema=schema, description_placeholders={"query": self._query}
+        )
+
+    async def async_step_device(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        if user_input is not None:
+            self._device_id = user_input.get(CONF_DEVICE)
+            return await self.async_step_sensors()
+        schema = probatio.Schema(
+            {
+                probatio.Optional(CONF_DEVICE): selector.DeviceSelector(
+                    selector.DeviceSelectorConfig(
+                        entity={"domain": "sensor", "device_class": "moisture"}
+                    )
+                )
+            }
+        )
+        return self.async_show_form(step_id="device", data_schema=schema)
+
+    async def async_step_sensors(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {"plant": ""}
+        exclude = (
+            self._get_reconfigure_subentry().subentry_id
+            if self.source == SOURCE_RECONFIGURE
+            else None
+        )
+        if user_input is not None:
+            sensors = {
+                role.value: user_input[role.value] for role in Role if user_input.get(role.value)
+            }
+            soil = sensors.get(Role.SOIL_MOISTURE.value)
+            other = self._other_plants_sensor(soil, exclude) if soil else None
+            if other and not user_input.get(CONF_ALLOW_SHARED):
+                errors["base"] = "sensor_in_use"
+                placeholders["plant"] = other
+            else:
+                self._data |= {CONF_SENSORS: sensors, CONF_AREA_ID: user_input.get(CONF_AREA_ID)}
+                if self.source == SOURCE_RECONFIGURE:
+                    return self.async_update_and_abort(
+                        self._get_entry(), self._get_reconfigure_subentry(), data_updates=self._data
+                    )
+                return self.async_create_entry(
+                    title=self._name,
+                    data={
+                        CONF_ARCHIVED: False,
+                        CONF_OVERRIDES: {},
+                        CONF_MANUAL_THRESHOLD: None,
+                        CONF_EXTERNAL_ACCEPTED: False,
+                    }
+                    | self._data,
+                )
+        if user_input is None:
+            if self.source == SOURCE_RECONFIGURE:
+                data = self._get_reconfigure_subentry().data
+                suggested: dict[str, Any] = dict(data.get(CONF_SENSORS) or {}) | {
+                    CONF_AREA_ID: data.get(CONF_AREA_ID)
+                }
+            else:
+                device_roles = (
+                    suggest_device_sensors(self.hass, self._device_id) if self._device_id else {}
+                )
+                device = (
+                    dr.async_get(self.hass).async_get(self._device_id) if self._device_id else None
+                )
+                area_id = device.area_id if device else None
+                air = suggest_air_sensors(self.hass, area_id, self._device_id)
+                suggested = {r.value: e for r, e in (device_roles | air).items()} | {
+                    CONF_AREA_ID: area_id
+                }
+                if area_id and ar.async_get(self.hass).async_get_area(area_id) is None:
+                    suggested[CONF_AREA_ID] = None
+        else:
+            suggested = user_input
+        return self.async_show_form(
+            step_id="sensors",
+            data_schema=self.add_suggested_values_to_schema(_sensor_schema(), suggested),
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
+    # ----- reconfigure -------------------------------------------------------------------------
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        return self.async_show_menu(
+            step_id="reconfigure", menu_options=["sensors", "change_species", "care", "archive"]
+        )
+
+    async def async_step_change_species(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        if user_input is not None:
+            self._query = user_input[CONF_QUERY].strip()
+            return await self.async_step_species()
+        schema = probatio.Schema({probatio.Required(CONF_QUERY): selector.TextSelector()})
+        return self.async_show_form(step_id="change_species", data_schema=schema)
+
+    async def async_step_care(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        subentry = self._get_reconfigure_subentry()
+        data = subentry.data
+        library = await self._library()
+        base = plant_profile(
+            library,
+            species_id=data.get(CONF_SPECIES_ID),
+            scientific_name=data.get(CONF_SCIENTIFIC_NAME),
+            overrides={},
+        )
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            raw = {k: user_input[k] for k in OVERRIDE_FIELDS if user_input.get(k) not in (None, "")}
+            try:
+                overrides = validate_overrides(raw, base)
+            except ProfileError as err:
+                errors[err.field_name] = "invalid_value"
+            else:
+                updates = {
+                    CONF_OVERRIDES: {
+                        k: (v.value if hasattr(v, "value") else v) for k, v in overrides.items()
+                    },
+                    CONF_MANUAL_THRESHOLD: user_input.get(CONF_MANUAL_THRESHOLD),
+                    CONF_EXTERNAL_ACCEPTED: bool(
+                        user_input.get(CONF_EXTERNAL_ACCEPTED, data.get(CONF_EXTERNAL_ACCEPTED))
+                    ),
+                }
+                return self.async_update_and_abort(
+                    self._get_entry(), subentry, data_updates=updates
+                )
+        fields: dict[Any, Any] = {
+            probatio.Optional("watering_style"): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[s.value for s in WateringStyle], translation_key="watering_style"
+                )
+            ),
+            probatio.Optional("overwatering_sensitivity"): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[s.value for s in Sensitivity], translation_key="sensitivity"
+                )
+            ),
+            probatio.Optional("air_humidity_min"): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0, max=90, step=1, unit_of_measurement="%")
+            ),
+            probatio.Optional("temperature_min"): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0, max=30, step=1, unit_of_measurement="°C")
+            ),
+            probatio.Optional("temperature_max"): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=15, max=45, step=1, unit_of_measurement="°C")
+            ),
+            probatio.Optional(CONF_MANUAL_THRESHOLD): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=1, max=90, step=1, unit_of_measurement="%")
+            ),
+        }
+        if not data.get(CONF_SPECIES_ID) and data.get(CONF_SCIENTIFIC_NAME):
+            fields[probatio.Optional(CONF_EXTERNAL_ACCEPTED)] = selector.BooleanSelector()
+        suggested = dict(data.get(CONF_OVERRIDES) or {}) | {
+            CONF_MANUAL_THRESHOLD: data.get(CONF_MANUAL_THRESHOLD),
+            CONF_EXTERNAL_ACCEPTED: data.get(CONF_EXTERNAL_ACCEPTED, False),
+        }
+        profile_text = ", ".join(f"{k}: {_plain(base[k])}" for k in OVERRIDE_FIELDS)
+        return self.async_show_form(
+            step_id="care",
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema(fields), user_input or suggested
+            ),
+            errors=errors,
+            description_placeholders={"profile": profile_text},
+        )
+
+    async def async_step_archive(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        subentry = self._get_reconfigure_subentry()
+        if user_input is not None:
+            return self.async_update_and_abort(
+                self._get_entry(),
+                subentry,
+                data_updates={CONF_ARCHIVED: bool(user_input[CONF_ARCHIVED])},
+            )
+        schema = probatio.Schema({probatio.Required(CONF_ARCHIVED): selector.BooleanSelector()})
+        return self.async_show_form(
+            step_id="archive",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {CONF_ARCHIVED: subentry.data.get(CONF_ARCHIVED, False)}
+            ),
+        )
+
+
+def _plain(value: Any) -> Any:
+    return value.value if hasattr(value, "value") else value

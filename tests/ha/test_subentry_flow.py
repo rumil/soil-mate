@@ -1,0 +1,254 @@
+"""Plant subentry flow: add, species search, sensor assignment, reconfigure."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
+
+from custom_components.soil_mate.const import DOMAIN, SUBENTRY_PLANT
+
+from .conftest import FakeSensor, plant_subentry
+
+
+async def start(hass: HomeAssistant, entry: MockConfigEntry) -> dict:
+    return await hass.config_entries.subentries.async_init(
+        (entry.entry_id, SUBENTRY_PLANT), context={"source": SOURCE_USER}
+    )
+
+
+async def test_add_plant_from_library_with_device(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    probe = make_sensor("a1", area_name="Studio")
+    air = make_sensor("air", area_name="Studio")
+    del air
+    entry = make_entry()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await start(hass, entry)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "user"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "Lily", "species_query": "skrzydłokwiat"}
+    )
+    assert result["step_id"] == "species"
+    options = result["data_schema"].schema["species"].config["options"]
+    assert options[0]["value"] == "lib:spathiphyllum"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"species": "lib:spathiphyllum"}
+    )
+    assert result["step_id"] == "device"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"device": probe.device_id}
+    )
+    assert result["step_id"] == "sensors"
+    suggested = {
+        str(k): k.description["suggested_value"]
+        for k in result["data_schema"].schema
+        if k.description
+    }
+    assert suggested["soil_moisture"] == probe.entities["moisture"]
+    assert suggested["conductivity"] == probe.entities["conductivity"]
+    assert suggested["soil_temperature"] == probe.entities["temperature"]
+    assert suggested["area_id"]
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {
+            "soil_moisture": probe.entities["moisture"],
+            "conductivity": probe.entities["conductivity"],
+            "area_id": suggested["area_id"],
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    plants = entry.get_subentries_of_type(SUBENTRY_PLANT)
+    assert len(plants) == 1 and plants[0].data["species_id"] == "spathiphyllum"
+    assert plants[0].data["sensors"] == {
+        "soil_moisture": probe.entities["moisture"],
+        "conductivity": probe.entities["conductivity"],
+    }
+
+
+async def test_shared_sensor_needs_confirmation(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    probe = make_sensor("a1")
+    entry = make_entry(
+        plant_subentry("First", sensors={"soil_moisture": probe.entities["moisture"]})
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    result = await start(hass, entry)
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "Pilea"}
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"species": "lib:pilea_peperomioides"}
+    )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"soil_moisture": probe.entities["moisture"]}
+    )
+    assert result["errors"] == {"base": "sensor_in_use"}
+    assert result["description_placeholders"]["plant"] == "First"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"soil_moisture": probe.entities["moisture"], "allow_shared": True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_unknown_species_via_gbif_and_custom(
+    hass: HomeAssistant,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    aioclient_mock.get(
+        "https://api.gbif.org/v2/species/match",
+        json={
+            "usage": {
+                "key": 1,
+                "name": "Monstera deliciosa Liebm.",
+                "canonicalName": "Monstera deliciosa",
+                "rank": "SPECIES",
+            },
+            "diagnostics": {"matchType": "EXACT"},
+        },
+    )
+    entry = make_entry()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    result = await start(hass, entry)
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "Monstera", "species_query": "Monstera deliciosa"}
+    )
+    values = [o["value"] for o in result["data_schema"].schema["species"].config["options"]]
+    assert values == ["gbif:1", "custom"]
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"species": "gbif:1"}
+    )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    data = entry.get_subentries_of_type(SUBENTRY_PLANT)[0].data
+    assert data["species_id"] is None and data["scientific_name"] == "Monstera deliciosa"
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get("https://api.gbif.org/v2/species/match", status=500)
+    result = await start(hass, entry)
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "Mystery"}
+    )
+    values = [o["value"] for o in result["data_schema"].schema["species"].config["options"]]
+    assert values == ["custom"]
+
+
+async def reconfigure(hass: HomeAssistant, entry: MockConfigEntry, option: str) -> dict:
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, SUBENTRY_PLANT),
+        context={"source": SOURCE_RECONFIGURE, "subentry_id": "p1"},
+    )
+    assert result["type"] is FlowResultType.MENU
+    return await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"next_step_id": option}
+    )
+
+
+async def test_reconfigure_care_species_sensors_archive(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    probe = make_sensor("a1")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await reconfigure(hass, entry, "care")
+    assert "keep_moist" in result["description_placeholders"]["profile"]
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"temperature_max": 18}
+    )
+    assert result["errors"] == {"temperature_max": "invalid_value"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"watering_style": "top_dry", "manual_threshold": 22}
+    )
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    data = entry.subentries["p1"].data
+    assert data["overrides"] == {"watering_style": "top_dry"} and data["manual_threshold"] == 22
+    profile = entry.runtime_data.manager.profile(entry.runtime_data.manager.plant("p1"))
+    assert profile.origin("watering_style").value == "user"
+
+    result = await reconfigure(hass, entry, "change_species")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"species_query": "fiddle leaf"}
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"species": "lib:ficus_lyrata"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    assert entry.subentries["p1"].data["species_id"] == "ficus_lyrata"
+
+    other = make_sensor("b2")
+    result = await reconfigure(hass, entry, "sensors")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"soil_moisture": other.entities["moisture"]}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    manager = entry.runtime_data.manager
+    soil = [a for a in manager.store.assignments if a.role.value == "soil_moisture"]
+    assert [a.entity_id for a in soil] == [probe.entities["moisture"], other.entities["moisture"]]
+    assert soil[0].end is not None and soil[1].end is None
+
+    result = await reconfigure(hass, entry, "archive")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"archived": True}
+    )
+    await hass.async_block_till_done()
+    assert entry.subentries["p1"].data["archived"] is True
+
+
+async def test_reconfigure_care_accepts_external_profile(
+    hass: HomeAssistant, make_entry: Callable[..., MockConfigEntry]
+) -> None:
+    entry = make_entry(
+        plant_subentry(
+            "Monstera", species_id=None, scientific_name="Monstera deliciosa", subentry_id="p1"
+        )
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    manager = entry.runtime_data.manager
+    manager.knowledge.async_put(
+        "monstera deliciosa",
+        {"openplantbook": {"pid": "monstera deliciosa", "min_temp": 12, "max_temp": 30}},
+    )
+    assert manager.profile(manager.plant("p1")).verified is False
+    result = await reconfigure(hass, entry, "care")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"external_accepted": True}
+    )
+    await hass.async_block_till_done()
+    manager = entry.runtime_data.manager
+    profile = manager.profile(manager.plant("p1"))
+    assert (
+        profile.verified
+        and profile["temperature_min"] == 12
+        and profile.origin("temperature_min").value == "openplantbook"
+    )
+
+
+async def test_domain_constant() -> None:
+    assert DOMAIN == "soil_mate"

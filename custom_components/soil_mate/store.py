@@ -1,0 +1,132 @@
+"""Persisted data: care events, task state, sensor assignments, user to-do items, knowledge cache.
+
+Versioned ``Store`` subclasses with migration hooks. Writes are coalesced with a short delay and
+flushed by Home Assistant on shutdown, so a restart never loses events.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+
+from .const import DOMAIN, SAVE_DELAY_S
+from .core.assignments import Assignment
+from .core.events import CareEvent
+from .core.tasks import TaskState
+
+STORAGE_VERSION: Final = 1
+STORAGE_MINOR: Final = 1
+KNOWLEDGE_VERSION: Final = 1
+
+
+class _VersionedStore(Store[dict[str, Any]]):
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        # No migrations yet: version 1.1 is the first format. Future changes add steps here.
+        return old_data
+
+
+@dataclass
+class PlantRecord:
+    events: list[CareEvent] = field(default_factory=list)
+    tasks: dict[str, TaskState] = field(default_factory=dict)
+
+
+@dataclass
+class UserItem:
+    uid: str
+    summary: str
+    status: str = "needs_action"
+    due: str | None = None
+    description: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "uid": self.uid,
+            "summary": self.summary,
+            "status": self.status,
+            "due": self.due,
+            "description": self.description,
+        }
+
+
+class SoilMateStore:
+    """In-memory view of the stored data with typed accessors."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self._store = _VersionedStore(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}", minor_version=STORAGE_MINOR
+        )
+        self.plants: dict[str, PlantRecord] = {}
+        self.assignments: list[Assignment] = []
+        self.user_items: list[UserItem] = []
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load() or {}
+        self.plants = {
+            plant_id: PlantRecord(
+                events=[CareEvent.from_dict(e) for e in rec.get("events", [])],
+                tasks={k: TaskState.from_dict(v) for k, v in rec.get("tasks", {}).items()},
+            )
+            for plant_id, rec in data.get("plants", {}).items()
+        }
+        self.assignments = [Assignment.from_dict(a) for a in data.get("assignments", [])]
+        self.user_items = [UserItem(**item) for item in data.get("user_items", [])]
+
+    def plant(self, plant_id: str) -> PlantRecord:
+        return self.plants.setdefault(plant_id, PlantRecord())
+
+    def _data(self) -> dict[str, Any]:
+        return {
+            "plants": {
+                plant_id: {
+                    "events": [e.as_dict() for e in rec.events],
+                    "tasks": {k: v.as_dict() for k, v in rec.tasks.items()},
+                }
+                for plant_id, rec in self.plants.items()
+            },
+            "assignments": [a.as_dict() for a in self.assignments],
+            "user_items": [i.as_dict() for i in self.user_items],
+        }
+
+    @callback
+    def async_schedule_save(self) -> None:
+        self._store.async_delay_save(self._data, SAVE_DELAY_S)
+
+    async def async_save(self) -> None:
+        await self._store.async_save(self._data())
+
+    async def async_remove(self) -> None:
+        await self._store.async_remove()
+
+
+class KnowledgeCache:
+    """Per-species external data with fetch time; lets the integration work offline."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self._store = _VersionedStore(hass, KNOWLEDGE_VERSION, f"{DOMAIN}.{entry_id}.knowledge")
+        self.items: dict[str, dict[str, Any]] = {}
+
+    async def async_load(self) -> None:
+        self.items = (await self._store.async_load() or {}).get("items", {})
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        return self.items.get(key)
+
+    @callback
+    def async_put(self, key: str, value: dict[str, Any]) -> None:
+        self.items[key] = value
+        self._store.async_delay_save(self._data, SAVE_DELAY_S)
+
+    def _data(self) -> dict[str, Any]:
+        return {"items": self.items}
+
+    async def async_save(self) -> None:
+        await self._store.async_save(self._data())
+
+    async def async_remove(self) -> None:
+        await self._store.async_remove()

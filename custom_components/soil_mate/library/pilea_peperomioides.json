@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "id": "pilea_peperomioides",
+  "scientific_name": "Pilea peperomioides",
+  "rank": "species",
+  "gbif_key": 5669632,
+  "names": {
+    "en": [
+      "Chinese money plant",
+      "pancake plant",
+      "missionary plant",
+      "pilea"
+    ],
+    "pl": [
+      "pieniążek",
+      "pilea",
+      "pilea peperomiowata"
+    ]
+  },
+  "sources": {
+    "rhs": {
+      "title": "RHS: How to grow pilea",
+      "url": "https://www.rhs.org.uk/plants/pilea/how-to-grow-pilea",
+      "accessed": "2026-11-30"
+    },
+    "nybg": {
+      "title": "NYBG: Pancake plant (Pilea peperomioides)",
+      "url": "https://libguides.nybg.org/pancakeplant",
+      "accessed": "2026-11-30"
+    },
+    "psu": {
+      "title": "Penn State Extension: Pilea as a houseplant",
+      "url": "https://extension.psu.edu/pilea-as-a-houseplant",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "rhs",
+        "nybg"
+      ],
+      "note": "RHS: water once the top few cm dry; NYBG lets up to two thirds dry. The more cautious top-dry style is used; overwatering is the main risk."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "rhs",
+        "nybg"
+      ],
+      "note": "Both warn that wet, slow-draining compost rots the roots."
+    },
+    "air_humidity_min": {
+      "value": 30,
+      "refs": [],
+      "note": "Sources give no number; ordinary room air is fine (RHS). 30 % is a conservative floor."
+    },
+    "temperature_min": {
+      "value": 13,
+      "refs": [
+        "nybg",
+        "psu"
+      ],
+      "note": "NYBG and Penn State: not below about 55 °F (13 °C) at night; RHS: above 10 °C."
+    },
+    "temperature_max": {
+      "value": 27,
+      "refs": [
+        "nybg"
+      ],
+      "note": "NYBG: household range 65–80 °F (18–27 °C)."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "rhs",
+        "nybg"
+      ],
+      "note": "Both: growth slows in winter and less water is needed. Months are our assumption for a heated northern-hemisphere home."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "refs": [
+        "rhs",
+        "nybg"
+      ]
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "refs": [
+        "rhs",
+        "nybg"
+      ],
+      "note": "Feeding only in the growing season."
+    },
+    "fertilizing_months": {
+      "value": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "refs": [
+        "rhs"
+      ],
+      "note": "RHS: April to September; NYBG: spring and summer."
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "rhs",
+        "nybg"
+      ],
+      "note": "RHS: every month or two at label strength; NYBG: every other week at half strength. Monthly is the middle ground."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "rhs"
+      ],
+      "note": "RHS: check roots each spring, repot about every couple of years, only slightly larger pot."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "refs": [],
+      "note": "Not stated in the sources used."
+    }
+  },
+  "rationale": "A compact plant with a small root system that rots easily in wet compost. Let the top of the mix dry before watering, water less in winter and feed lightly in the growing season."
+}

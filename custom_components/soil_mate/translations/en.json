@@ -3,11 +3,342 @@
     "step": {
       "user": {
         "title": "Set up Soil Mate",
-        "description": "Soil Mate turns species knowledge and soil sensor readings into plant care tasks. You add plants after setup."
+        "description": "Soil Mate turns species knowledge and soil sensor readings into plant care tasks. Add plants after setup."
       }
     },
     "abort": {
       "single_instance_allowed": "Already configured. Only a single configuration possible."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Global settings",
+        "data": {
+          "stale_hours": "Report a sensor after this many hours without data",
+          "check_unassigned_sensors": "Report soil sensors not assigned to any plant",
+          "openplantbook_client_id": "OpenPlantbook client ID (optional)",
+          "openplantbook_client_secret": "OpenPlantbook client secret (optional)"
+        },
+        "data_description": {
+          "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io."
+        }
+      }
+    },
+    "error": {
+      "openplantbook_incomplete": "Enter both the client ID and the secret, or neither.",
+      "openplantbook_auth": "OpenPlantbook rejected these credentials.",
+      "openplantbook_unreachable": "OpenPlantbook could not be reached. Try again later."
+    }
+  },
+  "config_subentries": {
+    "plant": {
+      "entry_type": "Plant",
+      "initiate_flow": {
+        "user": "Add plant"
+      },
+      "step": {
+        "user": {
+          "title": "New plant",
+          "data": {
+            "name": "Name",
+            "species_query": "Species (Latin or common name)"
+          },
+          "data_description": {
+            "species_query": "Leave empty to search by the plant's name."
+          }
+        },
+        "species": {
+          "title": "Choose the species",
+          "description": "Matches for \"{query}\". Species from the built-in library work right away; others start with a cautious default profile until you accept their data.",
+          "data": {
+            "species": "Species"
+          }
+        },
+        "device": {
+          "title": "Plant sensor",
+          "description": "Pick the soil sensor device in this pot. Its entities are assigned on the next step, where you can correct them. Leave empty for a plant without a sensor.",
+          "data": {
+            "device": "Device"
+          }
+        },
+        "sensors": {
+          "title": "Sensors",
+          "description": "Check the assignment. Air sensors are suggested from the plant's area.",
+          "data": {
+            "soil_moisture": "Soil moisture",
+            "conductivity": "Soil conductivity (EC)",
+            "soil_temperature": "Soil temperature",
+            "illuminance": "Illuminance",
+            "battery": "Sensor battery",
+            "air_humidity": "Air humidity",
+            "air_temperature": "Air temperature",
+            "area_id": "Area",
+            "allow_shared": "Allow a soil sensor that another plant already uses"
+          }
+        },
+        "reconfigure": {
+          "title": "Change plant",
+          "menu_options": {
+            "sensors": "Sensors and area",
+            "change_species": "Species",
+            "care": "Care profile and threshold",
+            "archive": "Archive"
+          }
+        },
+        "change_species": {
+          "title": "Change species",
+          "description": "History is kept; only the profile changes.",
+          "data": {
+            "species_query": "Species (Latin or common name)"
+          }
+        },
+        "care": {
+          "title": "Care profile",
+          "description": "Current profile: {profile}. Leave a field empty to use the profile value.",
+          "data": {
+            "watering_style": "Watering style",
+            "overwatering_sensitivity": "Sensitivity to overwatering",
+            "air_humidity_min": "Minimum air humidity",
+            "temperature_min": "Minimum temperature",
+            "temperature_max": "Maximum temperature",
+            "manual_threshold": "Check the soil below (sensor %)",
+            "external_accepted": "Use the downloaded species data"
+          },
+          "data_description": {
+            "manual_threshold": "Overrides the automatic level for this pot."
+          }
+        },
+        "archive": {
+          "title": "Archive plant",
+          "description": "An archived plant disappears from tasks and dashboards; its history is kept. To delete it for good, delete the plant entry.",
+          "data": {
+            "archived": "Archived"
+          }
+        }
+      },
+      "error": {
+        "sensor_in_use": "This soil sensor is already used by {plant}. Choose another sensor or allow sharing.",
+        "invalid_value": "This value breaks a safety rule (allowed range or minimum gap)."
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "check_soil": "Check the soil",
+          "water_soon": "Water soon",
+          "water_now": "Water now",
+          "too_wet": "Too wet",
+          "fertilize": "Fertilize",
+          "air_too_dry": "Air too dry",
+          "check_sensor": "Check the sensor",
+          "no_sensor": "No sensor",
+          "archived": "Archived"
+        }
+      },
+      "last_watered": {
+        "name": "Last watered"
+      },
+      "last_fertilized": {
+        "name": "Last fertilized"
+      },
+      "learning_status": {
+        "name": "Learning",
+        "state": {
+          "no_data": "No data",
+          "learning": "Learning",
+          "ready": "Ready"
+        }
+      },
+      "tasks_today": {
+        "name": "Tasks today"
+      }
+    },
+    "binary_sensor": {
+      "needs_attention": {
+        "name": "Needs attention"
+      }
+    },
+    "button": {
+      "mark_watered": {
+        "name": "Mark watered"
+      },
+      "mark_fertilized": {
+        "name": "Mark fertilized"
+      }
+    },
+    "todo": {
+      "tasks": {
+        "name": "Plant tasks"
+      }
+    }
+  },
+  "selector": {
+    "task_type": {
+      "options": {
+        "water": "Water",
+        "check_soil": "Check the soil with a finger",
+        "fertilize": "Fertilize",
+        "mist": "Mist",
+        "clean": "Clean the leaves",
+        "repot": "Repot",
+        "prune": "Prune",
+        "rotate": "Rotate",
+        "check_sensor": "Check the sensor",
+        "custom": "Task"
+      }
+    },
+    "event_type": {
+      "options": {
+        "watering": "Watering",
+        "fertilizing": "Fertilizing",
+        "misting": "Misting",
+        "cleaning": "Cleaning",
+        "repotting": "Repotting",
+        "pruning": "Pruning",
+        "rotating": "Rotating",
+        "custom": "Other"
+      }
+    },
+    "watering_style": {
+      "options": {
+        "keep_moist": "Keep slightly moist",
+        "top_dry": "Let the top layer dry",
+        "mostly_dry": "Let most of the soil dry"
+      }
+    },
+    "sensitivity": {
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
+    },
+    "species_choice": {
+      "options": {
+        "custom": "Other species (cautious default profile)"
+      }
+    }
+  },
+  "services": {
+    "record_event": {
+      "name": "Record care event",
+      "description": "Records a care action, e.g. watering. A manual watering near a detected one is merged with it.",
+      "fields": {
+        "plant": {
+          "name": "Plant",
+          "description": "The plant device."
+        },
+        "event_type": {
+          "name": "Type",
+          "description": "What was done."
+        },
+        "at": {
+          "name": "When",
+          "description": "Defaults to now."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Optional note."
+        }
+      }
+    },
+    "update_event": {
+      "name": "Update care event",
+      "description": "Moves, retypes or annotates a care event.",
+      "fields": {
+        "event_id": {
+          "name": "Event ID",
+          "description": "From get_status or the event's attributes."
+        },
+        "event_type": {
+          "name": "Type",
+          "description": "New type."
+        },
+        "at": {
+          "name": "When",
+          "description": "New time."
+        },
+        "note": {
+          "name": "Note",
+          "description": "New note."
+        }
+      }
+    },
+    "delete_event": {
+      "name": "Delete care event",
+      "description": "Deletes a care event, e.g. a false detection.",
+      "fields": {
+        "event_id": {
+          "name": "Event ID",
+          "description": "The event to delete."
+        }
+      }
+    },
+    "snooze_task": {
+      "name": "Snooze task",
+      "description": "Hides one occurrence of a task until a date. It returns earlier only if it gets more urgent.",
+      "fields": {
+        "plant": {
+          "name": "Plant",
+          "description": "The plant device."
+        },
+        "task_type": {
+          "name": "Task",
+          "description": "Which task."
+        },
+        "until": {
+          "name": "Until",
+          "description": "Show it again on this day."
+        }
+      }
+    },
+    "get_status": {
+      "name": "Get plant status",
+      "description": "Returns the status and tasks of all plants or one plant.",
+      "fields": {
+        "plant": {
+          "name": "Plant",
+          "description": "Optional; all plants if empty."
+        }
+      }
+    }
+  },
+  "issues": {
+    "shared_soil_sensor": {
+      "title": "One soil sensor used by several plants",
+      "description": "{entity} is assigned to: {plants}. A sensor measures one pot, so at least one of these plants gets wrong readings. Change the sensors of one plant."
+    },
+    "unassigned_soil_sensors": {
+      "title": "Soil sensors without a plant",
+      "description": "These soil sensors are not assigned to any plant: {entities}. Add them to a plant, or turn off this check in the Soil Mate options."
+    }
+  },
+  "exceptions": {
+    "unknown_plant": {
+      "message": "That device is not a Soil Mate plant."
+    },
+    "unknown_event": {
+      "message": "No care event with that ID."
+    },
+    "unknown_task": {
+      "message": "That task is no longer open."
+    },
+    "event_in_future": {
+      "message": "A care event cannot be in the future."
+    },
+    "snooze_in_past": {
+      "message": "Snooze until a day after today."
+    },
+    "not_loaded": {
+      "message": "Soil Mate is not loaded."
     }
   }
 }

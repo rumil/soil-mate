@@ -1,0 +1,329 @@
+"""Runtime state shared by all platforms: plants, events, tasks and knowledge."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.config_entries import ConfigSubentry
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.util import dt as dt_util
+from homeassistant.util.ulid import ulid_now
+
+from .const import (
+    CONF_ARCHIVED,
+    CONF_EXTERNAL_ACCEPTED,
+    CONF_MANUAL_THRESHOLD,
+    CONF_OVERRIDES,
+    CONF_SCIENTIFIC_NAME,
+    CONF_SENSORS,
+    CONF_SPECIES_ID,
+    DOMAIN,
+    EVENT_RECORDED,
+    SUBENTRY_PLANT,
+)
+from .core import assignments as assign
+from .core import events as ev
+from .core import tasks as tk
+from .core.profile import CareProfile
+from .knowledge.library import Library
+from .knowledge.resolver import plant_profile
+from .store import KnowledgeCache, SoilMateStore
+
+if TYPE_CHECKING:
+    from . import SoilMateConfigEntry
+    from .coordinator import PlantCoordinator
+
+_LOGGER = logging.getLogger(__name__)
+
+# Completing these generated tasks records a care event.
+TASK_EVENTS: Mapping[tk.TaskType, ev.EventType] = {
+    tk.TaskType.WATER: ev.EventType.WATERING,
+    tk.TaskType.FERTILIZE: ev.EventType.FERTILIZING,
+    tk.TaskType.MIST: ev.EventType.MISTING,
+    tk.TaskType.CLEAN: ev.EventType.CLEANING,
+    tk.TaskType.REPOT: ev.EventType.REPOTTING,
+    tk.TaskType.PRUNE: ev.EventType.PRUNING,
+    tk.TaskType.ROTATE: ev.EventType.ROTATING,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class PlantConfig:
+    """A plant subentry in typed form."""
+
+    plant_id: str
+    name: str
+    species_id: str | None
+    scientific_name: str | None
+    sensors: Mapping[assign.Role, str]
+    archived: bool
+    overrides: Mapping[str, Any]
+    manual_threshold: float | None
+    external_accepted: bool
+
+    @classmethod
+    def from_subentry(cls, subentry: ConfigSubentry) -> PlantConfig:
+        data = subentry.data
+        sensors = {assign.Role(k): v for k, v in (data.get(CONF_SENSORS) or {}).items() if v}
+        return cls(
+            plant_id=subentry.subentry_id,
+            name=subentry.title,
+            species_id=data.get(CONF_SPECIES_ID),
+            scientific_name=data.get(CONF_SCIENTIFIC_NAME),
+            sensors=sensors,
+            archived=bool(data.get(CONF_ARCHIVED, False)),
+            overrides=dict(data.get(CONF_OVERRIDES) or {}),
+            manual_threshold=data.get(CONF_MANUAL_THRESHOLD),
+            external_accepted=bool(data.get(CONF_EXTERNAL_ACCEPTED, False)),
+        )
+
+
+class SoilMateManager:
+    """Owns the store and the plant coordinators of one config entry."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: SoilMateConfigEntry,
+        store: SoilMateStore,
+        knowledge: KnowledgeCache,
+        library: Library,
+    ) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.store = store
+        self.knowledge = knowledge
+        self.library = library
+        self.coordinators: dict[str, PlantCoordinator] = {}
+        self._task_listeners: list[Callable[[], None]] = []
+
+    # ----- plants -------------------------------------------------------------------------
+
+    def plants(self) -> dict[str, PlantConfig]:
+        return {
+            s.subentry_id: PlantConfig.from_subentry(s)
+            for s in self.entry.get_subentries_of_type(SUBENTRY_PLANT)
+        }
+
+    def plant(self, plant_id: str) -> PlantConfig:
+        subentry = self.entry.subentries.get(plant_id)
+        if subentry is None or subentry.subentry_type != SUBENTRY_PLANT:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_plant")
+        return PlantConfig.from_subentry(subentry)
+
+    def profile(self, plant: PlantConfig) -> CareProfile:
+        external = None
+        if plant.species_id is None and plant.scientific_name:
+            cached = self.knowledge.get(plant.scientific_name.casefold())
+            external = cached.get("openplantbook") if cached else None
+        return plant_profile(
+            self.library,
+            species_id=plant.species_id,
+            scientific_name=plant.scientific_name,
+            overrides=plant.overrides,
+            external=external,
+            external_accepted=plant.external_accepted,
+        )
+
+    def plant_id_from_device(self, device_id: str) -> str:
+        device = dr.async_get(self.hass).async_get(device_id)
+        if device is not None:
+            for domain, identifier in device.identifiers:
+                if domain == DOMAIN and identifier in self.entry.subentries:
+                    return identifier
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_plant")
+
+    @callback
+    def async_sync_plants(self, now: datetime) -> None:
+        """Align stored assignments with the subentries and forget removed plants."""
+        plants = self.plants()
+        history = list(self.store.assignments)
+        for plant_id, plant in plants.items():
+            wanted: dict[assign.Role, str | None] = {role: None for role in assign.Role}
+            if not plant.archived:
+                wanted |= dict(plant.sensors)
+            history, _ = assign.apply(history, plant_id, wanted, now)
+        for plant_id in {a.plant_id for a in history} - set(plants):
+            history = assign.close_all(history, plant_id, now)
+        removed = set(self.store.plants) - set(plants)
+        for plant_id in removed:
+            del self.store.plants[plant_id]
+        if history != self.store.assignments or removed:
+            self.store.assignments = history
+            self.store.async_schedule_save()
+
+    # ----- events -------------------------------------------------------------------------
+
+    @callback
+    def async_record_event(
+        self,
+        plant_id: str,
+        event_type: ev.EventType,
+        *,
+        source: ev.EventSource,
+        at: datetime | None = None,
+        user_id: str | None = None,
+        note: str | None = None,
+    ) -> ev.CareEvent:
+        self.plant(plant_id)
+        when = at or dt_util.utcnow()
+        if when > dt_util.utcnow():
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="event_in_future"
+            )
+        record = self.store.plant(plant_id)
+        new = ev.CareEvent(ulid_now(), event_type, when, source, user_id, note)
+        record.events, stored = ev.record(record.events, new)
+        self.store.async_schedule_save()
+        self.hass.bus.async_fire(
+            EVENT_RECORDED,
+            {
+                "plant_id": plant_id,
+                "event_id": stored.event_id,
+                "event_type": stored.event_type.value,
+                "user_id": user_id,
+            },
+        )
+        self._async_plant_changed(plant_id)
+        return stored
+
+    def _find_event(self, event_id: str) -> tuple[str, list[ev.CareEvent]]:
+        for plant_id, record in self.store.plants.items():
+            if any(e.event_id == event_id for e in record.events):
+                return plant_id, record.events
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_event")
+
+    @callback
+    def async_update_event(
+        self,
+        event_id: str,
+        *,
+        at: datetime | None,
+        note: str | None,
+        event_type: ev.EventType | None,
+    ) -> ev.CareEvent:
+        plant_id, events = self._find_event(event_id)
+        if at and at > dt_util.utcnow():
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="event_in_future"
+            )
+        self.store.plant(plant_id).events, changed = ev.update(
+            events, event_id, at=at, note=note, event_type=event_type
+        )
+        self.store.async_schedule_save()
+        self._async_plant_changed(plant_id)
+        return changed
+
+    @callback
+    def async_delete_event(self, event_id: str) -> ev.CareEvent:
+        plant_id, events = self._find_event(event_id)
+        self.store.plant(plant_id).events, removed = ev.delete(events, event_id)
+        self.store.async_schedule_save()
+        self._async_plant_changed(plant_id)
+        return removed
+
+    def events(self, plant_id: str) -> list[ev.CareEvent]:
+        return list(self.store.plant(plant_id).events)
+
+    # ----- tasks --------------------------------------------------------------------------
+
+    def task_states(self, plant_id: str) -> dict[str, tk.TaskState]:
+        return dict(self.store.plant(plant_id).tasks)
+
+    @callback
+    def async_set_task_states(self, plant_id: str, states: dict[str, tk.TaskState]) -> None:
+        record = self.store.plant(plant_id)
+        if states != record.tasks:
+            record.tasks = states
+            self.store.async_schedule_save()
+
+    def visible_tasks(self, today: date | None = None) -> list[tk.TaskCandidate]:
+        day = today or dt_util.now().date()
+        shown: list[tk.TaskCandidate] = []
+        for plant_id, coordinator in self.coordinators.items():
+            if coordinator.data is None:
+                continue
+            shown.extend(tk.visible(coordinator.data.tasks, self.store.plant(plant_id).tasks, day))
+        return sorted(shown, key=lambda c: (c.due, -c.severity, c.key))
+
+    def _candidate(self, key: str) -> tk.TaskCandidate:
+        for coordinator in self.coordinators.values():
+            for candidate in coordinator.data.tasks if coordinator.data else ():
+                if candidate.key == key:
+                    return candidate
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_task")
+
+    @callback
+    def async_complete_task(self, key: str, user_id: str | None, source: ev.EventSource) -> None:
+        candidate = self._candidate(key)
+        now = dt_util.utcnow()
+        record = self.store.plant(candidate.plant_id)
+        record.tasks = tk.complete(record.tasks, key, now, user_id)
+        self.store.async_schedule_save()
+        if (event_type := TASK_EVENTS.get(candidate.task_type)) is not None:
+            self.async_record_event(
+                candidate.plant_id, event_type, source=source, at=now, user_id=user_id
+            )
+        else:
+            self._async_plant_changed(candidate.plant_id)
+
+    @callback
+    def async_dismiss_task(self, key: str) -> None:
+        candidate = self._candidate(key)
+        record = self.store.plant(candidate.plant_id)
+        record.tasks = tk.dismiss(record.tasks, key, dt_util.now().date(), candidate.severity)
+        self.store.async_schedule_save()
+        self._async_tasks_changed()
+
+    @callback
+    def async_snooze(self, plant_id: str, task_type: tk.TaskType, until: date) -> int:
+        """Snooze visible tasks of one type for a plant; returns how many."""
+        record = self.store.plant(plant_id)
+        count = 0
+        for candidate in self.visible_tasks():
+            if candidate.plant_id == plant_id and candidate.task_type is task_type:
+                record.tasks = tk.snooze(record.tasks, candidate.key, until, candidate.severity)
+                count += 1
+        if count:
+            self.store.async_schedule_save()
+            self._async_tasks_changed()
+        return count
+
+    # ----- listeners ----------------------------------------------------------------------
+
+    @callback
+    def async_add_task_listener(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        self._task_listeners.append(listener)
+
+        @callback
+        def remove() -> None:
+            self._task_listeners.remove(listener)
+
+        return remove
+
+    @callback
+    def _async_tasks_changed(self) -> None:
+        for listener in list(self._task_listeners):
+            listener()
+
+    @callback
+    def async_coordinator_updated(self) -> None:
+        self._async_tasks_changed()
+
+    @callback
+    def _async_plant_changed(self, plant_id: str) -> None:
+        if (coordinator := self.coordinators.get(plant_id)) is not None:
+            coordinator.async_recompute()
+        self._async_tasks_changed()
+
+    async def async_user_name(self, user_id: str | None) -> str | None:
+        if not user_id:
+            return None
+        user = await self.hass.auth.async_get_user(user_id)
+        return user.name if user else None
