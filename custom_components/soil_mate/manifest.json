@@ -1,7 +1,15 @@
 {
   "domain": "soil_mate",
   "name": "Soil Mate",
-  "codeowners": ["@rumil"],
+  "after_dependencies": [
+    "recorder"
+  ],
+  "categories": [
+    "garden_plants"
+  ],
+  "codeowners": [
+    "@rumil"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/rumil/soil-mate",
   "integration_type": "service",
