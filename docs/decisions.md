@@ -38,6 +38,7 @@ Format: ID, date, decision, reason. Status `proposed` = awaiting owner confirmat
 | D-031 | 2026-11-30 | accepted | Library: where sources only say "winter", dormancy months are Nov–Feb; where they give no humidity number, the floor is an assumption. Both are written in the field's note. Temperature ranges follow good-growth ranges, not survival limits. | Honest provenance; warnings should come before damage. |
 | D-032 | 2026-11-30 | accepted | A manual watering or fertilizing within ±6 h of a detected one confirms it instead of adding a second event. | Brief §6.3. |
 | D-033 | 2026-11-30 | accepted | Assigning a soil sensor already used by another active plant needs an explicit "allow sharing" in the flow and raises a Repairs issue while shared. | Brief §4 (two plants shared a sensor for months). |
+| D-034 | 2026-11-30 | accepted | A check-soil task occurrence is one dry spell: it starts when the reading falls below the check level and ends only when it is 5 pp above it; the start is persisted. | Without detection (M2) a key based on recorded waterings could hide later dry spells; the margin stops a 19/20 % flicker from creating new occurrences. |
 
 ## v2 ideas (do not implement in v1)
 
