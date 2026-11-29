@@ -52,6 +52,13 @@ and a test.
 - Deleting a generated to-do item snoozes that occurrence to the next local day unless its severity
   escalates (D-008). User-created items are left alone.
 
+## State of the implementation
+
+- M1: plants and lifecycle, sensor assignment, species library (6 species), GBIF, OpenPlantbook
+  adapter with cache, Store, status with the cautious fallback only (D-025), to-do list, services,
+  Repairs, diagnostics.
+- M2: history bootstrap, watering detection, learned thresholds, drying forecast, calendar.
+
 ## Data flow for one recalculation
 
 1. Coordinator collects recent readings (state machine + recorder) and cached history.
