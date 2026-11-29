@@ -1,0 +1,24 @@
+# Decisions log
+
+Small technical decisions made during development. Larger ones are confirmed with the project owner first.
+Format: ID, date, decision, reason. Status `proposed` = awaiting owner confirmation.
+
+| ID | Date | Status | Decision | Reason |
+|---|---|---|---|---|
+| D-001 | 2026-11-29 | accepted | Target current HA contributor docs at contributors.home-assistant.io (developers.home-assistant.io redirects there). | Docs moved; old URLs 301. |
+| D-002 | 2026-11-29 | accepted | Domain `plant_care` cannot be used: an existing HACS default integration (AK-O/plant_care, "Plant Care") and a `home-assistant/brands` entry already own it. Owner chose the playful name **Soil Mate**, domain `soil_mate`, repo `soil-mate` (free in brands, core and HACS default on this date). | Two integrations with the same domain cannot be installed side by side and HACS/brands would conflict. |
+| D-003 | 2026-11-29 | accepted | Pure computation lives in `core/` with no `homeassistant` imports, enforced by ruff `banned-api` and an import test. | Testability, 90 % coverage gate, executor offloading. |
+| D-004 | 2026-11-29 | accepted | Manage the dev environment with `uv`; versions pinned in `pyproject.toml`. | Reproducible local + CI runs. |
+| D-005 | 2026-11-29 | proposed | One HA device per plant, attached to the plant's config subentry via `config_subentry_id`. | Since HA 2026.8 a device belongs to one config entry and at most one subentry. |
+| D-006 | 2026-11-29 | accepted | Built-in species library stored as JSON data files, one per species, each field with `source` provenance. | Data, not code; diff-friendly; no extra dependency. |
+| D-007 | 2026-11-29 | accepted | LLM tools return `llm.ToolResult` and set `integration` to our domain. | Plain-dict results are deprecated since 2026.10. |
+| D-008 | 2026-11-29 | accepted | Deleting a generated todo item snoozes that occurrence until the next local day; it reappears earlier only if its severity escalates (e.g. `water_soon` → `water_now`). | Brief asked for both "delete = snooze until next recalculation" and "tasks never come back"; this satisfies the intent of both. |
+| D-009 | 2026-11-29 | accepted | Archiving a plant disables its device and entities; history stays in the Store and is readable via `get_status` and diagnostics. "Delete permanently" removes the subentry and its data. | Owner confirmed this is enough. |
+| D-010 | 2026-11-29 | accepted | Real-data fixtures are pulled read-only through the HA MCP server into gitignored `tests/fixtures/raw/`, then anonymized by `tools/` into `tests/fixtures/`. No HA token is stored for development. | No new access path to the owner's home. |
+| D-011 | 2026-11-29 | accepted | Runtime credentials for external knowledge sources (OpenPlantbook, optional others) are entered in the integration's config flow, stored in the config entry and redacted in diagnostics. `.env` holds credentials only for development: evaluating APIs in M0 and recording sanitized API responses as test fixtures. CI never calls external APIs. | Separates user configuration from developer tooling. |
+| D-012 | 2026-11-29 | accepted | Minimum supported Home Assistant version: 2026.11. | Plan uses APIs from 2026.8–2026.11 (subentry device model, `llm.ToolResult`, unit selector, conditional fields). |
+| D-013 | 2026-11-29 | accepted | Repository is public from the first commit. | Owner decision. |
+
+## v2 ideas (do not implement in v1)
+
+Collected during development; see the owner's brief for the initial list.

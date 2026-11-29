@@ -1,0 +1,35 @@
+# Private, never committed
+.private/
+CLAUDE.local.md
+.env
+.env.*
+!.env.example
+# Raw (non-anonymized) data pulled from a live Home Assistant
+tests/fixtures/raw/
+tools/out/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.python-version
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+dist/
+build/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Claude Code local settings
+.claude/settings.local.json
