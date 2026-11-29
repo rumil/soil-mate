@@ -9,15 +9,19 @@ Private context (owner's environment, original brief) lives in `CLAUDE.local.md`
 
 ## Commands
 
-Environment is managed with `uv` (Python version pinned to what the minimum supported HA Core requires).
+Environment is managed with `uv` (Python 3.14, as required by HA 2026.11). HA tests use the official
+`pytest-homeassistant` package pinned to the same version as `homeassistant` (not the deprecated
+`pytest-homeassistant-custom-component`); bump both together.
 
 - Install: `uv sync`
 - All tests: `uv run pytest`
 - One file: `uv run pytest tests/core/test_forecast.py -q`
 - Core coverage (gate ≥ 90%): `uv run pytest tests/core --cov=custom_components/soil_mate/core --cov-fail-under=90`
 - Lint / format: `uv run ruff check . && uv run ruff format --check .`
-- Types: `uv run mypy custom_components`
-- Backtest on committed fixtures: `uv run python -m tools.backtest`
+- Types: `uv run mypy custom_components tools`
+- Rebuild anonymized fixtures from raw MCP dumps (owner's request only): `uv run python -m tools.fixtures build`
+- Privacy check of committed fixtures: `uv run python -m tools.fixtures check` (also part of pytest)
+- Backtest on committed fixtures (from M2): `uv run python -m tools.backtest`
 - hassfest and HACS validation run only in CI (GitHub Actions).
 
 Before calling a step done: ruff, mypy and pytest pass locally.

@@ -1,0 +1,21 @@
+{
+  "domain": "soil_mate",
+  "name": "Soil Mate",
+  "after_dependencies": [
+    "recorder"
+  ],
+  "categories": [
+    "garden_plants"
+  ],
+  "codeowners": [
+    "@rumil"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/rumil/soil-mate",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/rumil/soil-mate/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.0.1"
+}

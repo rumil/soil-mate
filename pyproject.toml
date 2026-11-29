@@ -1,0 +1,63 @@
+[project]
+name = "soil-mate"
+version = "0.0.1"
+description = "Home Assistant integration that turns plant species knowledge and soil sensor data into concrete care tasks."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14.2,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "homeassistant==2026.11.3",
+    "pytest-homeassistant==2026.11.3",
+    "pytest-cov>=6",
+    "ruff>=0.14",
+    "mypy>=1.18",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:cacheprovider -p no:respx"
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["custom_components/soil_mate"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["tests/fixtures/raw", "tools/out"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "TID", "ASYNC", "DTZ", "PTH", "PL", "S", "T20"]
+ignore = ["E501", "PLR0913", "PLR2004", "S101"]  # E501: the formatter owns line length
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"homeassistant".msg = "core/ must stay free of Home Assistant imports (see docs/decisions.md D-003)."
+
+[tool.ruff.lint.per-file-ignores]
+# The banned-api rule only applies to the pure core package.
+"!custom_components/soil_mate/core/**" = ["TID251"]
+"tools/**" = ["T20"]
+"tests/**" = ["S", "PLR"]
+
+[tool.mypy]
+python_version = "3.14"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["custom_components.soil_mate.core.*"]
+strict = true
