@@ -119,8 +119,10 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 manual_threshold=plant.manual_threshold,
                 stale_after=timedelta(hours=stale_hours),
                 archived=plant.archived,
+                dry_since=manager.store.plant(self.plant_id).dry_since,
             )
         )
+        manager.async_set_dry_since(self.plant_id, result.dry_since)
         today = dt_util.as_local(now).date()
         manager.async_set_task_states(
             self.plant_id,

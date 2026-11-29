@@ -243,6 +243,13 @@ class SoilMateManager:
             record.tasks = states
             self.store.async_schedule_save()
 
+    @callback
+    def async_set_dry_since(self, plant_id: str, value: datetime | None) -> None:
+        record = self.store.plant(plant_id)
+        if record.dry_since != value:
+            record.dry_since = value
+            self.store.async_schedule_save()
+
     def visible_tasks(self, today: date | None = None) -> list[tk.TaskCandidate]:
         day = today or dt_util.now().date()
         shown: list[tk.TaskCandidate] = []

@@ -7,6 +7,7 @@ flushed by Home Assistant on shutdown, so a restart never loses events.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant, callback
@@ -34,6 +35,7 @@ class _VersionedStore(Store[dict[str, Any]]):
 class PlantRecord:
     events: list[CareEvent] = field(default_factory=list)
     tasks: dict[str, TaskState] = field(default_factory=dict)
+    dry_since: datetime | None = None
 
 
 @dataclass
@@ -71,6 +73,9 @@ class SoilMateStore:
             plant_id: PlantRecord(
                 events=[CareEvent.from_dict(e) for e in rec.get("events", [])],
                 tasks={k: TaskState.from_dict(v) for k, v in rec.get("tasks", {}).items()},
+                dry_since=datetime.fromisoformat(rec["dry_since"])
+                if rec.get("dry_since")
+                else None,
             )
             for plant_id, rec in data.get("plants", {}).items()
         }
@@ -86,6 +91,7 @@ class SoilMateStore:
                 plant_id: {
                     "events": [e.as_dict() for e in rec.events],
                     "tasks": {k: v.as_dict() for k, v in rec.tasks.items()},
+                    "dry_since": rec.dry_since.isoformat() if rec.dry_since else None,
                 }
                 for plant_id, rec in self.plants.items()
             },

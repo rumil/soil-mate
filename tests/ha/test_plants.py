@@ -110,9 +110,20 @@ async def test_low_moisture_check_soil_task_lifecycle(
     await hass.async_block_till_done()
     assert await todo_items(hass) == []
 
-    # A watering starts a new cycle; the next dry spell creates a new task occurrence.
+    # Recording a watering alone does not reopen it (the sensor will follow).
     button = entity(hass, entry, "p1", "button:mark_watered")
     await hass.services.async_call("button", "press", target={"entity_id": button}, blocking=True)
+    assert await todo_items(hass) == []
+    # Wet soil ends the dry spell; the next dry spell is a new occurrence, even without the button.
+    for value in ("45", "12"):
+        hass.states.async_set(
+            probe.entities["moisture"],
+            value,
+            {"device_class": "moisture", "unit_of_measurement": "%"},
+        )
+        freezer.tick(timedelta(hours=2))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
     items = await todo_items(hass)
     assert len(items) == 1
     # Deleting a generated task snoozes it until tomorrow.

@@ -46,6 +46,8 @@ FALLBACK_CHECK_SOIL: Final = {
     WateringStyle.MOSTLY_DRY: 15.0,
 }
 DEFAULT_STALE_AFTER: Final = timedelta(hours=12)
+# A dry spell ends only when the soil is this far above the check level (avoids flapping).
+DRY_SPELL_HYSTERESIS: Final = 5.0
 CYCLES_NEEDED: Final = 2
 
 
@@ -64,6 +66,7 @@ class PlantInputs:
     stale_after: timedelta = DEFAULT_STALE_AFTER
     archived: bool = False
     cycles: int = 0
+    dry_since: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +77,7 @@ class PlantResult:
     learning: LearningStage
     cycles: int
     tasks: tuple[TaskCandidate, ...] = field(default_factory=tuple)
+    dry_since: datetime | None = None
 
     @property
     def needs_attention(self) -> bool:
@@ -99,7 +103,6 @@ def evaluate(inputs: PlantInputs) -> PlantResult:
 
     level = check_soil_level(inputs)
     today = inputs.now.date()
-    cycle = inputs.last_watering.event_id if inputs.last_watering else "none"
 
     stale = inputs.moisture_reported_at is None or (
         inputs.now - inputs.moisture_reported_at > inputs.stale_after
@@ -119,12 +122,26 @@ def evaluate(inputs: PlantInputs) -> PlantResult:
             reasons=("no_recent_data",),
         )
         return PlantResult(
-            PlantStatus.CHECK_SENSOR, ("no_recent_data",), level, learning, inputs.cycles, (task,)
+            PlantStatus.CHECK_SENSOR,
+            ("no_recent_data",),
+            level,
+            learning,
+            inputs.cycles,
+            (task,),
+            inputs.dry_since,
         )
 
-    if inputs.moisture < level:
+    dry_since = inputs.dry_since
+    if inputs.moisture >= level + DRY_SPELL_HYSTERESIS:
+        dry_since = None
+    elif inputs.moisture < level and dry_since is None:
+        dry_since = inputs.now
+    if inputs.moisture < level and dry_since is not None:
+        # One occurrence per dry spell: once checked off it stays hidden until the soil was wet.
         task = TaskCandidate(
-            key=task_key(inputs.plant_id, TaskType.CHECK_SOIL, cycle),
+            key=task_key(
+                inputs.plant_id, TaskType.CHECK_SOIL, dry_since.isoformat(timespec="minutes")
+            ),
             plant_id=inputs.plant_id,
             task_type=TaskType.CHECK_SOIL,
             due=today,
@@ -138,8 +155,9 @@ def evaluate(inputs: PlantInputs) -> PlantResult:
             learning,
             inputs.cycles,
             (task,),
+            dry_since,
         )
-    return PlantResult(PlantStatus.OK, (), level, learning, inputs.cycles)
+    return PlantResult(PlantStatus.OK, (), level, learning, inputs.cycles, (), dry_since)
 
 
 def _learning(inputs: PlantInputs) -> LearningStage:

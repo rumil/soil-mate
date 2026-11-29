@@ -38,7 +38,8 @@ def test_low_reading_asks_to_check_soil_not_water() -> None:
     result = evaluate(inputs(moisture=12.0, last_watering=watering))
     assert result.status is PlantStatus.CHECK_SOIL
     assert [t.task_type for t in result.tasks] == [TaskType.CHECK_SOIL]
-    assert result.tasks[0].key == "plant:p1:check_soil:w1"
+    assert result.tasks[0].key == "plant:p1:check_soil:2026-11-30T12:00+00:00"
+    assert result.dry_since == NOW
     assert all(t.task_type is not TaskType.WATER for t in result.tasks)
 
 
@@ -69,3 +70,18 @@ def test_no_sensor_and_archived() -> None:
 
 def test_ready_after_enough_cycles() -> None:
     assert evaluate(inputs(cycles=2)).learning is LearningStage.READY
+
+
+def test_dry_spell_keeps_one_occurrence_with_hysteresis() -> None:
+    start = NOW - timedelta(days=1)
+    still_dry = evaluate(inputs(moisture=12.0, dry_since=start))
+    assert still_dry.dry_since == start and still_dry.tasks[0].key.endswith(
+        start.isoformat(timespec="minutes")
+    )
+    # Just above the level (within the 5 pp margin) the spell continues; no task is shown.
+    near = evaluate(inputs(moisture=22.0, dry_since=start))
+    assert near.status is PlantStatus.OK and near.dry_since == start
+    wet = evaluate(inputs(moisture=26.0, dry_since=start))
+    assert wet.dry_since is None
+    stale = evaluate(inputs(moisture=None, moisture_reported_at=None, dry_since=start))
+    assert stale.dry_since == start
