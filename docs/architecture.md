@@ -20,7 +20,7 @@ document describes the target design for v1; milestones fill it in step by step.
 Home Assistant
  ├─ config entry (global settings) ── subentry per plant (one device per plant)
  ├─ PlantCoordinator (per plant)      ← sensor state changes (debounced) + every 30 min
- │    ├─ PlantSource                   SensorSource in v1 (EstimatedSource later)
+ │    ├─ PlantSource                   SensorSource; EstimatedSource for plants without a sensor (M3, D-047)
  │    ├─ history bootstrap             recorder + long-term statistics (up to 120 days)
  │    └─ core.* (executor)             pure computation, no HA imports
  ├─ TaskManager (global)              todo, calendar, global sensors, events
