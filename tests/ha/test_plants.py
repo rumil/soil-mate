@@ -70,6 +70,52 @@ async def test_plant_entities_and_ok_status(
     assert await todo_items(hass) == []
 
 
+async def test_safety_floor_water_now_survives_restart(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Owner feedback (D-035): 14 % for a keep-moist plant is "water now", also while learning."""
+    freezer.move_to("2026-11-30 10:00:00+00:00")
+    probe = make_sensor("a1", moisture="40")
+    entry = make_entry(
+        plant_subentry(
+            "Peace lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    await setup(hass, entry)
+    status_id = entity(hass, entry, "p1", "sensor:status")
+
+    hass.states.async_set(
+        probe.entities["moisture"], "14", {"device_class": "moisture", "unit_of_measurement": "%"}
+    )
+    freezer.tick(timedelta(seconds=120))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(status_id).state == "check_soil"
+    assert hass.states.get(status_id).attributes["water_now_below"] == 15.0
+
+    # The time below the floor is persisted, so a restart does not restart the confirmation.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=61))
+    hass.states.async_set(
+        probe.entities["moisture"],
+        "14",
+        {"device_class": "moisture", "unit_of_measurement": "%"},
+        force_update=True,
+    )
+    freezer.tick(timedelta(minutes=31))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    status = hass.states.get(status_id)
+    assert status.state == "water_now" and status.attributes["reasons"] == ["below_safety_floor"]
+    items = await todo_items(hass)
+    assert len(items) == 1 and items[0]["summary"].endswith(": Peace lily")
+    assert items[0]["uid"].startswith("plant:p1:water:")
+
+
 async def test_low_moisture_check_soil_task_lifecycle(
     hass: HomeAssistant,
     make_sensor: Callable[..., FakeSensor],

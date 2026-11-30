@@ -23,6 +23,10 @@ STORAGE_MINOR: Final = 1
 KNOWLEDGE_VERSION: Final = 1
 
 
+def _dt(value: Any) -> datetime | None:
+    return datetime.fromisoformat(str(value)) if value else None
+
+
 class _VersionedStore(Store[dict[str, Any]]):
     async def _async_migrate_func(
         self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
@@ -36,6 +40,7 @@ class PlantRecord:
     events: list[CareEvent] = field(default_factory=list)
     tasks: dict[str, TaskState] = field(default_factory=dict)
     dry_since: datetime | None = None
+    below_floor_since: datetime | None = None
 
 
 @dataclass
@@ -73,9 +78,8 @@ class SoilMateStore:
             plant_id: PlantRecord(
                 events=[CareEvent.from_dict(e) for e in rec.get("events", [])],
                 tasks={k: TaskState.from_dict(v) for k, v in rec.get("tasks", {}).items()},
-                dry_since=datetime.fromisoformat(rec["dry_since"])
-                if rec.get("dry_since")
-                else None,
+                dry_since=_dt(rec.get("dry_since")),
+                below_floor_since=_dt(rec.get("below_floor_since")),
             )
             for plant_id, rec in data.get("plants", {}).items()
         }
@@ -92,6 +96,9 @@ class SoilMateStore:
                     "events": [e.as_dict() for e in rec.events],
                     "tasks": {k: v.as_dict() for k, v in rec.tasks.items()},
                     "dry_since": rec.dry_since.isoformat() if rec.dry_since else None,
+                    "below_floor_since": rec.below_floor_since.isoformat()
+                    if rec.below_floor_since
+                    else None,
                 }
                 for plant_id, rec in self.plants.items()
             },

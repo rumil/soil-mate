@@ -6,8 +6,8 @@ interval), when to fertilize, when the air is too dry, and when a sensor needs a
 
 > **Status: early development (M1).** Plants, sensors, species profiles, a to-do list and manual
 > care events work. Watering detection, learned thresholds and forecasts arrive in M2. Until
-> then the integration never says "water"; it only asks you to check the soil when a reading is
-> low. Not recommended for production use yet.
+> then a low reading asks you to check the soil; only soil below the absolute safety floor (see
+> below) gives "water now". Not recommended for production use yet.
 
 ## Goals
 
@@ -43,7 +43,24 @@ On the Soil Mate entry choose **Add plant**:
 
 Each plant is a device with: `status`, `last watered`, `last fertilized`, `needs attention`,
 `learning` (diagnostic), and buttons *mark watered* / *mark fertilized*. Use **Reconfigure** on
-the plant to change sensors, species, care profile overrides, the check-soil level, or to archive it.
+the plant to change sensors, species, care profile overrides, the check-soil level, the safety
+floor, or to archive it.
+
+### Thresholds before calibration
+
+Sensor percentages differ a lot between pots, so until a pot is calibrated (M2) Soil Mate uses two
+fixed levels per watering style:
+
+| Watering style | Check the soil below | Water now below (safety floor) |
+|---|---|---|
+| Keep slightly moist | 25 % | 15 % |
+| Let the top layer dry | 20 % | 10 % |
+| Let most of the soil dry | 15 % | 5 % |
+
+The safety floor is soil that is dry in any pot. It counts only after the reading stayed below it
+for an hour, so a single dropout reading (MiFlora sensors sometimes report 0–10 % once) cannot
+trigger it, and it ends only 3 pp above the floor. Learned thresholds will never go below it. Both
+levels can be changed per plant; the check level is never below the floor.
 
 ## Tasks (to-do list)
 

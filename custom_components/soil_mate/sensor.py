@@ -49,6 +49,7 @@ PLANT_SENSORS: tuple[PlantSensorDescription, ...] = (
         attributes=lambda s: {
             "reasons": list(s.result.reasons),
             "check_soil_below": s.result.check_soil_below,
+            "water_now_below": s.result.water_now_below,
             "species": s.profile.scientific_name,
             "profile_verified": s.profile.verified,
         },

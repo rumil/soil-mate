@@ -103,10 +103,12 @@
             "temperature_min": "Minimalna temperatura",
             "temperature_max": "Maksymalna temperatura",
             "manual_threshold": "Sprawdź ziemię poniżej (% czujnika)",
+            "water_now_below": "Podlej teraz poniżej (% czujnika)",
             "external_accepted": "Używaj pobranych danych gatunku"
           },
           "data_description": {
-            "manual_threshold": "Zastępuje automatyczny poziom dla tej doniczki."
+            "manual_threshold": "Zastępuje automatyczny poziom dla tej doniczki.",
+            "water_now_below": "Bezwzględna granica bezpieczeństwa. Poniżej niej, utrzymane przez godzinę, status to „podlej teraz”, także gdy doniczka się uczy. Puste: 15% (stale lekko wilgotna), 10% (przeschnięcie wierzchniej warstwy), 5% (przeschnięcie prawie całej bryły)."
           }
         },
         "archive": {
@@ -119,7 +121,8 @@
       },
       "error": {
         "sensor_in_use": "Ten czujnik gleby jest już używany przez: {plant}. Wybierz inny czujnik albo zezwól na współdzielenie.",
-        "invalid_value": "Ta wartość łamie regułę bezpieczeństwa (dozwolony zakres lub minimalny odstęp)."
+        "invalid_value": "Ta wartość łamie regułę bezpieczeństwa (dozwolony zakres lub minimalny odstęp).",
+        "floor_above_threshold": "Nie może być wyższa niż poziom „sprawdź ziemię”."
       },
       "abort": {
         "reconfigure_successful": "Zapisano."

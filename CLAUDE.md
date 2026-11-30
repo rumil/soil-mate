@@ -55,7 +55,9 @@ Before calling a step done: ruff, mypy and pytest pass locally.
 - Every "smart" feature has a global and per-plant toggle and a simple deterministic fallback.
 - Care recommendations never adapt to the user's past habits. Learning is allowed only for sensor/pot
   physics (wet anchor, drying rate) and detection calibration.
-- Low confidence ⇒ "check soil" task, never "water". Never emit a watering task while soil is clearly above threshold.
+- Low confidence ⇒ "check soil" task, never "water", except below the absolute safety floor per watering
+  style (D-035, owner's decision): confirmed for 1 h it gives "water now" even while learning.
+  Never emit a watering task while soil is clearly above threshold.
 
 ## Home Assistant access (owner's production home) – READ ONLY
 

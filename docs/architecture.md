@@ -7,8 +7,10 @@ document describes the target design for v1; milestones fill it in step by step.
 
 - Plant health first. Care recommendations never adapt to the user's past habits. Learning is
   allowed only for sensor and pot physics (wet anchor, drying rate) and detection calibration.
-- Low confidence means a "check the soil" task, never "water". No watering task while the soil is
-  clearly above the threshold. Overwatering is treated as seriously as drying out.
+- Low confidence means a "check the soil" task, never "water". The one exception is the absolute
+  safety floor per watering style (D-035): below it, held for an hour, the soil is dry in any pot,
+  so the status is "water now" even while learning. No watering task while the soil is clearly
+  above the threshold. Overwatering is treated as seriously as drying out.
 - Every smart feature has a global and per-plant switch and a simple deterministic fallback.
 - No cloud dependency for core operation. External knowledge sources are optional and cached.
 
