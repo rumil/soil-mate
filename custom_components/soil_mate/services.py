@@ -189,3 +189,26 @@ def async_setup_services(hass: HomeAssistant) -> None:
         )
 
     hass.services.async_register(DOMAIN, "record_check", record_check, CHECK_SCHEMA)
+
+    async def generate_summary(call: ServiceCall) -> ServiceResponse:
+        from .ai import async_generate_summary  # noqa: PLC0415
+
+        return cast(ServiceResponse, await async_generate_summary(hass, _manager(hass)))
+
+    async def generate_profile(call: ServiceCall) -> ServiceResponse:
+        from .ai import async_generate_profile  # noqa: PLC0415
+
+        manager = _manager(hass)
+        plant_id = manager.plant_id_from_device(call.data[ATTR_PLANT])
+        return cast(ServiceResponse, await async_generate_profile(hass, manager, plant_id))
+
+    hass.services.async_register(
+        DOMAIN, "generate_summary", generate_summary, probatio.Schema({}), SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "generate_profile",
+        generate_profile,
+        probatio.Schema({probatio.Required(ATTR_PLANT): cv.string}),
+        SupportsResponse.OPTIONAL,
+    )

@@ -81,6 +81,7 @@ class SoilMateStore:
         self.plants: dict[str, PlantRecord] = {}
         self.assignments: list[Assignment] = []
         self.user_items: list[UserItem] = []
+        self.summary: dict[str, str] = {}  # {"at": iso, "text": ...}
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -112,6 +113,7 @@ class SoilMateStore:
         }
         self.assignments = [Assignment.from_dict(a) for a in data.get("assignments", [])]
         self.user_items = [UserItem(**item) for item in data.get("user_items", [])]
+        self.summary = dict(data.get("summary") or {})
 
     def plant(self, plant_id: str) -> PlantRecord:
         return self.plants.setdefault(plant_id, PlantRecord())
@@ -143,6 +145,7 @@ class SoilMateStore:
             },
             "assignments": [a.as_dict() for a in self.assignments],
             "user_items": [i.as_dict() for i in self.user_items],
+            "summary": self.summary,
         }
 
     @callback

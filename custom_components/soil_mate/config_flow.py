@@ -26,6 +26,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_AI_TASK,
     CONF_AIR_WARNINGS,
     CONF_ANOMALIES,
     CONF_ANOMALY_WARNINGS,
@@ -59,6 +60,7 @@ from .const import (
     CONF_SENSORS,
     CONF_SPECIES_ID,
     CONF_STALE_HOURS,
+    CONF_SUMMARY_TIME,
     CONF_TASK_LANGUAGE,
     DEFAULT_CALENDAR_DAYS,
     DEFAULT_STALE_HOURS,
@@ -249,6 +251,8 @@ class SoilMateOptionsFlow(OptionsFlow):
                             user_input.get(CONF_ANOMALIES, [t.value for t in AnomalyType])
                         ),
                         CONF_BATTERY_LOW: int(user_input.get(CONF_BATTERY_LOW, BATTERY_LOW)),
+                        CONF_AI_TASK: user_input.get(CONF_AI_TASK) or None,
+                        CONF_SUMMARY_TIME: user_input.get(CONF_SUMMARY_TIME) or None,
                         CONF_OPB_CLIENT_ID: client_id,
                         CONF_OPB_CLIENT_SECRET: secret,
                     }
@@ -274,6 +278,10 @@ class SoilMateOptionsFlow(OptionsFlow):
                 probatio.Optional(CONF_BATTERY_LOW): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=50, step=1, unit_of_measurement="%")
                 ),
+                probatio.Optional(CONF_AI_TASK): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="ai_task")
+                ),
+                probatio.Optional(CONF_SUMMARY_TIME): selector.TimeSelector(),
                 probatio.Optional(CONF_TASK_LANGUAGE): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=list(TASK_LANGUAGES), translation_key="task_language"

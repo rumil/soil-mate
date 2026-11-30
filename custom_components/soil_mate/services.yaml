@@ -1,3 +1,11 @@
+generate_summary:
+generate_profile:
+  fields:
+    plant:
+      required: true
+      selector:
+        device:
+          integration: soil_mate
 record_check:
   fields:
     plant:

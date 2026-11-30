@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AREA_ID, DOMAIN
+from .const import CONF_AI_TASK, CONF_AREA_ID, CONF_SUMMARY_TIME, DOMAIN
 from .coordinator import PlantCoordinator
 from .entity import plant_device_info
 from .issues import async_check_issues
@@ -74,9 +77,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     from . import llm_api  # noqa: PLC0415 (platform-style module; avoids an import cycle)
 
     entry.async_on_unload(llm_api.async_register(hass))
+    _async_schedule_summary(hass, entry)
     async_check_issues(hass, manager)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
+
+
+def _async_schedule_summary(hass: HomeAssistant, entry: SoilMateConfigEntry) -> None:
+    """Write the AI summary daily at the configured time (only with an AI Task entity)."""
+    when = entry.options.get(CONF_SUMMARY_TIME)
+    if not when or not entry.options.get(CONF_AI_TASK):
+        return
+    hour, minute, *_ = (int(part) for part in str(when).split(":"))
+
+    async def _run(now: datetime) -> None:
+        from .ai import async_generate_summary  # noqa: PLC0415
+
+        try:
+            await async_generate_summary(hass, entry.runtime_data.manager)
+        except HomeAssistantError as err:
+            _LOGGER.warning("Daily plant summary failed: %s", err)
+
+    entry.async_on_unload(async_track_time_change(hass, _run, hour=hour, minute=minute, second=0))
 
 
 def _async_sync_devices(

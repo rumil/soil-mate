@@ -24,12 +24,15 @@
           "routine_tasks": "Routine tasks (fertilizing, repotting, rotating, cleaning)",
           "air_warnings": "Air humidity and temperature warnings",
           "anomalies": "Anomalies to report",
-          "battery_low": "Low battery below"
+          "battery_low": "Low battery below",
+          "ai_task_entity": "AI Task entity (optional)",
+          "summary_time": "Daily summary at (optional)"
         },
         "data_description": {
           "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io.",
           "calendar_days": "How many days ahead the calendar shows forecast waterings.",
-          "task_language": "To-do items and calendar events are shared by everyone in the household, so their language is set here, not per user."
+          "task_language": "To-do items and calendar events are shared by everyone in the household, so their language is set here, not per user.",
+          "ai_task_entity": "Writes the plant summary and profiles for species outside the library. Leave empty to turn AI features off."
         }
       }
     },
@@ -114,7 +117,7 @@
             "temperature_max": "Maximum temperature",
             "manual_threshold": "Threshold (sensor %)",
             "water_now_below": "Water now below (sensor %)",
-            "external_accepted": "Use the downloaded species data"
+            "external_accepted": "Use the downloaded or AI-generated species data"
           },
           "data_description": {
             "manual_threshold": "Replaces the automatic level for this pot: while the pot is learning, below it the task is \"check the soil\"; once calibrated, \"water\".",
@@ -238,6 +241,9 @@
       },
       "tasks_upcoming": {
         "name": "Tasks upcoming"
+      },
+      "summary": {
+        "name": "Summary"
       }
     },
     "binary_sensor": {
@@ -507,6 +513,20 @@
           "description": "What the soil was like."
         }
       }
+    },
+    "generate_summary": {
+      "name": "Generate plant summary",
+      "description": "Asks the configured AI Task entity to describe today's state of the plants, using only Soil Mate's computed data."
+    },
+    "generate_profile": {
+      "name": "Generate species profile",
+      "description": "For a plant whose species is not in the library: asks the AI Task entity for a care profile. It affects tasks only after you accept it in the plant's care profile step.",
+      "fields": {
+        "plant": {
+          "name": "Plant",
+          "description": "The plant's device."
+        }
+      }
     }
   },
   "issues": {
@@ -537,6 +557,12 @@
     },
     "not_loaded": {
       "message": "Soil Mate is not loaded."
+    },
+    "no_ai_task": {
+      "message": "Choose an AI Task entity in the Soil Mate options first."
+    },
+    "profile_in_library": {
+      "message": "This plant's species is in the built-in library; there is nothing to generate."
     }
   }
 }
