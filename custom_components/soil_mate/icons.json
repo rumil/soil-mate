@@ -1,28 +1,76 @@
 {
   "entity": {
     "sensor": {
-      "status": {"default": "mdi:sprout"},
-      "last_watered": {"default": "mdi:watering-can"},
-      "last_fertilized": {"default": "mdi:bottle-tonic"},
-      "learning_status": {"default": "mdi:school"},
-      "tasks_today": {"default": "mdi:clipboard-list"}
+      "status": {
+        "default": "mdi:sprout"
+      },
+      "last_watered": {
+        "default": "mdi:watering-can"
+      },
+      "last_fertilized": {
+        "default": "mdi:bottle-tonic"
+      },
+      "learning_status": {
+        "default": "mdi:school"
+      },
+      "tasks_today": {
+        "default": "mdi:clipboard-list"
+      },
+      "next_watering": {
+        "default": "mdi:calendar-clock"
+      },
+      "drying_rate": {
+        "default": "mdi:trending-down"
+      },
+      "watering_threshold": {
+        "default": "mdi:water-percent-alert"
+      },
+      "tasks_upcoming": {
+        "default": "mdi:calendar-check"
+      }
     },
     "binary_sensor": {
-      "needs_attention": {"default": "mdi:sprout-outline", "state": {"on": "mdi:alert-circle"}}
+      "needs_attention": {
+        "default": "mdi:sprout-outline",
+        "state": {
+          "on": "mdi:alert-circle"
+        }
+      }
     },
     "button": {
-      "mark_watered": {"default": "mdi:watering-can-outline"},
-      "mark_fertilized": {"default": "mdi:bottle-tonic-plus"}
+      "mark_watered": {
+        "default": "mdi:watering-can-outline"
+      },
+      "mark_fertilized": {
+        "default": "mdi:bottle-tonic-plus"
+      }
     },
     "todo": {
-      "tasks": {"default": "mdi:format-list-checks"}
+      "tasks": {
+        "default": "mdi:format-list-checks"
+      }
+    },
+    "calendar": {
+      "plant_care": {
+        "default": "mdi:calendar-blank"
+      }
     }
   },
   "services": {
-    "record_event": {"service": "mdi:note-plus"},
-    "update_event": {"service": "mdi:note-edit"},
-    "delete_event": {"service": "mdi:note-remove"},
-    "snooze_task": {"service": "mdi:alarm-snooze"},
-    "get_status": {"service": "mdi:clipboard-text-search"}
+    "record_event": {
+      "service": "mdi:note-plus"
+    },
+    "update_event": {
+      "service": "mdi:note-edit"
+    },
+    "delete_event": {
+      "service": "mdi:note-remove"
+    },
+    "snooze_task": {
+      "service": "mdi:alarm-snooze"
+    },
+    "get_status": {
+      "service": "mdi:clipboard-text-search"
+    }
   }
 }

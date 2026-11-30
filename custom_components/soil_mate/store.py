@@ -41,6 +41,8 @@ class PlantRecord:
     tasks: dict[str, TaskState] = field(default_factory=dict)
     dry_since: datetime | None = None
     below_floor_since: datetime | None = None
+    # Ids of detected waterings the user deleted: never detected again.
+    rejected: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -80,6 +82,7 @@ class SoilMateStore:
                 tasks={k: TaskState.from_dict(v) for k, v in rec.get("tasks", {}).items()},
                 dry_since=_dt(rec.get("dry_since")),
                 below_floor_since=_dt(rec.get("below_floor_since")),
+                rejected=list(rec.get("rejected", [])),
             )
             for plant_id, rec in data.get("plants", {}).items()
         }
@@ -99,6 +102,7 @@ class SoilMateStore:
                     "below_floor_since": rec.below_floor_since.isoformat()
                     if rec.below_floor_since
                     else None,
+                    "rejected": rec.rejected,
                 }
                 for plant_id, rec in self.plants.items()
             },
