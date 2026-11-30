@@ -35,6 +35,7 @@ from .const import (
     CONF_OPB_CLIENT_ID,
     CONF_OPB_CLIENT_SECRET,
     CONF_OVERRIDES,
+    CONF_SAFETY_FLOOR,
     CONF_SCIENTIFIC_NAME,
     CONF_SENSORS,
     CONF_SPECIES_ID,
@@ -482,16 +483,23 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             raw = {k: user_input[k] for k in OVERRIDE_FIELDS if user_input.get(k) not in (None, "")}
+            overrides: dict[str, Any] = {}
             try:
-                overrides = validate_overrides(raw, base)
+                overrides = dict(validate_overrides(raw, base))
             except ProfileError as err:
                 errors[err.field_name] = "invalid_value"
-            else:
+            floor, threshold = (
+                user_input.get(k) for k in (CONF_SAFETY_FLOOR, CONF_MANUAL_THRESHOLD)
+            )
+            if floor is not None and threshold is not None and floor > threshold:
+                errors[CONF_SAFETY_FLOOR] = "floor_above_threshold"
+            if not errors:
                 updates = {
                     CONF_OVERRIDES: {
                         k: (v.value if hasattr(v, "value") else v) for k, v in overrides.items()
                     },
                     CONF_MANUAL_THRESHOLD: user_input.get(CONF_MANUAL_THRESHOLD),
+                    CONF_SAFETY_FLOOR: user_input.get(CONF_SAFETY_FLOOR),
                     CONF_EXTERNAL_ACCEPTED: bool(
                         user_input.get(CONF_EXTERNAL_ACCEPTED, data.get(CONF_EXTERNAL_ACCEPTED))
                     ),
@@ -522,11 +530,15 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             probatio.Optional(CONF_MANUAL_THRESHOLD): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=1, max=90, step=1, unit_of_measurement="%")
             ),
+            probatio.Optional(CONF_SAFETY_FLOOR): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=1, max=40, step=1, unit_of_measurement="%")
+            ),
         }
         if not data.get(CONF_SPECIES_ID) and data.get(CONF_SCIENTIFIC_NAME):
             fields[probatio.Optional(CONF_EXTERNAL_ACCEPTED)] = selector.BooleanSelector()
         suggested = dict(data.get(CONF_OVERRIDES) or {}) | {
             CONF_MANUAL_THRESHOLD: data.get(CONF_MANUAL_THRESHOLD),
+            CONF_SAFETY_FLOOR: data.get(CONF_SAFETY_FLOOR),
             CONF_EXTERNAL_ACCEPTED: data.get(CONF_EXTERNAL_ACCEPTED, False),
         }
         profile_text = ", ".join(f"{k}: {_plain(base[k])}" for k in OVERRIDE_FIELDS)

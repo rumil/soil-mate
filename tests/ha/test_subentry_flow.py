@@ -181,12 +181,19 @@ async def test_reconfigure_care_species_sensors_archive(
     )
     assert result["errors"] == {"temperature_max": "invalid_value"}
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"watering_style": "top_dry", "manual_threshold": 22}
+        result["flow_id"], {"manual_threshold": 22, "water_now_below": 23}
+    )
+    assert result["errors"] == {"water_now_below": "floor_above_threshold"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {"watering_style": "top_dry", "manual_threshold": 22, "water_now_below": 12},
     )
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
     data = entry.subentries["p1"].data
     assert data["overrides"] == {"watering_style": "top_dry"} and data["manual_threshold"] == 22
+    assert data["water_now_below"] == 12
+    assert entry.runtime_data.manager.plant("p1").safety_floor == 12
     profile = entry.runtime_data.manager.profile(entry.runtime_data.manager.plant("p1"))
     assert profile.origin("watering_style").value == "user"
 

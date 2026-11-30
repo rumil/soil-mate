@@ -85,3 +85,84 @@ def test_dry_spell_keeps_one_occurrence_with_hysteresis() -> None:
     assert wet.dry_since is None
     stale = evaluate(inputs(moisture=None, moisture_reported_at=None, dry_since=start))
     assert stale.dry_since == start
+
+
+MOIST = resolve([Layer(Origin.LIBRARY, {"watering_style": "keep_moist"})])
+
+
+def _run(readings: list[tuple[int, float]], **kw: object) -> list[PlantStatus]:
+    """Feed (minutes from NOW, moisture) readings, carrying the persisted spell starts."""
+    dry = floor = None
+    statuses = []
+    for minutes, moisture in readings:
+        at = NOW + timedelta(minutes=minutes)
+        result = evaluate(
+            inputs(
+                now=at,
+                moisture_reported_at=at,
+                moisture=moisture,
+                dry_since=dry,
+                below_floor_since=floor,
+                **kw,
+            )
+        )
+        dry, floor = result.dry_since, result.below_floor_since
+        statuses.append(result.status)
+    return statuses
+
+
+def test_safety_floor_says_water_now_while_learning() -> None:
+    """Owner feedback: 14 % for a moisture-loving species is dry, whatever the calibration."""
+    first = evaluate(inputs(profile=MOIST, moisture=14.0))
+    assert first.status is PlantStatus.CHECK_SOIL and first.below_floor_since == NOW
+    assert first.water_now_below == 15.0
+    later = evaluate(
+        inputs(
+            profile=MOIST,
+            moisture=14.0,
+            now=NOW + timedelta(hours=1),
+            moisture_reported_at=NOW + timedelta(hours=1),
+            dry_since=first.dry_since,
+            below_floor_since=first.below_floor_since,
+        )
+    )
+    assert later.status is PlantStatus.WATER_NOW and later.learning is LearningStage.LEARNING
+    assert later.reasons == ("below_safety_floor",)
+    (task,) = later.tasks
+    assert task.task_type is TaskType.WATER and task.severity == 3
+    # Same dry spell as the check-soil task, so a checked-off "water" does not come back.
+    assert task.key == "plant:p1:water:2026-11-30T12:00+00:00"
+
+
+def test_single_dropout_never_says_water() -> None:
+    statuses = _run([(0, 20.0), (1, 3.0), (2, 20.0), (60, 20.0), (120, 20.0)], profile=MOIST)
+    assert PlantStatus.WATER_NOW not in statuses
+
+
+def test_floor_latches_until_clearly_above_it() -> None:
+    statuses = _run(
+        [(0, 14.0), (60, 14.0), (61, 15.0), (62, 14.0), (63, 17.0), (64, 18.0)], profile=MOIST
+    )
+    assert statuses == [
+        PlantStatus.CHECK_SOIL,
+        PlantStatus.WATER_NOW,
+        PlantStatus.WATER_NOW,  # 15 % is not enough to end it (integer steps flap)
+        PlantStatus.WATER_NOW,
+        PlantStatus.WATER_NOW,
+        PlantStatus.CHECK_SOIL,  # 18 % = floor + 3: back to the cautious level
+    ]
+
+
+def test_floor_per_style_and_override() -> None:
+    assert _run([(0, 11.0), (60, 11.0)]) == [PlantStatus.CHECK_SOIL] * 2  # top_dry floor is 10 %
+    assert _run([(0, 9.0), (60, 9.0)])[-1] is PlantStatus.WATER_NOW
+    assert _run([(0, 11.0), (60, 11.0)], safety_floor=12.0)[-1] is PlantStatus.WATER_NOW
+    # The check level is never below the floor, so a low manual threshold cannot hide it.
+    result = evaluate(inputs(moisture=11.0, manual_threshold=8.0, safety_floor=12.0))
+    assert result.check_soil_below == 12.0 and result.status is PlantStatus.CHECK_SOIL
+
+
+def test_never_water_above_floor() -> None:
+    for moisture in range(10, 60):
+        statuses = _run([(m, float(moisture)) for m in (0, 60, 600)], profile=MOIST)
+        assert (PlantStatus.WATER_NOW in statuses) == (moisture < 15)

@@ -39,6 +39,7 @@ Format: ID, date, decision, reason. Status `proposed` = awaiting owner confirmat
 | D-032 | 2026-11-30 | accepted | A manual watering or fertilizing within ±6 h of a detected one confirms it instead of adding a second event. | Brief §6.3. |
 | D-033 | 2026-11-30 | accepted | Assigning a soil sensor already used by another active plant needs an explicit "allow sharing" in the flow and raises a Repairs issue while shared. | Brief §4 (two plants shared a sensor for months). |
 | D-034 | 2026-11-30 | accepted | A check-soil task occurrence is one dry spell: it starts when the reading falls below the check level and ends only when it is 5 pp above it; the start is persisted. | Without detection (M2) a key based on recorded waterings could hide later dry spells; the margin stops a 19/20 % flicker from creating new occurrences. |
+| D-035 | 2026-11-30 | accepted | Absolute safety floor per watering style (keep moist 15 %, top dry 10 %, mostly dry 5 %; per-plant override): reading below it for 1 h gives status `water_now` and a critical "water" task even while learning; it ends 3 pp above the floor; the check-soil level is never below it; learned thresholds (M2) will be bounded by it. | Owner feedback: 14 % on a moisture-loving species only said "check soil". Floors sit 10 pp below the check levels and below what the top-dry pots reach in normal cycles (M0 data); the 1 h confirmation filters single 0–10 % dropouts (M0). Replay on real data: only the keep-moist pot reaches it, 1.7 spells/month. |
 
 ## v2 ideas (do not implement in v1)
 

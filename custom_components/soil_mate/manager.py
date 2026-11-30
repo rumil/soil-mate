@@ -20,6 +20,7 @@ from .const import (
     CONF_EXTERNAL_ACCEPTED,
     CONF_MANUAL_THRESHOLD,
     CONF_OVERRIDES,
+    CONF_SAFETY_FLOOR,
     CONF_SCIENTIFIC_NAME,
     CONF_SENSORS,
     CONF_SPECIES_ID,
@@ -66,6 +67,7 @@ class PlantConfig:
     overrides: Mapping[str, Any]
     manual_threshold: float | None
     external_accepted: bool
+    safety_floor: float | None = None
 
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> PlantConfig:
@@ -81,6 +83,7 @@ class PlantConfig:
             overrides=dict(data.get(CONF_OVERRIDES) or {}),
             manual_threshold=data.get(CONF_MANUAL_THRESHOLD),
             external_accepted=bool(data.get(CONF_EXTERNAL_ACCEPTED, False)),
+            safety_floor=data.get(CONF_SAFETY_FLOOR),
         )
 
 
@@ -244,10 +247,14 @@ class SoilMateManager:
             self.store.async_schedule_save()
 
     @callback
-    def async_set_dry_since(self, plant_id: str, value: datetime | None) -> None:
+    def async_set_spells(
+        self, plant_id: str, dry_since: datetime | None, below_floor_since: datetime | None
+    ) -> None:
+        """Persist the start of the current dry spell and of the time below the safety floor."""
         record = self.store.plant(plant_id)
-        if record.dry_since != value:
-            record.dry_since = value
+        if (record.dry_since, record.below_floor_since) != (dry_since, below_floor_since):
+            record.dry_since = dry_since
+            record.below_floor_since = below_floor_since
             self.store.async_schedule_save()
 
     def visible_tasks(self, today: date | None = None) -> list[tk.TaskCandidate]:

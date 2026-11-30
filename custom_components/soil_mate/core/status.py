@@ -1,8 +1,9 @@
 """Plant status and task candidates from the latest readings.
 
-M1 has only the deterministic fallback: no learned watering threshold exists yet, so the
-integration never says "water". Below a cautious absolute level it asks to check the soil, and it
-reports a sensor that stopped sending data. Learned thresholds and forecasts arrive in M2.
+Before a pot is calibrated there is no learned watering threshold. Below a cautious level it asks to
+check the soil. Below an absolute safety floor per watering style (soil that is dry for any pot),
+held for a while so a single dropout reading cannot trigger it, it says "water now" even while the
+pot is still learning (decision D-035). It also reports a sensor that stopped sending data.
 """
 
 from __future__ import annotations
@@ -45,6 +46,17 @@ FALLBACK_CHECK_SOIL: Final = {
     WateringStyle.TOP_DRY: 20.0,
     WateringStyle.MOSTLY_DRY: 15.0,
 }
+# Absolute safety floor (% on the sensor): below it the soil is dry whatever the pot, so the status is
+# "water now" even before calibration. Learned thresholds are never set below it (M2).
+SAFETY_FLOOR: Final = {
+    WateringStyle.KEEP_MOIST: 15.0,
+    WateringStyle.TOP_DRY: 10.0,
+    WateringStyle.MOSTLY_DRY: 5.0,
+}
+# The floor counts only after the moisture stayed below it this long (single dropouts read 0-10 %).
+FLOOR_CONFIRM: Final = timedelta(hours=1)
+# Once confirmed, the floor spell ends only this far above the floor (integer sensor steps flap).
+FLOOR_HYSTERESIS: Final = 3.0
 DEFAULT_STALE_AFTER: Final = timedelta(hours=12)
 # A dry spell ends only when the soil is this far above the check level (avoids flapping).
 DRY_SPELL_HYSTERESIS: Final = 5.0
@@ -67,6 +79,8 @@ class PlantInputs:
     archived: bool = False
     cycles: int = 0
     dry_since: datetime | None = None
+    below_floor_since: datetime | None = None
+    safety_floor: float | None = None  # per-plant override of SAFETY_FLOOR
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,17 +92,28 @@ class PlantResult:
     cycles: int
     tasks: tuple[TaskCandidate, ...] = field(default_factory=tuple)
     dry_since: datetime | None = None
+    below_floor_since: datetime | None = None
+    water_now_below: float | None = None
 
     @property
     def needs_attention(self) -> bool:
         return self.status not in (PlantStatus.OK, PlantStatus.ARCHIVED)
 
 
+def safety_floor(inputs: PlantInputs) -> float:
+    """Per-plant override, otherwise the absolute floor for the watering style."""
+    if inputs.safety_floor is not None:
+        return inputs.safety_floor
+    return SAFETY_FLOOR[inputs.profile.watering_style]
+
+
 def check_soil_level(inputs: PlantInputs) -> float:
-    """Manual threshold wins; otherwise the cautious level for the watering style."""
+    """Manual threshold wins, otherwise the cautious level; never below the safety floor."""
     if inputs.manual_threshold is not None:
-        return inputs.manual_threshold
-    return FALLBACK_CHECK_SOIL[inputs.profile.watering_style]
+        level = inputs.manual_threshold
+    else:
+        level = FALLBACK_CHECK_SOIL[inputs.profile.watering_style]
+    return max(level, safety_floor(inputs))
 
 
 def evaluate(inputs: PlantInputs) -> PlantResult:
@@ -102,6 +127,7 @@ def evaluate(inputs: PlantInputs) -> PlantResult:
         )
 
     level = check_soil_level(inputs)
+    floor = safety_floor(inputs)
     today = inputs.now.date()
 
     stale = inputs.moisture_reported_at is None or (
@@ -129,6 +155,8 @@ def evaluate(inputs: PlantInputs) -> PlantResult:
             inputs.cycles,
             (task,),
             inputs.dry_since,
+            inputs.below_floor_since,
+            floor,
         )
 
     dry_since = inputs.dry_since
@@ -136,28 +164,61 @@ def evaluate(inputs: PlantInputs) -> PlantResult:
         dry_since = None
     elif inputs.moisture < level and dry_since is None:
         dry_since = inputs.now
+    below_floor_since = inputs.below_floor_since
+    confirmed = below_floor_since is not None and inputs.now - below_floor_since >= FLOOR_CONFIRM
+    if inputs.moisture >= floor + (FLOOR_HYSTERESIS if confirmed else 0.0):
+        below_floor_since = None
+        confirmed = False
+    elif below_floor_since is None:
+        below_floor_since = inputs.now
+
     if inputs.moisture < level and dry_since is not None:
         # One occurrence per dry spell: once checked off it stays hidden until the soil was wet.
-        task = TaskCandidate(
-            key=task_key(
-                inputs.plant_id, TaskType.CHECK_SOIL, dry_since.isoformat(timespec="minutes")
-            ),
-            plant_id=inputs.plant_id,
-            task_type=TaskType.CHECK_SOIL,
-            due=today,
-            severity=Severity.WARNING,
-            reasons=("below_fallback_level",),
-        )
+        spell = dry_since.isoformat(timespec="minutes")
+        if confirmed or (
+            below_floor_since is not None and inputs.now - below_floor_since >= FLOOR_CONFIRM
+        ):
+            task = TaskCandidate(
+                key=task_key(inputs.plant_id, TaskType.WATER, spell),
+                plant_id=inputs.plant_id,
+                task_type=TaskType.WATER,
+                due=today,
+                severity=Severity.CRITICAL,
+                reasons=("below_safety_floor",),
+            )
+            status, reason = PlantStatus.WATER_NOW, "below_safety_floor"
+        else:
+            task = TaskCandidate(
+                key=task_key(inputs.plant_id, TaskType.CHECK_SOIL, spell),
+                plant_id=inputs.plant_id,
+                task_type=TaskType.CHECK_SOIL,
+                due=today,
+                severity=Severity.WARNING,
+                reasons=("below_fallback_level",),
+            )
+            status, reason = PlantStatus.CHECK_SOIL, "below_fallback_level"
         return PlantResult(
-            PlantStatus.CHECK_SOIL,
-            ("below_fallback_level",),
+            status,
+            (reason,),
             level,
             learning,
             inputs.cycles,
             (task,),
             dry_since,
+            below_floor_since,
+            floor,
         )
-    return PlantResult(PlantStatus.OK, (), level, learning, inputs.cycles, (), dry_since)
+    return PlantResult(
+        PlantStatus.OK,
+        (),
+        level,
+        learning,
+        inputs.cycles,
+        (),
+        dry_since,
+        below_floor_since,
+        floor,
+    )
 
 
 def _learning(inputs: PlantInputs) -> LearningStage:

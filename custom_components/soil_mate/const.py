@@ -17,6 +17,7 @@ CONF_AREA_ID: Final = "area_id"
 CONF_ARCHIVED: Final = "archived"
 CONF_OVERRIDES: Final = "overrides"
 CONF_MANUAL_THRESHOLD: Final = "manual_threshold"
+CONF_SAFETY_FLOOR: Final = "water_now_below"
 CONF_EXTERNAL_ACCEPTED: Final = "external_accepted"
 
 # Global options

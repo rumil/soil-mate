@@ -103,10 +103,12 @@
             "temperature_min": "Minimum temperature",
             "temperature_max": "Maximum temperature",
             "manual_threshold": "Check the soil below (sensor %)",
+            "water_now_below": "Water now below (sensor %)",
             "external_accepted": "Use the downloaded species data"
           },
           "data_description": {
-            "manual_threshold": "Overrides the automatic level for this pot."
+            "manual_threshold": "Overrides the automatic level for this pot.",
+            "water_now_below": "Absolute safety floor. Below it, held for an hour, the status is \"water now\" even while the pot is learning. Empty: 15 % (keep slightly moist), 10 % (let the top layer dry), 5 % (let most of the soil dry)."
           }
         },
         "archive": {
@@ -119,7 +121,8 @@
       },
       "error": {
         "sensor_in_use": "This soil sensor is already used by {plant}. Choose another sensor or allow sharing.",
-        "invalid_value": "This value breaks a safety rule (allowed range or minimum gap)."
+        "invalid_value": "This value breaks a safety rule (allowed range or minimum gap).",
+        "floor_above_threshold": "Must not be higher than the check-the-soil level."
       },
       "abort": {
         "reconfigure_successful": "Saved."

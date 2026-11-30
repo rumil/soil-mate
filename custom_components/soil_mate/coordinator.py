@@ -107,6 +107,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         last_watering = ev.last(events, ev.EventType.WATERING)
         moisture, reported_at = numeric_state(self.hass, plant.sensors.get(Role.SOIL_MOISTURE))
         stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
+        record = manager.store.plant(self.plant_id)
         result = evaluate(
             PlantInputs(
                 plant_id=self.plant_id,
@@ -119,10 +120,12 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 manual_threshold=plant.manual_threshold,
                 stale_after=timedelta(hours=stale_hours),
                 archived=plant.archived,
-                dry_since=manager.store.plant(self.plant_id).dry_since,
+                dry_since=record.dry_since,
+                below_floor_since=record.below_floor_since,
+                safety_floor=plant.safety_floor,
             )
         )
-        manager.async_set_dry_since(self.plant_id, result.dry_since)
+        manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
         today = dt_util.as_local(now).date()
         manager.async_set_task_states(
             self.plant_id,
