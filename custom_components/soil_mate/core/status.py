@@ -84,6 +84,8 @@ class PlantInputs:
     learned_threshold: float | None = None  # set once the pot is calibrated
     forecast: Forecast | None = None
     cycle_start: datetime | None = None  # start of the running drying cycle
+    # Since when the sensor has no usable value (unknown/unavailable, or integration start).
+    missing_since: datetime | None = None
 
     @property
     def calibrated(self) -> bool:
@@ -182,6 +184,16 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
     stale = inputs.moisture_reported_at is None or (
         inputs.now - inputs.moisture_reported_at > inputs.stale_after
     )
+    if (
+        inputs.moisture is None
+        and inputs.missing_since is not None
+        and inputs.now - inputs.missing_since <= inputs.stale_after
+    ):
+        # No value yet (e.g. right after a restart, before the sensor reports): not a sensor
+        # problem until it lasts longer than ``stale_after`` (brief 6.8).
+        return result(
+            PlantStatus.OK, ("waiting_for_data",), (), inputs.dry_since, inputs.below_floor_since
+        )
     if inputs.moisture is None or stale:
         since = (
             inputs.moisture_reported_at.date().isoformat()
@@ -245,6 +257,8 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
 
 
 def _learning(inputs: PlantInputs) -> LearningStage:
-    if not inputs.has_soil_sensor or inputs.moisture_reported_at is None:
+    if not inputs.has_soil_sensor:
+        return LearningStage.NO_DATA
+    if inputs.moisture_reported_at is None and inputs.cycles == 0:
         return LearningStage.NO_DATA
     return LearningStage.READY if inputs.cycles >= CYCLES_NEEDED else LearningStage.LEARNING
