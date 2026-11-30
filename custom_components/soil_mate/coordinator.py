@@ -174,6 +174,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 known_ids=manager.known_event_ids(self.plant_id),
                 resets=resets,
                 floor=plant.safety_floor,
+                manual=plant.manual_threshold,
             )
         )
         if self._closing:

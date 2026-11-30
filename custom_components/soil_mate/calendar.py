@@ -83,10 +83,11 @@ class PlantCareCalendar(CalendarEntity):
                 f"{self._label('calendar_text', 'confidence')}: "
                 f"{self._label('calendar_text', forecast.confidence.value)}."
             )
+            target = data.pot.forecast_target.value if data.pot.forecast_target else "water"
             events.append(
                 _all_day(
                     day,
-                    f"{self._label('task_type', 'water')}: {data.plant.name}",
+                    f"{self._label('task_type', target)}: {data.plant.name}",
                     description,
                     f"forecast:{plant_id}",
                 )

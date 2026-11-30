@@ -8,14 +8,23 @@ close to an existing watering event is the same watering.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
+from enum import StrEnum
 
 from .cycles import CYCLES_NEEDED, Cycle, build_cycles, since_reset, watering_threshold, wet_anchor
 from .detection import Detection, DetectionParams, HourStat, detect
 from .events import MERGE_WINDOW
-from .forecast import Forecast, forecast
+from .forecast import FIT_WINDOW, Confidence, Forecast, forecast, slope_per_hour
+from .limits import FALLBACK_CHECK_SOIL, SAFETY_FLOOR
 from .profile import WateringStyle
+
+
+class ForecastTarget(StrEnum):
+    """What the forecast date means."""
+
+    WATER = "water"  # calibrated: the watering threshold
+    CHECK_SOIL = "check_soil"  # learning: the cautious level, "check the soil"
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +37,8 @@ class PotModel:
     forecast: Forecast | None = None
     level: float | None = None  # dropout-robust level of the last hour
     last_reset: datetime | None = None
+    forecast_target: ForecastTarget | None = None
+    rate_per_day: float | None = None  # drying rate of the running cycle (last 72 h)
 
 
 def detection_id(plant_id: str, at: datetime) -> str:
@@ -45,9 +56,14 @@ def analyze(
     known_ids: Iterable[str],
     resets: Iterable[datetime] = (),
     floor: float | None = None,
+    manual: float | None = None,
     params: DetectionParams | None = None,
 ) -> PotModel:
-    """Learn the pot from ``hours`` (chronological) and forecast from ``now``."""
+    """Learn the pot from ``hours`` (chronological) and forecast from ``now``.
+
+    The forecast aims at the level the status uses: a manual threshold, else the learned one,
+    else (still learning) the cautious check-soil level, with low confidence.
+    """
     if not hours:
         return PotModel()
     detection = detect(hours, params)
@@ -73,10 +89,24 @@ def analyze(
     )
     running = _running(cycles, last_reset)
     level = detection.levels[-1]
+    lowest = SAFETY_FLOOR[style] if floor is None else floor
+    if manual is not None:
+        target = max(manual, lowest)
+    elif threshold is not None:
+        target = threshold
+    else:
+        target = max(FALLBACK_CHECK_SOIL[style], lowest)
+    goal = ForecastTarget.WATER if threshold is not None else ForecastTarget.CHECK_SOIL
     prediction = None
-    if threshold is not None and running is not None:
+    rate = None
+    if running is not None:
         history = [c for c in current_cycles if c is not running]
-        prediction = forecast(now, level, running, history, threshold)
+        prediction = forecast(now, level, running, history, target)
+        if prediction is not None and threshold is None:
+            prediction = replace(prediction, confidence=Confidence.LOW)  # still learning
+        recent = [p for p in running.points if now - FIT_WINDOW <= p[0] <= now]
+        slope = slope_per_hour(recent)
+        rate = round(-slope * 24, 2) if slope is not None and slope < 0 else None
     return PotModel(
         new_detections=new,
         cycles_since_reset=len(learned),
@@ -86,6 +116,8 @@ def analyze(
         forecast=prediction,
         level=level,
         last_reset=last_reset,
+        forecast_target=goal if prediction is not None else None,
+        rate_per_day=rate,
     )
 
 

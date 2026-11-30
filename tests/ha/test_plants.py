@@ -11,6 +11,7 @@ from homeassistant.components.todo import TodoItemStatus
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -245,6 +246,34 @@ async def test_no_check_sensor_right_after_restart(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "check_sensor"
+
+
+async def test_all_plant_entity_ids_include_the_area(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """The device has its area before its entities exist: one naming scheme for all (D-044)."""
+    area = ar.async_get(hass).async_get_or_create("Sunroom")
+    probe = make_sensor("a1")
+    entry = make_entry(
+        plant_subentry(
+            "Lily",
+            sensors={"soil_moisture": probe.entities["moisture"]},
+            subentry_id="p1",
+            area_id=area.id,
+        )
+    )
+    await setup(hass, entry)
+    ids = [
+        e.entity_id
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.config_subentry_id == "p1"
+    ]
+    assert len(ids) >= 9
+    assert all(i.split(".", 1)[1].startswith("sunroom_lily_") for i in ids), ids
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, "p1"), entry.entry_id)
+    assert device and device.area_id == area.id
 
 
 async def test_buttons_record_events_with_merge(

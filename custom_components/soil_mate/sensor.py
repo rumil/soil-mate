@@ -232,11 +232,13 @@ class NextWateringSensor(PlantEntity, SensorEntity):
         f = self._published
         if f is None:
             return {}
+        target = self.coordinator.data.pot.forecast_target if self.coordinator.data else None
         return {
             "earliest": _hour(f.earliest).isoformat(),
             "latest": _hour(f.latest).isoformat(),
             "confidence": f.confidence.value,
             "method": f.method,
+            "target": target.value if target else None,
         }
 
 
@@ -254,8 +256,7 @@ class DryingRateSensor(PlantEntity, SensorEntity):
 
     def _publish(self) -> None:
         data = self.coordinator.data
-        forecast = data.result.forecast if data else None
-        rate = forecast.rate_per_day if forecast and forecast.rate_per_day > 0 else None
+        rate = data.pot.rate_per_day if data else None
         if rate is None or self._value is None or abs(rate - self._value) >= RATE_STEP:
             self._value = round(rate, 1) if rate is not None else None
 
@@ -297,7 +298,9 @@ class TasksUpcomingSensor(SensorEntity):
                     {
                         "plant_id": plant_id,
                         "plant": data.plant.name,
-                        "task": "water",
+                        "task": data.pot.forecast_target.value
+                        if data.pot.forecast_target
+                        else "water",
                         "due": day.isoformat(),
                         "confidence": forecast.confidence.value,
                     }

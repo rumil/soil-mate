@@ -67,6 +67,8 @@ and a deep one in another. Soil Mate therefore learns each pot from its own hist
 4. **Forecast.** When will the reading reach the threshold: earlier cycles of the same pot (recent
    ones weigh more) scaled by how fast the soil dries now, blended with the trend of the last
    three days. The forecast comes with an interval and a confidence (low, medium, high).
+   While a pot is still learning, `next watering` shows when the reading reaches the cautious
+   level, that is when to *check the soil* (attribute `target: check_soil`, always low confidence).
 5. **Resets.** Repotting, changing the soil sensor, or an abrupt sustained drop (sensor moved)
    restart calibration.
 
