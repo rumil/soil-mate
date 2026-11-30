@@ -24,8 +24,10 @@ from .const import (
     CONF_SCIENTIFIC_NAME,
     CONF_SENSORS,
     CONF_SPECIES_ID,
+    CONF_TASK_LANGUAGE,
     DOMAIN,
     EVENT_RECORDED,
+    LANGUAGE_SYSTEM,
     SUBENTRY_PLANT,
 )
 from .core import assignments as assign
@@ -292,6 +294,12 @@ class SoilMateManager:
                     },
                 )
         self.store.async_schedule_save()
+
+    @property
+    def task_language(self) -> str:
+        """Language of generated task texts: the option, or HA's language."""
+        chosen = self.entry.options.get(CONF_TASK_LANGUAGE, LANGUAGE_SYSTEM)
+        return self.hass.config.language if chosen == LANGUAGE_SYSTEM else str(chosen)
 
     def known_event_ids(self, plant_id: str) -> list[str]:
         record = self.store.plant(plant_id)

@@ -19,11 +19,13 @@
           "check_unassigned_sensors": "Report soil sensors not assigned to any plant",
           "openplantbook_client_id": "OpenPlantbook client ID (optional)",
           "openplantbook_client_secret": "OpenPlantbook client secret (optional)",
-          "calendar_days": "Calendar horizon"
+          "calendar_days": "Calendar horizon",
+          "task_language": "Language of task texts"
         },
         "data_description": {
           "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io.",
-          "calendar_days": "How many days ahead the calendar shows forecast waterings."
+          "calendar_days": "How many days ahead the calendar shows forecast waterings.",
+          "task_language": "To-do items and calendar events are shared by everyone in the household, so their language is set here, not per user."
         }
       }
     },
@@ -275,6 +277,13 @@
         "low": "low",
         "medium": "medium",
         "high": "high"
+      }
+    },
+    "task_language": {
+      "options": {
+        "system": "Home Assistant language",
+        "en": "English",
+        "pl": "Polski"
       }
     }
   },

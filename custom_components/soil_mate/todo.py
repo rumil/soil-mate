@@ -60,7 +60,7 @@ class SoilMateTodo(TodoListEntity):
 
     async def async_added_to_hass(self) -> None:
         self._labels = await async_get_translations(
-            self.hass, self.hass.config.language, "selector", [DOMAIN]
+            self.hass, self._manager.task_language, "selector", [DOMAIN]
         )
         self.async_on_remove(self._manager.async_add_task_listener(self._async_tasks_changed))
 

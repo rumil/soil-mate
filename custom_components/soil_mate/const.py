@@ -26,9 +26,14 @@ CONF_OPB_CLIENT_SECRET: Final = "openplantbook_client_secret"  # noqa: S105 - op
 CONF_STALE_HOURS: Final = "stale_hours"
 CONF_CHECK_UNASSIGNED: Final = "check_unassigned_sensors"
 CONF_CALENDAR_DAYS: Final = "calendar_days"
+CONF_TASK_LANGUAGE: Final = "task_language"
 
 DEFAULT_STALE_HOURS: Final = 12
 DEFAULT_CALENDAR_DAYS: Final = 14
+# Language of generated task texts (to-do summaries, calendar). Shared by all users of the
+# instance, so it is an option rather than each user's UI language.
+LANGUAGE_SYSTEM: Final = "system"
+TASK_LANGUAGES: Final = (LANGUAGE_SYSTEM, "en", "pl")
 UPCOMING_DAYS: Final = 7  # "tasks upcoming" sensor
 # History read at startup to calibrate pots (recorder keeps raw states only ~10 days).
 BOOTSTRAP: Final = timedelta(days=120)
