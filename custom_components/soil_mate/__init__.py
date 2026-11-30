@@ -71,6 +71,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     _async_sync_devices(hass, entry, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     manager.async_coordinator_updated()  # announce tasks already due at startup (once each)
+    from . import llm_api  # noqa: PLC0415 (platform-style module; avoids an import cycle)
+
+    entry.async_on_unload(llm_api.async_register(hass))
     async_check_issues(hass, manager)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
