@@ -43,6 +43,8 @@ class PlantRecord:
     below_floor_since: datetime | None = None
     # Ids of detected waterings the user deleted: never detected again.
     rejected: list[str] = field(default_factory=list)
+    added: datetime | None = None  # first seen; routines never done count from here
+    air_since: dict[str, datetime] = field(default_factory=dict)  # start of air problems
 
 
 @dataclass
@@ -83,6 +85,10 @@ class SoilMateStore:
                 dry_since=_dt(rec.get("dry_since")),
                 below_floor_since=_dt(rec.get("below_floor_since")),
                 rejected=list(rec.get("rejected", [])),
+                added=_dt(rec.get("added")),
+                air_since={
+                    k: v for k, raw in (rec.get("air_since") or {}).items() if (v := _dt(raw))
+                },
             )
             for plant_id, rec in data.get("plants", {}).items()
         }
@@ -103,6 +109,8 @@ class SoilMateStore:
                     if rec.below_floor_since
                     else None,
                     "rejected": rec.rejected,
+                    "added": rec.added.isoformat() if rec.added else None,
+                    "air_since": {k: v.isoformat() for k, v in rec.air_since.items()},
                 }
                 for plant_id, rec in self.plants.items()
             },

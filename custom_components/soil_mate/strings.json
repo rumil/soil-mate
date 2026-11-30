@@ -20,7 +20,9 @@
           "openplantbook_client_id": "OpenPlantbook client ID (optional)",
           "openplantbook_client_secret": "OpenPlantbook client secret (optional)",
           "calendar_days": "Calendar horizon",
-          "task_language": "Language of task texts"
+          "task_language": "Language of task texts",
+          "routine_tasks": "Routine tasks (fertilizing, repotting, rotating, cleaning)",
+          "air_warnings": "Air humidity and temperature warnings"
         },
         "data_description": {
           "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io.",
@@ -87,7 +89,8 @@
             "sensors": "Sensors and area",
             "change_species": "Species",
             "care": "Care profile and threshold",
-            "archive": "Archive"
+            "archive": "Archive",
+            "routines": "Routine tasks"
           }
         },
         "change_species": {
@@ -121,12 +124,32 @@
           "data": {
             "archived": "Archived"
           }
+        },
+        "routines": {
+          "title": "Routine tasks",
+          "description": "Species defaults: fertilize every {fertilizing_days} days in months {fertilizing_months}; repot every {repot_months} months; rest period in months {rest_months}. Empty fields use the species defaults; 0 turns a task off.",
+          "data": {
+            "fertilizing_mode": "Fertilizing",
+            "fertilizing_days": "Fertilize every (days)",
+            "repot_months": "Repot every (months)",
+            "rotate_days": "Rotate every (days)",
+            "clean_days": "Clean leaves every (days)",
+            "custom_task_name": "Own task: name",
+            "custom_task_days": "Own task: every (days)",
+            "pause_in_rest": "Pause rotating, cleaning and the own task in the rest period",
+            "air_warnings": "Air humidity and temperature warnings"
+          },
+          "data_description": {
+            "fertilizing_days": "Empty: from the species (liquid) or 90 days (sticks or granules).",
+            "repot_months": "Empty: from the species. Repotting is never suggested in the rest period."
+          }
         }
       },
       "error": {
         "sensor_in_use": "This soil sensor is already used by {plant}. Choose another sensor or allow sharing.",
         "invalid_value": "This value breaks a safety rule (allowed range or minimum gap).",
-        "floor_above_threshold": "Must not be higher than the check-the-soil level."
+        "floor_above_threshold": "Must not be higher than the check-the-soil level.",
+        "custom_incomplete": "Give the own task both a name and an interval."
       },
       "abort": {
         "reconfigure_successful": "Saved."
@@ -147,7 +170,9 @@
           "air_too_dry": "Air too dry",
           "check_sensor": "Check the sensor",
           "no_sensor": "No sensor",
-          "archived": "Archived"
+          "archived": "Archived",
+          "too_cold": "Too cold",
+          "too_hot": "Too hot"
         }
       },
       "last_watered": {
@@ -236,7 +261,9 @@
         "prune": "Prune",
         "rotate": "Rotate",
         "check_sensor": "Check the sensor",
-        "custom": "Task"
+        "custom": "Task",
+        "air": "Air too dry",
+        "temperature": "Check the temperature"
       }
     },
     "event_type": {
@@ -284,6 +311,20 @@
         "system": "Home Assistant language",
         "en": "English",
         "pl": "Polski"
+      }
+    },
+    "fertilizing_mode": {
+      "options": {
+        "off": "Off",
+        "liquid": "Liquid, with watering",
+        "long_acting": "Sticks or granules"
+      }
+    },
+    "task_advice": {
+      "options": {
+        "air_too_dry": "Air humidity has averaged about {value} % for a week; this species needs at least {limit} %. A humidifier or grouping plants helps; misting helps only for a short time.",
+        "too_cold": "It went down to {value} °C in the last day; this species needs at least {limit} °C. Look for a draught from a window or door.",
+        "too_hot": "It went up to {value} °C in the last day; this species tolerates up to {limit} °C. Look for a radiator or strong sun nearby."
       }
     }
   },

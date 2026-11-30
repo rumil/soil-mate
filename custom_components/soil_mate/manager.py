@@ -16,10 +16,19 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.ulid import ulid_now
 
 from .const import (
+    CONF_AIR_WARNINGS,
     CONF_ARCHIVED,
+    CONF_CLEAN_DAYS,
+    CONF_CUSTOM_DAYS,
+    CONF_CUSTOM_NAME,
     CONF_EXTERNAL_ACCEPTED,
+    CONF_FERTILIZING_DAYS,
+    CONF_FERTILIZING_MODE,
     CONF_MANUAL_THRESHOLD,
     CONF_OVERRIDES,
+    CONF_PAUSE_IN_REST,
+    CONF_REPOT_MONTHS,
+    CONF_ROTATE_DAYS,
     CONF_SAFETY_FLOOR,
     CONF_SCIENTIFIC_NAME,
     CONF_SENSORS,
@@ -72,6 +81,15 @@ class PlantConfig:
     manual_threshold: float | None
     external_accepted: bool
     safety_floor: float | None = None
+    fertilizing_mode: str = "liquid"
+    fertilizing_days: int | None = None  # None: from the species profile
+    repot_months: int | None = None  # None: from the species profile, 0: off
+    rotate_days: int = 0
+    clean_days: int = 0
+    custom_name: str | None = None
+    custom_days: int = 0
+    pause_in_rest: bool = False
+    air_warnings: bool = True
 
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> PlantConfig:
@@ -88,7 +106,20 @@ class PlantConfig:
             manual_threshold=data.get(CONF_MANUAL_THRESHOLD),
             external_accepted=bool(data.get(CONF_EXTERNAL_ACCEPTED, False)),
             safety_floor=data.get(CONF_SAFETY_FLOOR),
+            fertilizing_mode=str(data.get(CONF_FERTILIZING_MODE) or "liquid"),
+            fertilizing_days=_int_or_none(data.get(CONF_FERTILIZING_DAYS)),
+            repot_months=_int_or_none(data.get(CONF_REPOT_MONTHS)),
+            rotate_days=int(data.get(CONF_ROTATE_DAYS) or 0),
+            clean_days=int(data.get(CONF_CLEAN_DAYS) or 0),
+            custom_name=(data.get(CONF_CUSTOM_NAME) or None),
+            custom_days=int(data.get(CONF_CUSTOM_DAYS) or 0),
+            pause_in_rest=bool(data.get(CONF_PAUSE_IN_REST, False)),
+            air_warnings=bool(data.get(CONF_AIR_WARNINGS, True)),
         )
+
+
+def _int_or_none(value: Any) -> int | None:
+    return None if value in (None, "") else int(value)
 
 
 class SoilMateManager:
@@ -321,6 +352,22 @@ class SoilMateManager:
             self.store.async_schedule_save()
 
     @callback
+    def async_plant_added(self, plant_id: str, now: datetime) -> datetime:
+        """When the plant was first seen (stored once)."""
+        record = self.store.plant(plant_id)
+        if record.added is None:
+            record.added = now
+            self.store.async_schedule_save()
+        return record.added
+
+    @callback
+    def async_set_air_since(self, plant_id: str, value: dict[str, datetime]) -> None:
+        record = self.store.plant(plant_id)
+        if record.air_since != value:
+            record.air_since = value
+            self.store.async_schedule_save()
+
+    @callback
     def async_set_spells(
         self, plant_id: str, dry_since: datetime | None, below_floor_since: datetime | None
     ) -> None:
@@ -354,7 +401,16 @@ class SoilMateManager:
         record = self.store.plant(candidate.plant_id)
         record.tasks = tk.complete(record.tasks, key, now, user_id)
         self.store.async_schedule_save()
-        if (event_type := TASK_EVENTS.get(candidate.task_type)) is not None:
+        if candidate.task_type is tk.TaskType.CUSTOM:
+            self.async_record_event(
+                candidate.plant_id,
+                ev.EventType.CUSTOM,
+                source=source,
+                at=now,
+                user_id=user_id,
+                note=self.plant(candidate.plant_id).custom_name,
+            )
+        elif (event_type := TASK_EVENTS.get(candidate.task_type)) is not None:
             self.async_record_event(
                 candidate.plant_id, event_type, source=source, at=now, user_id=user_id
             )

@@ -26,16 +26,26 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_AIR_WARNINGS,
     CONF_ARCHIVED,
     CONF_AREA_ID,
     CONF_CALENDAR_DAYS,
     CONF_CHECK_UNASSIGNED,
+    CONF_CLEAN_DAYS,
+    CONF_CUSTOM_DAYS,
+    CONF_CUSTOM_NAME,
     CONF_EXTERNAL_ACCEPTED,
+    CONF_FERTILIZING_DAYS,
+    CONF_FERTILIZING_MODE,
     CONF_GBIF_KEY,
     CONF_MANUAL_THRESHOLD,
     CONF_OPB_CLIENT_ID,
     CONF_OPB_CLIENT_SECRET,
     CONF_OVERRIDES,
+    CONF_PAUSE_IN_REST,
+    CONF_REPOT_MONTHS,
+    CONF_ROTATE_DAYS,
+    CONF_ROUTINE_TASKS,
     CONF_SAFETY_FLOOR,
     CONF_SCIENTIFIC_NAME,
     CONF_SENSORS,
@@ -224,6 +234,8 @@ class SoilMateOptionsFlow(OptionsFlow):
                             user_input.get(CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS)
                         ),
                         CONF_TASK_LANGUAGE: user_input.get(CONF_TASK_LANGUAGE, LANGUAGE_SYSTEM),
+                        CONF_ROUTINE_TASKS: bool(user_input.get(CONF_ROUTINE_TASKS, True)),
+                        CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
                         CONF_OPB_CLIENT_ID: client_id,
                         CONF_OPB_CLIENT_SECRET: secret,
                     }
@@ -237,6 +249,8 @@ class SoilMateOptionsFlow(OptionsFlow):
                 probatio.Optional(CONF_CALENDAR_DAYS): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=60, step=1, unit_of_measurement="d")
                 ),
+                probatio.Optional(CONF_ROUTINE_TASKS): selector.BooleanSelector(),
+                probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
                 probatio.Optional(CONF_TASK_LANGUAGE): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=list(TASK_LANGUAGES), translation_key="task_language"
@@ -253,6 +267,8 @@ class SoilMateOptionsFlow(OptionsFlow):
             CONF_CHECK_UNASSIGNED: True,
             CONF_CALENDAR_DAYS: DEFAULT_CALENDAR_DAYS,
             CONF_TASK_LANGUAGE: LANGUAGE_SYSTEM,
+            CONF_ROUTINE_TASKS: True,
+            CONF_AIR_WARNINGS: True,
         } | dict(self.config_entry.options)
         return self.async_show_form(
             step_id="init",
@@ -477,7 +493,8 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         return self.async_show_menu(
-            step_id="reconfigure", menu_options=["sensors", "change_species", "care", "archive"]
+            step_id="reconfigure",
+            menu_options=["sensors", "change_species", "care", "routines", "archive"],
         )
 
     async def async_step_change_species(
@@ -570,6 +587,94 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             description_placeholders={"profile": profile_text},
         )
 
+    async def async_step_routines(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Routine tasks: fertilizing, repotting, rotating, cleaning, one custom task, air."""
+        subentry = self._get_reconfigure_subentry()
+        data = subentry.data
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            name = (user_input.get(CONF_CUSTOM_NAME) or "").strip()
+            days = int(user_input.get(CONF_CUSTOM_DAYS) or 0)
+            if bool(name) != bool(days):
+                errors[CONF_CUSTOM_NAME] = "custom_incomplete"
+            else:
+                updates = {
+                    CONF_FERTILIZING_MODE: user_input[CONF_FERTILIZING_MODE],
+                    CONF_FERTILIZING_DAYS: _opt_int(user_input.get(CONF_FERTILIZING_DAYS)),
+                    CONF_REPOT_MONTHS: _opt_int(user_input.get(CONF_REPOT_MONTHS)),
+                    CONF_ROTATE_DAYS: int(user_input.get(CONF_ROTATE_DAYS) or 0),
+                    CONF_CLEAN_DAYS: int(user_input.get(CONF_CLEAN_DAYS) or 0),
+                    CONF_CUSTOM_NAME: name or None,
+                    CONF_CUSTOM_DAYS: days,
+                    CONF_PAUSE_IN_REST: bool(user_input.get(CONF_PAUSE_IN_REST, False)),
+                    CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
+                }
+                return self.async_update_and_abort(
+                    self._get_entry(), subentry, data_updates=updates
+                )
+        library = await self._library()
+        profile = plant_profile(
+            library,
+            species_id=data.get(CONF_SPECIES_ID),
+            scientific_name=data.get(CONF_SCIENTIFIC_NAME),
+            overrides=dict(data.get(CONF_OVERRIDES) or {}),
+        )
+        number = selector.NumberSelectorConfig
+        schema = probatio.Schema(
+            {
+                probatio.Required(CONF_FERTILIZING_MODE): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=["off", "liquid", "long_acting"],
+                        translation_key="fertilizing_mode",
+                    )
+                ),
+                probatio.Optional(CONF_FERTILIZING_DAYS): selector.NumberSelector(
+                    number(min=7, max=180, step=1, unit_of_measurement="d")
+                ),
+                probatio.Optional(CONF_REPOT_MONTHS): selector.NumberSelector(
+                    number(min=0, max=120, step=1, unit_of_measurement="mo")
+                ),
+                probatio.Optional(CONF_ROTATE_DAYS): selector.NumberSelector(
+                    number(min=0, max=90, step=1, unit_of_measurement="d")
+                ),
+                probatio.Optional(CONF_CLEAN_DAYS): selector.NumberSelector(
+                    number(min=0, max=180, step=1, unit_of_measurement="d")
+                ),
+                probatio.Optional(CONF_CUSTOM_NAME): selector.TextSelector(),
+                probatio.Optional(CONF_CUSTOM_DAYS): selector.NumberSelector(
+                    number(min=0, max=365, step=1, unit_of_measurement="d")
+                ),
+                probatio.Optional(CONF_PAUSE_IN_REST): selector.BooleanSelector(),
+                probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
+            }
+        )
+        current = {
+            CONF_FERTILIZING_MODE: data.get(CONF_FERTILIZING_MODE) or "liquid",
+            CONF_FERTILIZING_DAYS: data.get(CONF_FERTILIZING_DAYS),
+            CONF_REPOT_MONTHS: data.get(CONF_REPOT_MONTHS),
+            CONF_ROTATE_DAYS: data.get(CONF_ROTATE_DAYS, 0),
+            CONF_CLEAN_DAYS: data.get(CONF_CLEAN_DAYS, 0),
+            CONF_CUSTOM_NAME: data.get(CONF_CUSTOM_NAME),
+            CONF_CUSTOM_DAYS: data.get(CONF_CUSTOM_DAYS, 0),
+            CONF_PAUSE_IN_REST: data.get(CONF_PAUSE_IN_REST, False),
+            CONF_AIR_WARNINGS: data.get(CONF_AIR_WARNINGS, True),
+        }
+        months = ", ".join(str(m) for m in profile["fertilizing_months"])
+        rest = ", ".join(str(m) for m in profile["dormancy_months"]) or "-"
+        return self.async_show_form(
+            step_id="routines",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or current),
+            errors=errors,
+            description_placeholders={
+                "fertilizing_days": str(profile["fertilizing_interval_days"]),
+                "fertilizing_months": months,
+                "repot_months": str(profile["repot_interval_months"]),
+                "rest_months": rest,
+            },
+        )
+
     async def async_step_archive(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
@@ -587,6 +692,10 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 schema, {CONF_ARCHIVED: subentry.data.get(CONF_ARCHIVED, False)}
             ),
         )
+
+
+def _opt_int(value: Any) -> int | None:
+    return None if value in (None, "") else int(value)
 
 
 def _plain(value: Any) -> Any:
