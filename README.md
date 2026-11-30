@@ -110,6 +110,10 @@ while learning, water once calibrated) and is never below the floor.
 
 ## Tasks (to-do list)
 
+Task texts use Home Assistant's language by default. Because a to-do list is shared by
+everyone, you can choose the language of task texts in the integration options (English or
+Polish) when people in the household read another language than the one HA runs in.
+
 `todo.soil_mate_plant_tasks` holds generated tasks and your own items.
 
 - **Checking off** a generated task completes that occurrence. Watering, fertilizing and similar

@@ -276,6 +276,31 @@ async def test_all_plant_entity_ids_include_the_area(
     assert device and device.area_id == area.id
 
 
+async def test_task_texts_follow_the_language_option(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """To-do texts are shared by everyone, so their language is an option (default: HA's)."""
+    assert hass.config.language == "en"
+    probe = make_sensor("a1", moisture="12")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        ),
+        options={"stale_hours": 12, "check_unassigned_sensors": True, "task_language": "pl"},
+    )
+    await setup(hass, entry)
+    (item,) = await todo_items(hass)
+    assert item["summary"] == "Sprawdź ziemię palcem: Lily"
+    hass.config_entries.async_update_entry(
+        entry, options=entry.options | {"task_language": "system"}
+    )
+    await hass.async_block_till_done()
+    (item,) = await todo_items(hass)
+    assert item["summary"] == "Check the soil with a finger: Lily"
+
+
 async def test_buttons_record_events_with_merge(
     hass: HomeAssistant,
     make_sensor: Callable[..., FakeSensor],

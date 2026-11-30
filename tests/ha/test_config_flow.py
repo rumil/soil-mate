@@ -68,5 +68,6 @@ async def test_options_flow_validates_openplantbook(hass: HomeAssistant, aioclie
         base | {"openplantbook_client_id": "x", "openplantbook_client_secret": "y"},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["task_language"] == "system"  # default when not chosen
     await hass.async_block_till_done()
     assert entry.options["stale_hours"] == 6 and entry.options["openplantbook_client_secret"] == "y"

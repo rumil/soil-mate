@@ -41,11 +41,14 @@ from .const import (
     CONF_SENSORS,
     CONF_SPECIES_ID,
     CONF_STALE_HOURS,
+    CONF_TASK_LANGUAGE,
     DEFAULT_CALENDAR_DAYS,
     DEFAULT_STALE_HOURS,
     DOMAIN,
+    LANGUAGE_SYSTEM,
     MIRRORING_PLATFORMS,
     SUBENTRY_PLANT,
+    TASK_LANGUAGES,
 )
 from .core.assignments import Role
 from .core.profile import ProfileError, Sensitivity, WateringStyle, validate_overrides
@@ -220,6 +223,7 @@ class SoilMateOptionsFlow(OptionsFlow):
                         CONF_CALENDAR_DAYS: int(
                             user_input.get(CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS)
                         ),
+                        CONF_TASK_LANGUAGE: user_input.get(CONF_TASK_LANGUAGE, LANGUAGE_SYSTEM),
                         CONF_OPB_CLIENT_ID: client_id,
                         CONF_OPB_CLIENT_SECRET: secret,
                     }
@@ -233,6 +237,11 @@ class SoilMateOptionsFlow(OptionsFlow):
                 probatio.Optional(CONF_CALENDAR_DAYS): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=60, step=1, unit_of_measurement="d")
                 ),
+                probatio.Optional(CONF_TASK_LANGUAGE): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=list(TASK_LANGUAGES), translation_key="task_language"
+                    )
+                ),
                 probatio.Optional(CONF_OPB_CLIENT_ID): selector.TextSelector(),
                 probatio.Optional(CONF_OPB_CLIENT_SECRET): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
@@ -243,6 +252,7 @@ class SoilMateOptionsFlow(OptionsFlow):
             CONF_STALE_HOURS: DEFAULT_STALE_HOURS,
             CONF_CHECK_UNASSIGNED: True,
             CONF_CALENDAR_DAYS: DEFAULT_CALENDAR_DAYS,
+            CONF_TASK_LANGUAGE: LANGUAGE_SYSTEM,
         } | dict(self.config_entry.options)
         return self.async_show_form(
             step_id="init",

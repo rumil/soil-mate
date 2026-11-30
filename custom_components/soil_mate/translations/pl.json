@@ -19,11 +19,13 @@
           "check_unassigned_sensors": "Zgłaszaj czujniki gleby nieprzypisane do żadnej rośliny",
           "openplantbook_client_id": "OpenPlantbook client ID (opcjonalnie)",
           "openplantbook_client_secret": "OpenPlantbook client secret (opcjonalnie)",
-          "calendar_days": "Zasięg kalendarza"
+          "calendar_days": "Zasięg kalendarza",
+          "task_language": "Język tekstów zadań"
         },
         "data_description": {
           "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io.",
-          "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania."
+          "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania.",
+          "task_language": "Zadania na liście i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno."
         }
       }
     },
@@ -228,7 +230,7 @@
         "water": "Podlej",
         "check_soil": "Sprawdź ziemię palcem",
         "fertilize": "Nawieź",
-        "mist": "Zrosić",
+        "mist": "Zroś liście",
         "clean": "Wyczyść liście",
         "repot": "Przesadź",
         "prune": "Przytnij",
@@ -275,6 +277,13 @@
         "low": "niska",
         "medium": "średnia",
         "high": "wysoka"
+      }
+    },
+    "task_language": {
+      "options": {
+        "system": "Język Home Assistanta",
+        "en": "English",
+        "pl": "Polski"
       }
     }
   },
