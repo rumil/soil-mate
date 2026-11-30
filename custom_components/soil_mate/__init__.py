@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_AREA_ID, DOMAIN
 from .coordinator import PlantCoordinator
+from .entity import plant_device_info
 from .issues import async_check_issues
 from .knowledge.library import Library
 from .manager import SoilMateManager
@@ -64,8 +65,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
         manager.coordinators[plant_id] = coordinator
 
     entry.runtime_data = SoilMateData(manager)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Devices get their area before their entities exist, so entity IDs are generated the same
+    # way for every entity of a plant (HA builds them from area + device + entity name; D-044).
     _async_sync_devices(hass, entry, manager)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_check_issues(hass, manager)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
@@ -79,7 +82,10 @@ def _async_sync_devices(
     for plant_id, plant in manager.plants().items():
         device = registry.async_get_device_by_identifier((DOMAIN, plant_id), entry.entry_id)
         if device is None:
-            continue
+            info = plant_device_info(plant_id, plant.name, manager.profile(plant).scientific_name)
+            device = registry.async_get_or_create(
+                config_entry_id=entry.entry_id, config_subentry_id=plant_id, **info
+            )
         subentry = entry.subentries[plant_id]
         changes: dict[str, object] = {}
         if plant.archived and device.disabled_by is None:

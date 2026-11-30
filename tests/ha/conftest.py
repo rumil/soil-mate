@@ -90,12 +90,13 @@ def plant_subentry(
     overrides: dict[str, Any] | None = None,
     manual_threshold: float | None = None,
     subentry_id: str | None = None,
+    area_id: str | None = None,
 ) -> ConfigSubentryData:
     data: dict[str, Any] = {
         CONF_SPECIES_ID: species_id,
         CONF_SCIENTIFIC_NAME: scientific_name,
         CONF_SENSORS: sensors or {},
-        CONF_AREA_ID: None,
+        CONF_AREA_ID: area_id,
         CONF_ARCHIVED: archived,
         CONF_OVERRIDES: overrides or {},
         CONF_MANUAL_THRESHOLD: manual_threshold,
