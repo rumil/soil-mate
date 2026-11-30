@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "ficus_benjamina",
+  "scientific_name": "Ficus benjamina",
+  "rank": "species",
+  "gbif_key": 5361932,
+  "names": {
+    "en": [
+      "weeping fig",
+      "benjamin fig",
+      "ficus tree"
+    ],
+    "pl": [
+      "figowiec benjamina",
+      "fikus beniamin",
+      "fikus benjamin"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Ficus benjamina",
+      "url": "https://plants.ces.ncsu.edu/plants/ficus-benjamina/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: water just often enough to keep the soil from drying out completely."
+    },
+    "overwatering_sensitivity": {
+      "value": "medium",
+      "note": "Assumption: no specific statement; medium is the cautious middle for foliage plants."
+    },
+    "air_humidity_min": {
+      "value": 40,
+      "note": "Assumption: average indoor humidity; drops leaves in very dry air."
+    },
+    "temperature_min": {
+      "value": 15,
+      "note": "Assumption: sheds leaves after cold or drafts; keep above about 15 °C."
+    },
+    "temperature_max": {
+      "value": 29,
+      "note": "Assumption: about 29 °C as the upper tolerance for tropical foliage indoors."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "note": "Assumption: growth slows in the short days from November to February."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "note": "Assumption: water less while growth is slow in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "note": "Assumption: no feeding while growth is slow."
+    },
+    "fertilizing_months": {
+      "value": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: light feeding after new shoots form and at the end of summer."
+    },
+    "fertilizing_interval_days": {
+      "value": 60,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: light, occasional feeding."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: every two years or when roots fill the pot; UF/IFAS: repot when the plant outgrows its container."
+    },
+    "toxic_to_pets": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State lists it as a problem for cats and dogs."
+    },
+    "base_drying_days": {
+      "value": 8,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Popular but fussy fig: sheds leaves after changes of place, light or temperature."
+}

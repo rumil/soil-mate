@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "howea_forsteriana",
+  "scientific_name": "Howea forsteriana",
+  "rank": "species",
+  "gbif_key": 7857942,
+  "names": {
+    "en": [
+      "kentia palm",
+      "thatch palm"
+    ],
+    "pl": [
+      "kencja Forstera",
+      "kencja"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Howea forsteriana",
+      "url": "https://plants.ces.ncsu.edu/plants/howea-forsteriana/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "keep_moist",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: humus-rich mix that does not dry out."
+    },
+    "overwatering_sensitivity": {
+      "value": "medium",
+      "note": "Assumption: no specific statement; medium is the cautious middle for foliage plants."
+    },
+    "air_humidity_min": {
+      "value": 40,
+      "note": "Assumption: tolerant palm; average indoor humidity."
+    },
+    "temperature_min": {
+      "value": 13,
+      "note": "Assumption: NC State says temperatures comfortable for people; keep above about 13 °C."
+    },
+    "temperature_max": {
+      "value": 30,
+      "note": "Assumption: tolerates warm rooms up to about 30 °C."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "note": "Assumption: growth slows in the short days from November to February."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "note": "Assumption: water less while growth is slow in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "note": "Assumption: no feeding while growth is slow."
+    },
+    "fertilizing_months": {
+      "value": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: slow grower; feed April to September only."
+    },
+    "fertilizing_interval_days": {
+      "value": 60,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: fertilize infrequently; slow-release is ideal."
+    },
+    "repot_interval_months": {
+      "value": 36,
+      "note": "Assumption: slow grower that tolerates a snug pot; about every three years."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 5,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Slow, tolerant palm for moderate light."
+}

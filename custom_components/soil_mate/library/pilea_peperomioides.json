@@ -132,6 +132,10 @@
       "value": null,
       "refs": [],
       "note": "Not stated in the sources used."
+    },
+    "base_drying_days": {
+      "value": 8,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
     }
   },
   "rationale": "A compact plant with a small root system that rots easily in wet compost. Let the top of the mix dry before watering, water less in winter and feed lightly in the growing season."

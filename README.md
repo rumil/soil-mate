@@ -108,6 +108,23 @@ trigger it, and it ends only 3 pp above the floor. Learned thresholds never go b
 levels can be changed per plant; a manual threshold replaces the automatic one (check the soil
 while learning, water once calibrated) and is never below the floor.
 
+## Routine care and air
+
+Besides watering, each plant can have routine tasks, set in **Reconfigure → Routine tasks**:
+
+- **Fertilizing**: liquid (with watering, interval from the species) or sticks/granules (90 days),
+  only in the species' season and not during its rest period.
+- **Repotting** (interval from the species, never suggested during the rest period), **rotating**,
+  **cleaning leaves** and one **own task** with a name, each with its own interval (0 = off).
+- The next date counts from the last time the task was done, so checking it off early or late moves
+  the schedule; snoozing moves only that one task. Upcoming dates appear in the calendar.
+
+With an air humidity sensor (or a temperature sensor; the soil sensor's temperature is used as a
+fallback) the plant also warns when the **7-day average humidity** is below the species' minimum or
+when it was **too cold or too hot for a few hours** in the last day. Each problem gives one task with
+concrete advice; once checked off it does not return until the problem ends and starts again.
+Both features have a global switch in the options and a per-plant switch.
+
 ## Tasks (to-do list)
 
 Task texts use Home Assistant's language by default. Because a to-do list is shared by
@@ -129,8 +146,10 @@ Polish) when people in the household read another language than the one HA runs 
 
 ## Species profiles
 
+The built-in library covers 40 common houseplants, searchable by Latin, English and Polish names.
 Profiles are qualitative and species-level (watering style, sensitivity to overwatering, air
-humidity and temperature, rest period, fertilizing, repotting). They are written in our own words
+humidity and temperature, rest period, fertilizing, repotting, and a base drying time used for
+plants without a sensor). They are written in our own words
 from horticultural sources (botanical gardens and university extension services), each field with
 its sources or a note when it is an assumption. Every value shows where it came from:
 `library`, `openplantbook`, `ai`, `user` or `default`.

@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "hoya_carnosa",
+  "scientific_name": "Hoya carnosa",
+  "rank": "species",
+  "gbif_key": 8658195,
+  "names": {
+    "en": [
+      "wax plant",
+      "hoya",
+      "porcelain flower"
+    ],
+    "pl": [
+      "hoja różowa",
+      "hoja",
+      "woskownica"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Hoya carnosa",
+      "url": "https://plants.ces.ncsu.edu/plants/hoya-carnosa/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: let the soil dry out between waterings; too wet or too dry drops leaves."
+    },
+    "overwatering_sensitivity": {
+      "value": "medium",
+      "note": "Assumption: no specific statement; medium is the cautious middle for foliage plants."
+    },
+    "air_humidity_min": {
+      "value": 50,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: loves high humidity; 50 % as working minimum."
+    },
+    "temperature_min": {
+      "value": 10,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: bring inside below 50 °F (10 °C)."
+    },
+    "temperature_max": {
+      "value": 29,
+      "note": "Assumption: about 29 °C as the upper tolerance for tropical foliage indoors."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "note": "Assumption: growth slows in the short days from November to February."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "note": "Assumption: water less while growth is slow in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "note": "Assumption: no feeding while growth is slow."
+    },
+    "fertilizing_months": {
+      "value": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: slow grower; feed April to September only."
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: monthly at the label's half strength in the growing season; UF/IFAS warns that most houseplants need little fertilizer."
+    },
+    "repot_interval_months": {
+      "value": 36,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: repot when it outgrows the pot, not in bud or flower; likes a snug pot."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 8,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Semi-succulent vine; room-temperature water, do not move while in bud."
+}

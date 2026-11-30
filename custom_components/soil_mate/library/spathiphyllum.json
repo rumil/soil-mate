@@ -118,6 +118,10 @@
         "clemson"
       ],
       "note": "Calcium oxalate; medium severity for pets and children (NC State)."
+    },
+    "base_drying_days": {
+      "value": 5,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
     }
   },
   "rationale": "Wilts when the soil dries out and gets root disease when it stays soggy. Keep the soil evenly moist, never standing in water, and feed lightly in spring and summer."

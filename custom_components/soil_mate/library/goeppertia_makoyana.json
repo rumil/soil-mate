@@ -1,0 +1,129 @@
+{
+  "format": 1,
+  "id": "goeppertia_makoyana",
+  "scientific_name": "Goeppertia makoyana",
+  "rank": "species",
+  "gbif_key": 7708211,
+  "names": {
+    "en": [
+      "peacock plant",
+      "calathea makoyana",
+      "calathea"
+    ],
+    "pl": [
+      "kalatea Makoya",
+      "kalatea",
+      "calathea"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Goeppertia makoyana",
+      "url": "https://plants.ces.ncsu.edu/plants/goeppertia-makoyana/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "keep_moist",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: moist but never wet or soggy."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: overwatering causes root rot; intolerant of wet soil."
+    },
+    "air_humidity_min": {
+      "value": 60,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: about 60 % humidity."
+    },
+    "temperature_min": {
+      "value": 16,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: 65-75 °F (18-24 °C) ideal; 16 °C as a tolerance floor."
+    },
+    "temperature_max": {
+      "value": 27,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: up to 75 °F (24 °C) ideal; 27 °C as tolerance."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: water less and stop feeding in winter."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: decrease watering in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: stop fertilizing in winter."
+    },
+    "fertilizing_months": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: feed in the growing season, March to September."
+    },
+    "fertilizing_interval_days": {
+      "value": 28,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: every four weeks in the growing season."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: every two years or when roots fill the pot; UF/IFAS: repot when the plant outgrows its container."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 5,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Demanding prayer plant: constant moisture, high humidity, soft water, no drafts."
+}

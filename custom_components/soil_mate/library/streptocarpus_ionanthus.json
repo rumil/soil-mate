@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "streptocarpus_ionanthus",
+  "scientific_name": "Streptocarpus ionanthus",
+  "rank": "species",
+  "gbif_key": 6710927,
+  "names": {
+    "en": [
+      "african violet",
+      "saintpaulia"
+    ],
+    "pl": [
+      "fiołek afrykański",
+      "saintpaulia",
+      "fiołek"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Streptocarpus ionanthus",
+      "url": "https://plants.ces.ncsu.edu/plants/streptocarpus-ionanthus/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "keep_moist",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: moist soil; let only the surface dry before watering again, from the bottom."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: overwatering is the number one issue."
+    },
+    "air_humidity_min": {
+      "value": 50,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: thrives in high humidity; intolerant of dry air."
+    },
+    "temperature_min": {
+      "value": 16,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: below 60 °F (16 °C) at night it stunts."
+    },
+    "temperature_max": {
+      "value": 27,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: 60-80 °F (16-27 °C) optimum."
+    },
+    "dormancy_months": {
+      "value": [],
+      "note": "Assumption: no rest period indoors; flowers through the year."
+    },
+    "dormancy_reduce_watering": {
+      "value": false,
+      "note": "Assumption: no rest period."
+    },
+    "dormancy_no_fertilizing": {
+      "value": false,
+      "note": "Assumption: no rest period."
+    },
+    "fertilizing_months": {
+      "value": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "note": "Assumption: feeds lightly all year while flowering."
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: monthly at the label's half strength in the growing season; UF/IFAS warns that most houseplants need little fertilizer."
+    },
+    "repot_interval_months": {
+      "value": 12,
+      "note": "Assumption: small pots; refresh the mix yearly."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 5,
+      "note": "Estimate for a pot of about 10 cm; refined per pot by checks (D-047)."
+    }
+  },
+  "rationale": "Small flowering plant: room-temperature water from below, keep leaves dry."
+}

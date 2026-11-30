@@ -47,7 +47,7 @@ def test_library_contains_required_species_with_sources(library: Library) -> Non
     [
         ("Skrzydłokwiat", "spathiphyllum"),
         ("peace lily", "spathiphyllum"),
-        ("fikus", "ficus_lyrata"),
+        ("fikus lirolistny", "ficus_lyrata"),
         ("Chinese money", "pilea_peperomioides"),
         ("dracena", "dracaena_fragrans"),
         ("flamingo", "anthurium_andraeanum"),
@@ -62,7 +62,7 @@ def test_search_edge_cases(library: Library) -> None:
     assert library.search("   ") == []
     assert library.search("zzzz") == []
     assert library.by_scientific_name("ficus LYRATA").species_id == "ficus_lyrata"  # type: ignore[union-attr]
-    assert library.by_scientific_name("Monstera") is None
+    assert library.by_scientific_name("Alocasia") is None
     assert fold("Łódź  Ficus") == "lodz ficus"
     assert library.get("spathiphyllum").label("pl") == "Skrzydłokwiat (Spathiphyllum)"  # type: ignore[union-attr]
     assert library.get("spathiphyllum").label("de") == "Peace lily (Spathiphyllum)"  # type: ignore[union-attr]
@@ -96,11 +96,11 @@ def test_resolver_library_overrides_and_unknown(library: Library) -> None:
     assert lily.origin("watering_style") is Origin.LIBRARY and lily["air_humidity_min"] == 55
     assert lily.origin("air_humidity_min") is Origin.USER and lily.verified and lily.sources
 
-    external = {"pid": "monstera deliciosa", "min_temp": 12, "max_temp": 30}
+    external = {"pid": "alocasia amazonica", "min_temp": 12, "max_temp": 30}
     pending = plant_profile(
         library,
         species_id=None,
-        scientific_name="Monstera deliciosa",
+        scientific_name="Alocasia amazonica",
         overrides={},
         external=external,
     )
@@ -108,7 +108,7 @@ def test_resolver_library_overrides_and_unknown(library: Library) -> None:
     accepted = plant_profile(
         library,
         species_id=None,
-        scientific_name="Monstera deliciosa",
+        scientific_name="Alocasia amazonica",
         overrides={},
         external=external,
         external_accepted=True,
@@ -116,3 +116,13 @@ def test_resolver_library_overrides_and_unknown(library: Library) -> None:
     assert accepted.verified and accepted.origin("temperature_min") is Origin.OPENPLANTBOOK
     bare = plant_profile(library, species_id="gone", scientific_name="X", overrides={})
     assert bare.verified and bare.origin("watering_style") is Origin.DEFAULT
+
+
+def test_library_covers_popular_houseplants_in_both_languages(library: Library) -> None:
+    """Brief section 5: the owner's 6 species plus 30-50 popular houseplants."""
+    assert 36 <= len(library) <= 56
+    for entry in library.entries():
+        assert entry.names.get("en") and entry.names.get("pl"), entry.species_id
+        assert entry.gbif_key, entry.species_id
+        assert entry.sources, entry.species_id
+        assert 2 <= entry.values["base_drying_days"] <= 60

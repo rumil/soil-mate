@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "maranta_leuconeura",
+  "scientific_name": "Maranta leuconeura",
+  "rank": "species",
+  "gbif_key": 2761337,
+  "names": {
+    "en": [
+      "prayer plant",
+      "maranta"
+    ],
+    "pl": [
+      "maranta biało-żyłkowa",
+      "maranta"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Maranta leuconeura",
+      "url": "https://plants.ces.ncsu.edu/plants/maranta-leuconeura/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "keep_moist",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: evenly moist in the growing season."
+    },
+    "overwatering_sensitivity": {
+      "value": "medium",
+      "note": "Assumption: no specific statement; medium is the cautious middle for foliage plants."
+    },
+    "air_humidity_min": {
+      "value": 60,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: needs high humidity; intolerant of dry air."
+    },
+    "temperature_min": {
+      "value": 16,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: intolerant of low temperatures and cold drafts; 16 °C as a floor (assumption for the number)."
+    },
+    "temperature_max": {
+      "value": 27,
+      "note": "Assumption: average to warm rooms."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: let the soil dry more in winter."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: hold back water in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "note": "Assumption: no feeding while growth is slow."
+    },
+    "fertilizing_months": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: feed in the growing season, March to September."
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: over-fertilizing burns the leaves; monthly at most."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: every two years or when roots fill the pot; UF/IFAS: repot when the plant outgrows its container."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 5,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Prayer plant: moist soil in summer, drier in winter, high humidity."
+}

@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "schlumbergera_truncata",
+  "scientific_name": "Schlumbergera truncata",
+  "rank": "species",
+  "gbif_key": 5383983,
+  "names": {
+    "en": [
+      "thanksgiving cactus",
+      "holiday cactus",
+      "christmas cactus"
+    ],
+    "pl": [
+      "grudnik ścięty",
+      "grudnik",
+      "szlumbergera",
+      "kaktus bożonarodzeniowy"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Schlumbergera truncata",
+      "url": "https://plants.ces.ncsu.edu/plants/schlumbergera-truncata/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "note": "Assumption: forest cactus in a moist, well-drained mix; let the top dry, unlike desert cacti."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: root rot in overwatered plants."
+    },
+    "air_humidity_min": {
+      "value": 50,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: high humidity requirements."
+    },
+    "temperature_min": {
+      "value": 10,
+      "note": "Assumption: tolerates cool nights (NC State: 40 °F nights force blooms); keep above about 10 °C."
+    },
+    "temperature_max": {
+      "value": 27,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: prefers 70-80 °F (21-27 °C)."
+    },
+    "dormancy_months": {
+      "value": [
+        1,
+        2
+      ],
+      "note": "Assumption: short rest after flowering."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "note": "Assumption: water less while growth is slow in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: reduce feeding in fall and early winter."
+    },
+    "fertilizing_months": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: feed when new growth starts in spring."
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: monthly."
+    },
+    "repot_interval_months": {
+      "value": 36,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: about every three years; likes a snug pot."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 8,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Epiphytic forest cactus; blooms after cool, long nights."
+}

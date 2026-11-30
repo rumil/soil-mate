@@ -133,6 +133,10 @@
         "ncsu"
       ],
       "note": "NC State: toxic to cats and dogs if eaten; sap irritates skin."
+    },
+    "base_drying_days": {
+      "value": 8,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
     }
   },
   "rationale": "Sensitive to overwatering and to changes. Let the top 5 cm dry, water more sparingly from October to February, keep humidity above 40 % and avoid draughts."

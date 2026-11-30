@@ -117,6 +117,9 @@ class Library:
     def __len__(self) -> int:
         return len(self._entries)
 
+    def entries(self) -> list[SpeciesEntry]:
+        return list(self._entries.values())
+
     def get(self, species_id: str) -> SpeciesEntry | None:
         return self._entries.get(species_id)
 
