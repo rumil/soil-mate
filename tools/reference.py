@@ -6,6 +6,12 @@ fixtures, the owner accepts, rejects or adds events, and the result is committed
 
     uv run python -m tools.reference propose   # candidates.json + private report with real dates
 
+``waterings.json`` (format 2) holds, per plant, the confirmed waterings inside the review window
+(``window_start`` onwards) with their source: ``owner_log`` (the owner's care log; waterings and
+liquid fertilizing, which is given with water) or ``sensor_review`` (not logged, but a sustained rise
+of at least 10 pp held for 12 h, reviewed by hand). It also lists detections judged false, unclear
+ones (``unknown``, scored neither way) and logged waterings with no sensor response at all.
+
 The private report (``.private/reports/``) shows real local dates so the owner can compare with
 their own notes; it is never committed.
 """

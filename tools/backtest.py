@@ -103,12 +103,86 @@ def _stats(errors: list[float]) -> dict[str, Any]:
     }
 
 
-def confirmed_waterings(label: str) -> list[Any] | None:
+def load_reference() -> dict[str, Any] | None:
     path = REFERENCE / "waterings.json"
     if not path.exists():
         return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return [datetime.fromtimestamp(t, UTC) for t in data["waterings"].get(label, [])]
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
+
+
+def confirmed_waterings(label: str) -> list[datetime] | None:
+    """Reference waterings inside its window, detected ones before it; None without a reference."""
+    reference = load_reference()
+    if reference is None or label not in reference["plants"]:
+        return None
+    start = datetime.fromtimestamp(reference["window_start"], UTC)
+    _, hours = load_hours(REAL / f"{label}.json")
+    before = [w.at for w in detect(hours).waterings if w.at < start]
+    inside = [datetime.fromtimestamp(i["at"], UTC) for i in reference["plants"][label]["waterings"]]
+    return sorted([*before, *inside])
+
+
+MATCH = timedelta(hours=6)
+
+
+def detection_score() -> dict[str, Any] | None:
+    """Detection vs the confirmed reference set (brief §13: >= 95 %, <= 1 false/plant/month)."""
+    reference = load_reference()
+    if reference is None:
+        return None
+    start = datetime.fromtimestamp(reference["window_start"], UTC)
+    out: dict[str, Any] = {}
+    for label, ref in reference["plants"].items():
+        _, hours = load_hours(REAL / f"{label}.json")
+        found = [w.at for w in detect(hours).waterings if w.at >= start]
+        truth = [datetime.fromtimestamp(i["at"], UTC) for i in ref["waterings"]]
+        owner = [
+            datetime.fromtimestamp(i["at"], UTC)
+            for i in ref["waterings"]
+            if i["source"] == "owner_log"
+        ]
+        unknown = [datetime.fromtimestamp(t, UTC) for t in ref["unknown"]]
+
+        def near(at: datetime, items: list[datetime]) -> bool:
+            return any(abs(at - x) <= MATCH for x in items)
+
+        months = (hours[-1].start - start).total_seconds() / 86400 / 30
+        false = [f for f in found if not near(f, truth) and not near(f, unknown)]
+        out[label] = {
+            "waterings": len(truth),
+            "detected": sum(near(t, found) for t in truth),
+            "owner_logged": len(owner),
+            "owner_logged_detected": sum(near(t, found) for t in owner),
+            "false": len(false),
+            "false_per_month": round(len(false) / months, 2),
+            "unknown": len(unknown),
+            "months": round(months, 2),
+        }
+    return out
+
+
+def _detection_table(score: dict[str, Any]) -> str:
+    lines = [
+        "| Plant | Reference waterings | Detected | Owner-logged detected | False | False / month |",
+        "|---|---|---|---|---|---|",
+    ]
+    for label, s in score.items():
+        lines.append(
+            f"| {label} | {s['waterings']} | {s['detected']} | "
+            f"{s['owner_logged_detected']} / {s['owner_logged']} | {s['false']} "
+            f"| {s['false_per_month']} |"
+        )
+    total = sum(s["waterings"] for s in score.values())
+    hit = sum(s["detected"] for s in score.values())
+    owner = sum(s["owner_logged"] for s in score.values())
+    owner_hit = sum(s["owner_logged_detected"] for s in score.values())
+    worst = max(s["false_per_month"] for s in score.values())
+    lines.append(
+        f"| **all** | {total} | {hit} ({hit / total:.1%}) | {owner_hit} / {owner} "
+        f"({owner_hit / owner:.1%}) | {sum(s['false'] for s in score.values())} | max {worst} |"
+    )
+    return "\n".join(lines)
 
 
 def run() -> dict[str, Any]:
@@ -255,9 +329,16 @@ def _table(report: dict[str, Any]) -> str:
 def main(argv: list[str]) -> int:
     report = run()
     levels = thresholds()
+    detection = detection_score()
     if "--json" in argv:
-        print(json.dumps({"forecast": report, "thresholds": levels}, indent=1))
+        print(
+            json.dumps({"forecast": report, "thresholds": levels, "detection": detection}, indent=1)
+        )
     else:
+        if detection:
+            print("## Detection (reference set)\n")
+            print(_detection_table(detection))
+            print("\nCriteria: >= 95 % detected, <= 1 false detection per plant per month.\n")
         print("## Forecast\n")
         print(_table(report))
         print()
