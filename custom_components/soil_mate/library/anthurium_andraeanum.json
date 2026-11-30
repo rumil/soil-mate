@@ -1,0 +1,132 @@
+{
+  "format": 1,
+  "id": "anthurium_andraeanum",
+  "scientific_name": "Anthurium andraeanum",
+  "rank": "species",
+  "gbif_key": 2872695,
+  "names": {
+    "en": [
+      "flamingo flower",
+      "flamingo lily",
+      "anthurium",
+      "painter's palette"
+    ],
+    "pl": [
+      "anturium",
+      "anturium Andrego",
+      "flaming"
+    ]
+  },
+  "sources": {
+    "rhs": {
+      "title": "RHS: How to grow anthuriums",
+      "url": "https://www.rhs.org.uk/plants/anthuriums/how-to-grow-anthuriums",
+      "accessed": "2026-11-30"
+    },
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Anthurium andraeanum",
+      "url": "https://plants.ces.ncsu.edu/plants/anthurium-andraeanum/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "rhs",
+        "ncsu"
+      ],
+      "note": "RHS: water when the compost is nearly dry about 5 cm down; NC State: when the top inch is dry."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "rhs",
+        "ncsu"
+      ],
+      "note": "Both: wet compost causes root rot."
+    },
+    "air_humidity_min": {
+      "value": 60,
+      "refs": [
+        "ncsu",
+        "rhs"
+      ],
+      "note": "NC State: 60–80 %; RHS: leaves brown at the edges in dry centrally heated rooms."
+    },
+    "temperature_min": {
+      "value": 18,
+      "refs": [
+        "rhs",
+        "ncsu"
+      ],
+      "note": "RHS: 18–30 °C all year; NC State: 65–80 °F (18–27 °C); no cold draughts."
+    },
+    "temperature_max": {
+      "value": 30,
+      "refs": [
+        "rhs"
+      ],
+      "note": "RHS upper value; NC State's 27 °C is the ideal top."
+    },
+    "dormancy_months": {
+      "value": [],
+      "refs": [
+        "rhs"
+      ],
+      "note": "RHS: keep warm all year; no rest period is described."
+    },
+    "dormancy_reduce_watering": {
+      "value": false,
+      "refs": [
+        "rhs"
+      ]
+    },
+    "dormancy_no_fertilizing": {
+      "value": false,
+      "refs": [
+        "rhs"
+      ]
+    },
+    "fertilizing_months": {
+      "value": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "refs": [
+        "rhs"
+      ],
+      "note": "RHS: April to October."
+    },
+    "fertilizing_interval_days": {
+      "value": 14,
+      "refs": [
+        "rhs",
+        "ncsu"
+      ],
+      "note": "RHS: regularly with orchid feed; NC State: weekly liquid feed. Every two weeks is the conservative middle."
+    },
+    "repot_interval_months": {
+      "value": 30,
+      "refs": [
+        "rhs",
+        "ncsu"
+      ],
+      "note": "Both: every 2–3 years, in spring, one size up."
+    },
+    "toxic_to_pets": {
+      "value": true,
+      "refs": [
+        "rhs",
+        "ncsu"
+      ],
+      "note": "Contains calcium oxalate; keep away from pets and children."
+    }
+  },
+  "rationale": "Needs warmth and humid air all year. Water when the top 5 cm are nearly dry, use soft room-temperature water, and feed through the growing season. Dry heated air is the main winter problem."
+}

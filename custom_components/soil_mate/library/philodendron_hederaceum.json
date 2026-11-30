@@ -1,0 +1,140 @@
+{
+  "format": 1,
+  "id": "philodendron_hederaceum",
+  "scientific_name": "Philodendron hederaceum",
+  "rank": "species",
+  "gbif_key": 2871003,
+  "names": {
+    "en": [
+      "heartleaf philodendron",
+      "heart-leaf philodendron",
+      "philodendron brasil",
+      "sweetheart plant"
+    ],
+    "pl": [
+      "filodendron pnący",
+      "filodendron sercowaty",
+      "filodendron brasil",
+      "filodendron"
+    ]
+  },
+  "sources": {
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Heartleaf philodendron",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/heartleaf-philodendron/",
+      "accessed": "2026-11-30"
+    },
+    "isu": {
+      "title": "Iowa State Extension: How do I care for a philodendron?",
+      "url": "https://yardandgarden.extension.iastate.edu/faq/how-do-i-care-philodendron",
+      "accessed": "2026-11-30"
+    },
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Philodendron hederaceum",
+      "url": "https://plants.ces.ncsu.edu/plants/philodendron-hederaceum/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "ufl",
+        "isu"
+      ],
+      "note": "UF/IFAS and Iowa State: water when the top inch is dry, never soggy."
+    },
+    "overwatering_sensitivity": {
+      "value": "medium",
+      "refs": [
+        "ufl",
+        "ncsu"
+      ],
+      "note": "Too much water yellows leaves (UF/IFAS); root rot in overly wet soil (NC State)."
+    },
+    "air_humidity_min": {
+      "value": 30,
+      "refs": [
+        "ufl",
+        "isu"
+      ],
+      "note": "Prefers humid air but tolerates typical household and winter air; no number given."
+    },
+    "temperature_min": {
+      "value": 10,
+      "refs": [
+        "ufl"
+      ],
+      "note": "UF/IFAS: below 50 °F (10 °C) is too cool."
+    },
+    "temperature_max": {
+      "value": 27,
+      "refs": [
+        "isu"
+      ],
+      "note": "Iowa State: 65–80 °F (18–27 °C) is well tolerated."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: water less in winter. Months are our assumption."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ]
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "refs": [
+        "isu"
+      ],
+      "note": "Iowa State: feed in spring and summer."
+    },
+    "fertilizing_months": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "refs": [
+        "isu"
+      ]
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "isu",
+        "ufl"
+      ],
+      "note": "Iowa State: lightly once or twice a month; UF/IFAS: every 3–4 months. Monthly keeps salt build-up low."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "isu"
+      ],
+      "note": "Iowa State: move up one size when crowded or drying too fast; slightly pot-bound is fine."
+    },
+    "toxic_to_pets": {
+      "value": true,
+      "refs": [
+        "ufl",
+        "ncsu"
+      ],
+      "note": "Calcium oxalate; sap can cause a skin rash."
+    }
+  },
+  "rationale": "Easy and tolerant. Let the top 2–3 cm dry, avoid soggy soil, water less in winter and feed lightly in spring and summer."
+}

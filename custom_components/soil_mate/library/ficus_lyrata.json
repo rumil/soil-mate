@@ -1,0 +1,139 @@
+{
+  "format": 1,
+  "id": "ficus_lyrata",
+  "scientific_name": "Ficus lyrata",
+  "rank": "species",
+  "gbif_key": 5361899,
+  "names": {
+    "en": [
+      "fiddle-leaf fig",
+      "fiddle leaf fig",
+      "banjo fig"
+    ],
+    "pl": [
+      "figowiec lirolistny",
+      "fikus lirolistny",
+      "figowiec dębolistny"
+    ]
+  },
+  "sources": {
+    "nybg": {
+      "title": "NYBG: Fiddle-leaf fig",
+      "url": "https://libguides.nybg.org/fiddleleaffig",
+      "accessed": "2026-11-30"
+    },
+    "nybg_faq": {
+      "title": "NYBG LibAnswers: watering a fiddle-leaf fig",
+      "url": "https://libanswers.nybg.org/faq/332601",
+      "accessed": "2026-11-30"
+    },
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Ficus lyrata",
+      "url": "https://plants.ces.ncsu.edu/plants/ficus-lyrata/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "nybg",
+        "nybg_faq"
+      ],
+      "note": "NYBG: water when the top two inches (about 5 cm) are dry."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "nybg",
+        "ncsu"
+      ],
+      "note": "NYBG: too much water is a frequent cause of failure; NC State: very sensitive to overwatering."
+    },
+    "air_humidity_min": {
+      "value": 40,
+      "refs": [
+        "nybg",
+        "nybg_faq"
+      ],
+      "note": "NYBG: keep above 40 % to prevent brown tips."
+    },
+    "temperature_min": {
+      "value": 13,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: above 55 °F (13 °C)."
+    },
+    "temperature_max": {
+      "value": 27,
+      "refs": [
+        "nybg"
+      ],
+      "note": "NYBG: steady 65–75 °F (18–24 °C); 27 °C is a tolerance margin above the ideal."
+    },
+    "dormancy_months": {
+      "value": [
+        10,
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "nybg",
+        "nybg_faq"
+      ],
+      "note": "NYBG: from October to February the plant takes up water more slowly."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "refs": [
+        "nybg"
+      ]
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "refs": [
+        "nybg"
+      ],
+      "note": "Feeding only in spring and summer."
+    },
+    "fertilizing_months": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "refs": [
+        "nybg"
+      ],
+      "note": "NYBG: spring and summer only."
+    },
+    "fertilizing_interval_days": {
+      "value": 14,
+      "refs": [
+        "nybg"
+      ],
+      "note": "NYBG: every other week at half strength; overfeeding drops leaves."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "nybg"
+      ],
+      "note": "NYBG: tolerates slightly root-bound; move up one size in spring when roots show."
+    },
+    "toxic_to_pets": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: toxic to cats and dogs if eaten; sap irritates skin."
+    }
+  },
+  "rationale": "Sensitive to overwatering and to changes. Let the top 5 cm dry, water more sparingly from October to February, keep humidity above 40 % and avoid draughts."
+}

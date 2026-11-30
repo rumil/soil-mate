@@ -1,0 +1,118 @@
+"""Built-in library: every profile valid, sourced, searchable; resolver behaviour."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from custom_components.soil_mate.core.profile import FIELDS, Origin
+from custom_components.soil_mate.knowledge.library import (
+    LIBRARY_DIR,
+    Library,
+    LibraryError,
+    fold,
+    parse_entry,
+)
+from custom_components.soil_mate.knowledge.resolver import plant_profile
+
+OWNER_SPECIES = {
+    "pilea_peperomioides",
+    "dracaena_fragrans",
+    "ficus_lyrata",
+    "anthurium_andraeanum",
+    "philodendron_hederaceum",
+    "spathiphyllum",
+}
+
+
+@pytest.fixture(scope="module")
+def library() -> Library:
+    return Library.load()
+
+
+def test_library_contains_required_species_with_sources(library: Library) -> None:
+    assert {e.species_id for e in (library.get(s) for s in OWNER_SPECIES) if e} >= OWNER_SPECIES
+    for path in LIBRARY_DIR.glob("*.json"):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert path.stem == data["id"]
+        assert data["sources"], data["id"]
+        assert all(s["url"].startswith("https://") for s in data["sources"].values())
+        assert set(data["names"]) >= {"en", "pl"}
+        assert set(data["fields"]) == set(FIELDS)
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Skrzydłokwiat", "spathiphyllum"),
+        ("peace lily", "spathiphyllum"),
+        ("fikus", "ficus_lyrata"),
+        ("Chinese money", "pilea_peperomioides"),
+        ("dracena", "dracaena_fragrans"),
+        ("flamingo", "anthurium_andraeanum"),
+        ("filodendron pnący", "philodendron_hederaceum"),
+    ],
+)
+def test_search(library: Library, query: str, expected: str) -> None:
+    assert library.search(query)[0].species_id == expected
+
+
+def test_search_edge_cases(library: Library) -> None:
+    assert library.search("   ") == []
+    assert library.search("zzzz") == []
+    assert library.by_scientific_name("ficus LYRATA").species_id == "ficus_lyrata"  # type: ignore[union-attr]
+    assert library.by_scientific_name("Monstera") is None
+    assert fold("Łódź  Ficus") == "lodz ficus"
+    assert library.get("spathiphyllum").label("pl") == "Skrzydłokwiat (Spathiphyllum)"  # type: ignore[union-attr]
+    assert library.get("spathiphyllum").label("de") == "Peace lily (Spathiphyllum)"  # type: ignore[union-attr]
+
+
+def test_parse_entry_rejects_bad_files(library: Library) -> None:
+    good = json.loads((LIBRARY_DIR / "ficus_lyrata.json").read_text(encoding="utf-8"))
+    for broken in (
+        {**good, "format": 2},
+        {**good, "fields": {k: v for k, v in good["fields"].items() if k != "watering_style"}},
+        {
+            **good,
+            "fields": {
+                **good["fields"],
+                "watering_style": {"value": "top_dry", "refs": ["nowhere"]},
+            },
+        },
+        {**good, "fields": {**good["fields"], "watering_style": {"value": "top_dry", "refs": []}}},
+    ):
+        with pytest.raises(LibraryError):
+            parse_entry(broken)
+
+
+def test_resolver_library_overrides_and_unknown(library: Library) -> None:
+    lily = plant_profile(
+        library,
+        species_id="spathiphyllum",
+        scientific_name=None,
+        overrides={"air_humidity_min": 55},
+    )
+    assert lily.origin("watering_style") is Origin.LIBRARY and lily["air_humidity_min"] == 55
+    assert lily.origin("air_humidity_min") is Origin.USER and lily.verified and lily.sources
+
+    external = {"pid": "monstera deliciosa", "min_temp": 12, "max_temp": 30}
+    pending = plant_profile(
+        library,
+        species_id=None,
+        scientific_name="Monstera deliciosa",
+        overrides={},
+        external=external,
+    )
+    assert not pending.verified and pending.origin("temperature_min") is Origin.DEFAULT
+    accepted = plant_profile(
+        library,
+        species_id=None,
+        scientific_name="Monstera deliciosa",
+        overrides={},
+        external=external,
+        external_accepted=True,
+    )
+    assert accepted.verified and accepted.origin("temperature_min") is Origin.OPENPLANTBOOK
+    bare = plant_profile(library, species_id="gone", scientific_name="X", overrides={})
+    assert bare.verified and bare.origin("watering_style") is Origin.DEFAULT

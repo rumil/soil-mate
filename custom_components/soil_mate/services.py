@@ -1,0 +1,171 @@
+"""Actions: record, update and delete care events; snooze tasks; get status."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any, cast
+
+import probatio
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
+from .core.events import CareEvent, EventSource, EventType
+from .core.tasks import TaskType
+from .manager import SoilMateManager
+
+ATTR_PLANT = "plant"
+ATTR_EVENT_TYPE = "event_type"
+ATTR_EVENT_ID = "event_id"
+ATTR_AT = "at"
+ATTR_NOTE = "note"
+ATTR_TASK_TYPE = "task_type"
+ATTR_UNTIL = "until"
+
+RECORD_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_PLANT): cv.string,
+        probatio.Required(ATTR_EVENT_TYPE): probatio.In([t.value for t in EventType]),
+        probatio.Optional(ATTR_AT): cv.datetime,
+        probatio.Optional(ATTR_NOTE): cv.string,
+    }
+)
+UPDATE_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_EVENT_ID): cv.string,
+        probatio.Optional(ATTR_EVENT_TYPE): probatio.In([t.value for t in EventType]),
+        probatio.Optional(ATTR_AT): cv.datetime,
+        probatio.Optional(ATTR_NOTE): cv.string,
+    }
+)
+DELETE_SCHEMA = probatio.Schema({probatio.Required(ATTR_EVENT_ID): cv.string})
+SNOOZE_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_PLANT): cv.string,
+        probatio.Required(ATTR_TASK_TYPE): probatio.In([t.value for t in TaskType]),
+        probatio.Required(ATTR_UNTIL): cv.date,
+    }
+)
+STATUS_SCHEMA = probatio.Schema({probatio.Optional(ATTR_PLANT): cv.string})
+
+
+def _manager(hass: HomeAssistant) -> SoilMateManager:
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is ConfigEntryState.LOADED:
+            return entry.runtime_data.manager  # type: ignore[no-any-return]
+    raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_loaded")
+
+
+def _aware(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=dt_util.get_default_time_zone())
+
+
+def _event(e: CareEvent) -> dict[str, Any]:
+    return e.as_dict()
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    async def record_event(call: ServiceCall) -> ServiceResponse:
+        manager = _manager(hass)
+        plant_id = manager.plant_id_from_device(call.data[ATTR_PLANT])
+        stored = manager.async_record_event(
+            plant_id,
+            EventType(call.data[ATTR_EVENT_TYPE]),
+            source=EventSource.SERVICE,
+            at=_aware(call.data.get(ATTR_AT)),
+            user_id=call.context.user_id,
+            note=call.data.get(ATTR_NOTE),
+        )
+        return {"event": _event(stored)}
+
+    async def update_event(call: ServiceCall) -> ServiceResponse:
+        event_type = call.data.get(ATTR_EVENT_TYPE)
+        changed = _manager(hass).async_update_event(
+            call.data[ATTR_EVENT_ID],
+            at=_aware(call.data.get(ATTR_AT)),
+            note=call.data.get(ATTR_NOTE),
+            event_type=EventType(event_type) if event_type else None,
+        )
+        return {"event": _event(changed)}
+
+    async def delete_event(call: ServiceCall) -> None:
+        _manager(hass).async_delete_event(call.data[ATTR_EVENT_ID])
+
+    async def snooze_task(call: ServiceCall) -> ServiceResponse:
+        manager = _manager(hass)
+        until: date = call.data[ATTR_UNTIL]
+        if until <= dt_util.now().date():
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="snooze_in_past"
+            )
+        plant_id = manager.plant_id_from_device(call.data[ATTR_PLANT])
+        count = manager.async_snooze(plant_id, TaskType(call.data[ATTR_TASK_TYPE]), until)
+        return {"snoozed": count}
+
+    async def get_status(call: ServiceCall) -> ServiceResponse:
+        manager = _manager(hass)
+        only = (
+            manager.plant_id_from_device(call.data[ATTR_PLANT])
+            if call.data.get(ATTR_PLANT)
+            else None
+        )
+        tasks = manager.visible_tasks()
+        plants = []
+        for plant_id, coordinator in manager.coordinators.items():
+            if only and plant_id != only:
+                continue
+            snap = coordinator.data
+            plants.append(
+                {
+                    "plant_id": plant_id,
+                    "name": snap.plant.name,
+                    "species": snap.profile.scientific_name,
+                    "archived": snap.plant.archived,
+                    "status": snap.result.status.value,
+                    "reasons": list(snap.result.reasons),
+                    "soil_moisture": snap.moisture,
+                    "check_soil_below": snap.result.check_soil_below,
+                    "last_watered": snap.last_watering.at.isoformat()
+                    if snap.last_watering
+                    else None,
+                    "last_fertilized": snap.last_fertilizing.at.isoformat()
+                    if snap.last_fertilizing
+                    else None,
+                    "tasks": [
+                        {
+                            "type": t.task_type.value,
+                            "due": t.due.isoformat(),
+                            "severity": t.severity.name.lower(),
+                        }
+                        for t in tasks
+                        if t.plant_id == plant_id
+                    ],
+                }
+            )
+        return cast(ServiceResponse, {"checked_at": dt_util.now().isoformat(), "plants": plants})
+
+    hass.services.async_register(
+        DOMAIN, "record_event", record_event, RECORD_SCHEMA, SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(
+        DOMAIN, "update_event", update_event, UPDATE_SCHEMA, SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(DOMAIN, "delete_event", delete_event, DELETE_SCHEMA)
+    hass.services.async_register(
+        DOMAIN, "snooze_task", snooze_task, SNOOZE_SCHEMA, SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register(
+        DOMAIN, "get_status", get_status, STATUS_SCHEMA, SupportsResponse.ONLY
+    )

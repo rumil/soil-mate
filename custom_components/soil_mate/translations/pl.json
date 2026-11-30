@@ -3,11 +3,342 @@
     "step": {
       "user": {
         "title": "Konfiguracja Soil Mate",
-        "description": "Soil Mate zamienia wiedzę o gatunkach i odczyty czujników gleby w konkretne zadania pielęgnacyjne. Rośliny dodasz po konfiguracji."
+        "description": "Soil Mate zamienia wiedzę o gatunkach i odczyty czujników gleby w zadania pielęgnacyjne. Rośliny dodasz po konfiguracji."
       }
     },
     "abort": {
       "single_instance_allowed": "Już skonfigurowano. Możliwa jest tylko jedna konfiguracja."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ustawienia globalne",
+        "data": {
+          "stale_hours": "Zgłoś czujnik po tylu godzinach bez danych",
+          "check_unassigned_sensors": "Zgłaszaj czujniki gleby nieprzypisane do żadnej rośliny",
+          "openplantbook_client_id": "OpenPlantbook client ID (opcjonalnie)",
+          "openplantbook_client_secret": "OpenPlantbook client secret (opcjonalnie)"
+        },
+        "data_description": {
+          "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io."
+        }
+      }
+    },
+    "error": {
+      "openplantbook_incomplete": "Podaj zarówno client ID, jak i secret, albo żadne z nich.",
+      "openplantbook_auth": "OpenPlantbook odrzucił te dane dostępowe.",
+      "openplantbook_unreachable": "Nie udało się połączyć z OpenPlantbook. Spróbuj później."
+    }
+  },
+  "config_subentries": {
+    "plant": {
+      "entry_type": "Roślina",
+      "initiate_flow": {
+        "user": "Dodaj roślinę"
+      },
+      "step": {
+        "user": {
+          "title": "Nowa roślina",
+          "data": {
+            "name": "Nazwa",
+            "species_query": "Gatunek (nazwa łacińska lub zwyczajowa)"
+          },
+          "data_description": {
+            "species_query": "Zostaw puste, aby szukać po nazwie rośliny."
+          }
+        },
+        "species": {
+          "title": "Wybierz gatunek",
+          "description": "Wyniki dla „{query}”. Gatunki z wbudowanej biblioteki działają od razu; pozostałe zaczynają od ostrożnego profilu domyślnego, dopóki nie zaakceptujesz ich danych.",
+          "data": {
+            "species": "Gatunek"
+          }
+        },
+        "device": {
+          "title": "Czujnik rośliny",
+          "description": "Wybierz urządzenie czujnika gleby w tej doniczce. Jego encje przypiszę w następnym kroku, gdzie możesz je poprawić. Zostaw puste dla rośliny bez czujnika.",
+          "data": {
+            "device": "Urządzenie"
+          }
+        },
+        "sensors": {
+          "title": "Czujniki",
+          "description": "Sprawdź przypisanie. Czujniki powietrza są proponowane z obszaru rośliny.",
+          "data": {
+            "soil_moisture": "Wilgotność gleby",
+            "conductivity": "Przewodność gleby (EC)",
+            "soil_temperature": "Temperatura gleby",
+            "illuminance": "Natężenie światła",
+            "battery": "Bateria czujnika",
+            "air_humidity": "Wilgotność powietrza",
+            "air_temperature": "Temperatura powietrza",
+            "area_id": "Obszar",
+            "allow_shared": "Pozwól użyć czujnika gleby, którego używa już inna roślina"
+          }
+        },
+        "reconfigure": {
+          "title": "Zmień roślinę",
+          "menu_options": {
+            "sensors": "Czujniki i obszar",
+            "change_species": "Gatunek",
+            "care": "Profil opieki i próg",
+            "archive": "Archiwizacja"
+          }
+        },
+        "change_species": {
+          "title": "Zmień gatunek",
+          "description": "Historia zostaje, zmienia się tylko profil.",
+          "data": {
+            "species_query": "Gatunek (nazwa łacińska lub zwyczajowa)"
+          }
+        },
+        "care": {
+          "title": "Profil opieki",
+          "description": "Obecny profil: {profile}. Zostaw pole puste, aby użyć wartości z profilu.",
+          "data": {
+            "watering_style": "Styl podlewania",
+            "overwatering_sensitivity": "Wrażliwość na przelanie",
+            "air_humidity_min": "Minimalna wilgotność powietrza",
+            "temperature_min": "Minimalna temperatura",
+            "temperature_max": "Maksymalna temperatura",
+            "manual_threshold": "Sprawdź ziemię poniżej (% czujnika)",
+            "external_accepted": "Używaj pobranych danych gatunku"
+          },
+          "data_description": {
+            "manual_threshold": "Zastępuje automatyczny poziom dla tej doniczki."
+          }
+        },
+        "archive": {
+          "title": "Archiwizuj roślinę",
+          "description": "Zarchiwizowana roślina znika z zadań i dashboardów, a jej historia zostaje. Aby usunąć ją na stałe, usuń wpis rośliny.",
+          "data": {
+            "archived": "Zarchiwizowana"
+          }
+        }
+      },
+      "error": {
+        "sensor_in_use": "Ten czujnik gleby jest już używany przez: {plant}. Wybierz inny czujnik albo zezwól na współdzielenie.",
+        "invalid_value": "Ta wartość łamie regułę bezpieczeństwa (dozwolony zakres lub minimalny odstęp)."
+      },
+      "abort": {
+        "reconfigure_successful": "Zapisano."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "check_soil": "Sprawdź ziemię",
+          "water_soon": "Podlej wkrótce",
+          "water_now": "Podlej teraz",
+          "too_wet": "Za mokro",
+          "fertilize": "Nawieź",
+          "air_too_dry": "Za suche powietrze",
+          "check_sensor": "Sprawdź czujnik",
+          "no_sensor": "Brak czujnika",
+          "archived": "Zarchiwizowana"
+        }
+      },
+      "last_watered": {
+        "name": "Ostatnie podlanie"
+      },
+      "last_fertilized": {
+        "name": "Ostatnie nawożenie"
+      },
+      "learning_status": {
+        "name": "Uczenie",
+        "state": {
+          "no_data": "Brak danych",
+          "learning": "Uczy się",
+          "ready": "Gotowe"
+        }
+      },
+      "tasks_today": {
+        "name": "Zadania na dziś"
+      }
+    },
+    "binary_sensor": {
+      "needs_attention": {
+        "name": "Wymaga uwagi"
+      }
+    },
+    "button": {
+      "mark_watered": {
+        "name": "Oznacz podlanie"
+      },
+      "mark_fertilized": {
+        "name": "Oznacz nawożenie"
+      }
+    },
+    "todo": {
+      "tasks": {
+        "name": "Zadania roślin"
+      }
+    }
+  },
+  "selector": {
+    "task_type": {
+      "options": {
+        "water": "Podlej",
+        "check_soil": "Sprawdź ziemię palcem",
+        "fertilize": "Nawieź",
+        "mist": "Zrosić",
+        "clean": "Wyczyść liście",
+        "repot": "Przesadź",
+        "prune": "Przytnij",
+        "rotate": "Obróć",
+        "check_sensor": "Sprawdź czujnik",
+        "custom": "Zadanie"
+      }
+    },
+    "event_type": {
+      "options": {
+        "watering": "Podlanie",
+        "fertilizing": "Nawożenie",
+        "misting": "Zraszanie",
+        "cleaning": "Czyszczenie",
+        "repotting": "Przesadzenie",
+        "pruning": "Przycinanie",
+        "rotating": "Obracanie",
+        "custom": "Inne"
+      }
+    },
+    "watering_style": {
+      "options": {
+        "keep_moist": "Stale lekko wilgotna",
+        "top_dry": "Przeschnięcie wierzchniej warstwy",
+        "mostly_dry": "Przeschnięcie prawie całej bryły"
+      }
+    },
+    "sensitivity": {
+      "options": {
+        "low": "Niska",
+        "medium": "Średnia",
+        "high": "Wysoka"
+      }
+    },
+    "species_choice": {
+      "options": {
+        "custom": "Inny gatunek (ostrożny profil domyślny)"
+      }
+    }
+  },
+  "services": {
+    "record_event": {
+      "name": "Zapisz czynność",
+      "description": "Zapisuje czynność, np. podlanie. Ręczne podlanie blisko wykrytego łączy się z nim.",
+      "fields": {
+        "plant": {
+          "name": "Roślina",
+          "description": "Urządzenie rośliny."
+        },
+        "event_type": {
+          "name": "Rodzaj",
+          "description": "Co zostało zrobione."
+        },
+        "at": {
+          "name": "Kiedy",
+          "description": "Domyślnie teraz."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Opcjonalna notatka."
+        }
+      }
+    },
+    "update_event": {
+      "name": "Zmień czynność",
+      "description": "Przesuwa, zmienia rodzaj lub opis czynności.",
+      "fields": {
+        "event_id": {
+          "name": "ID zdarzenia",
+          "description": "Z get_status lub atrybutów zdarzenia."
+        },
+        "event_type": {
+          "name": "Rodzaj",
+          "description": "Nowy rodzaj."
+        },
+        "at": {
+          "name": "Kiedy",
+          "description": "Nowy czas."
+        },
+        "note": {
+          "name": "Notatka",
+          "description": "Nowa notatka."
+        }
+      }
+    },
+    "delete_event": {
+      "name": "Usuń czynność",
+      "description": "Usuwa czynność, np. fałszywe wykrycie.",
+      "fields": {
+        "event_id": {
+          "name": "ID zdarzenia",
+          "description": "Zdarzenie do usunięcia."
+        }
+      }
+    },
+    "snooze_task": {
+      "name": "Odłóż zadanie",
+      "description": "Ukrywa jedno wystąpienie zadania do podanej daty. Wróci wcześniej tylko, jeśli stanie się pilniejsze.",
+      "fields": {
+        "plant": {
+          "name": "Roślina",
+          "description": "Urządzenie rośliny."
+        },
+        "task_type": {
+          "name": "Zadanie",
+          "description": "Które zadanie."
+        },
+        "until": {
+          "name": "Do",
+          "description": "Pokaż ponownie tego dnia."
+        }
+      }
+    },
+    "get_status": {
+      "name": "Pobierz stan roślin",
+      "description": "Zwraca stan i zadania wszystkich roślin lub jednej.",
+      "fields": {
+        "plant": {
+          "name": "Roślina",
+          "description": "Opcjonalnie; puste oznacza wszystkie."
+        }
+      }
+    }
+  },
+  "issues": {
+    "shared_soil_sensor": {
+      "title": "Jeden czujnik gleby w kilku roślinach",
+      "description": "{entity} jest przypisany do: {plants}. Czujnik mierzy jedną doniczkę, więc co najmniej jedna z tych roślin dostaje błędne odczyty. Zmień czujniki jednej z roślin."
+    },
+    "unassigned_soil_sensors": {
+      "title": "Czujniki gleby bez rośliny",
+      "description": "Te czujniki gleby nie są przypisane do żadnej rośliny: {entities}. Dodaj je do rośliny albo wyłącz to sprawdzanie w opcjach Soil Mate."
+    }
+  },
+  "exceptions": {
+    "unknown_plant": {
+      "message": "To urządzenie nie jest rośliną Soil Mate."
+    },
+    "unknown_event": {
+      "message": "Nie ma czynności o tym ID."
+    },
+    "unknown_task": {
+      "message": "To zadanie nie jest już otwarte."
+    },
+    "event_in_future": {
+      "message": "Czynność nie może być w przyszłości."
+    },
+    "snooze_in_past": {
+      "message": "Odłóż na dzień po dzisiejszym."
+    },
+    "not_loaded": {
+      "message": "Soil Mate nie jest załadowany."
     }
   }
 }

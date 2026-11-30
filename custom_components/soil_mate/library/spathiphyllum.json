@@ -1,0 +1,124 @@
+{
+  "format": 1,
+  "id": "spathiphyllum",
+  "scientific_name": "Spathiphyllum",
+  "rank": "genus",
+  "gbif_key": 2869649,
+  "names": {
+    "en": [
+      "peace lily",
+      "spathiphyllum",
+      "spath"
+    ],
+    "pl": [
+      "skrzydłokwiat",
+      "spatifylum"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Spathiphyllum",
+      "url": "https://plants.ces.ncsu.edu/plants/spathiphyllum/",
+      "accessed": "2026-11-30"
+    },
+    "clemson": {
+      "title": "Clemson HGIC: Peace lily",
+      "url": "https://hgic.clemson.edu/factsheet/peace-lily/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "keep_moist",
+      "refs": [
+        "ncsu",
+        "clemson"
+      ],
+      "note": "Both: keep moist but not soggy, letting it dry only slightly between waterings."
+    },
+    "overwatering_sensitivity": {
+      "value": "medium",
+      "refs": [
+        "clemson"
+      ],
+      "note": "Overwatering causes root and stem disease; drying out causes wilting and yellow edges, so neither extreme is safe."
+    },
+    "air_humidity_min": {
+      "value": 40,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: low humidity is one cause of brown tips; no number given, 40 % is our floor."
+    },
+    "temperature_min": {
+      "value": 16,
+      "refs": [
+        "clemson",
+        "ncsu"
+      ],
+      "note": "Clemson: avoid below 60 °F (16 °C); NC State: growth slows below 60 °F, damage below 40 °F."
+    },
+    "temperature_max": {
+      "value": 29,
+      "refs": [
+        "clemson",
+        "ncsu"
+      ],
+      "note": "Both: 68–85 °F (20–29 °C) by day."
+    },
+    "dormancy_months": {
+      "value": [],
+      "refs": [],
+      "note": "No rest period described in the sources."
+    },
+    "dormancy_reduce_watering": {
+      "value": false,
+      "refs": [],
+      "note": "No rest period is described, so watering is not reduced in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: feed in spring and summer only."
+    },
+    "fertilizing_months": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "refs": [
+        "clemson"
+      ]
+    },
+    "fertilizing_interval_days": {
+      "value": 49,
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: every 6–8 weeks at quarter strength; NC State also advises quarter strength and flushing."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "clemson",
+        "ncsu"
+      ],
+      "note": "Repot when roots fill the pot, only 1–2 inches larger; keep slightly pot-bound."
+    },
+    "toxic_to_pets": {
+      "value": true,
+      "refs": [
+        "ncsu",
+        "clemson"
+      ],
+      "note": "Calcium oxalate; medium severity for pets and children (NC State)."
+    }
+  },
+  "rationale": "Wilts when the soil dries out and gets root disease when it stays soggy. Keep the soil evenly moist, never standing in water, and feed lightly in spring and summer."
+}

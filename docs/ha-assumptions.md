@@ -14,6 +14,12 @@ changes. Update with every change; review against each HA release.
 | Manifest `categories` (e.g. `garden_plants`) is validated by hassfest; HACS warns when missing | `manifest.json` | CI hassfest + HACS |
 | Recorder `statistics_during_period(hass, start, end, ids, "hour", units, {"mean","min","max"})` is synchronous; call via `get_instance(hass).async_add_executor_job` | history bootstrap (M2) | to be covered by tests in M2 |
 | Raw recorder history is kept ~10 days by default (`purge_keep_days`); long-term statistics are kept indefinitely | history bootstrap (M2) | observed |
-| Subentry APIs `async_add_subentry` / `async_update_subentry` / `async_remove_subentry` exist and call update listeners; `async_add_entities(..., config_subentry_id=...)` attaches entities and device to a subentry | M1 | to be covered by tests in M1 |
-| `device_registry.async_get_device` is forbidden in new code; use `async_get_device_by_identifier` | M1 | to be covered by tests in M1 |
+| Subentry APIs `async_add_subentry` / `async_update_subentry` / `async_remove_subentry` call update listeners; removing a subentry removes its device; `async_add_entities(..., config_subentry_id=...)` attaches entities and device to a subentry | `__init__.py`, platforms | `tests/ha/test_plants.py` (archive, remove), `test_subentry_flow.py` |
+| `ConfigSubentryFlow.async_update_reload_and_abort` raises if the entry has update listeners; we use `async_update_and_abort` + our listener | `config_flow.py` | `tests/ha/test_subentry_flow.py` |
+| Issue registry `async_create_issue` takes `config_entry_id` but no subentry id (2026.11.3) | `issues.py` | `tests/ha/test_issues_diagnostics.py` |
+| Entity service calls set the entity context, so `self._context.user_id` identifies who pressed a button or checked off a to-do item | `button.py`, `todo.py` | `tests/ha/test_plants.py` |
+| `State.last_reported` advances on every report, also when the value is unchanged (used for stale-sensor detection) | `coordinator.py` | `tests/ha/test_plants.py::test_stale_sensor_reports_check_sensor` |
+| `async_get_translations(hass, language, "selector", [domain])` returns flattened `component.<domain>.selector.<key>.options.<value>` keys | `todo.py` | `tests/ha/test_plants.py` (task summary) |
+| Setting a device `disabled_by=INTEGRATION` disables its entities; clearing it re-enables them | archiving in `__init__.py` | `tests/ha/test_plants.py::test_archive_disables_device_and_hides_tasks` |
+| `device_registry.async_get_device` raises for custom integrations; use `async_get_device_by_identifier(identifier, config_entry_id)` | `__init__.py` | all HA tests |
 | LLM tools return `llm.ToolResult` and set `integration` | M5 | to be covered by tests in M5 |

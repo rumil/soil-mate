@@ -1,5 +1,49 @@
 """Constants for the Soil Mate integration."""
 
+from __future__ import annotations
+
+from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "soil_mate"
+SUBENTRY_PLANT: Final = "plant"
+
+# Plant subentry data
+CONF_SPECIES_ID: Final = "species_id"
+CONF_SCIENTIFIC_NAME: Final = "scientific_name"
+CONF_GBIF_KEY: Final = "gbif_key"
+CONF_SENSORS: Final = "sensors"
+CONF_AREA_ID: Final = "area_id"
+CONF_ARCHIVED: Final = "archived"
+CONF_OVERRIDES: Final = "overrides"
+CONF_MANUAL_THRESHOLD: Final = "manual_threshold"
+CONF_EXTERNAL_ACCEPTED: Final = "external_accepted"
+
+# Global options
+CONF_OPB_CLIENT_ID: Final = "openplantbook_client_id"
+CONF_OPB_CLIENT_SECRET: Final = "openplantbook_client_secret"  # noqa: S105 - option key
+CONF_STALE_HOURS: Final = "stale_hours"
+CONF_CHECK_UNASSIGNED: Final = "check_unassigned_sensors"
+
+DEFAULT_STALE_HOURS: Final = 12
+UPDATE_INTERVAL: Final = timedelta(minutes=30)
+REFRESH_COOLDOWN_S: Final = 90
+SAVE_DELAY_S: Final = 1
+KNOWLEDGE_MAX_AGE: Final = timedelta(days=90)
+
+EVENT_RECORDED: Final = f"{DOMAIN}_event_recorded"
+
+# Integrations whose sensors mirror another device's readings; never report them as unassigned.
+MIRRORING_PLATFORMS: Final = frozenset(
+    {
+        DOMAIN,
+        "plant",
+        "template",
+        "group",
+        "min_max",
+        "filter",
+        "statistics",
+        "derivative",
+        "utility_meter",
+    }
+)

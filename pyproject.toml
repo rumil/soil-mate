@@ -37,7 +37,7 @@ extend-exclude = ["tests/fixtures/raw", "tools/out"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "TID", "ASYNC", "DTZ", "PTH", "PL", "S", "T20"]
-ignore = ["E501", "PLR0913", "PLR2004", "S101"]  # E501: the formatter owns line length
+ignore = ["E501", "PLR0913", "PLR2004", "S101", "TID252"]  # E501: formatter owns line length; TID252: HA uses relative imports
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "homeassistant".msg = "core/ must stay free of Home Assistant imports (see docs/decisions.md D-003)."

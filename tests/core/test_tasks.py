@@ -1,0 +1,75 @@
+"""Task visibility: no duplicates, no returning after check-off, snooze and escalation."""
+
+from datetime import UTC, date, datetime, timedelta
+
+from custom_components.soil_mate.core.tasks import (
+    STATE_RETENTION,
+    Severity,
+    TaskCandidate,
+    TaskState,
+    TaskStatus,
+    TaskType,
+    complete,
+    dismiss,
+    snooze,
+    task_key,
+    touch_and_prune,
+    visible,
+)
+
+TODAY = date(2026, 11, 30)
+
+
+def cand(
+    occ: str = "e1", sev: Severity = Severity.WARNING, kind: TaskType = TaskType.CHECK_SOIL
+) -> TaskCandidate:
+    return TaskCandidate(task_key("p1", kind, occ), "p1", kind, TODAY, sev)
+
+
+def test_duplicates_collapse_to_most_severe() -> None:
+    shown = visible([cand(), cand(sev=Severity.CRITICAL), cand()], {}, TODAY)
+    assert len(shown) == 1 and shown[0].severity is Severity.CRITICAL
+
+
+def test_completed_task_never_returns_but_next_occurrence_does() -> None:
+    states = complete({}, cand().key, datetime(2026, 11, 30, 9, tzinfo=UTC), "u1")
+    assert states[cand().key].status is TaskStatus.DONE
+    assert visible([cand()], states, TODAY + timedelta(days=5)) == []
+    assert visible([cand("e2")], states, TODAY) == [cand("e2")]
+
+
+def test_dismiss_snoozes_until_next_day_unless_escalated() -> None:
+    states = dismiss({}, cand().key, TODAY, Severity.WARNING)
+    assert visible([cand()], states, TODAY) == []
+    assert visible([cand(sev=Severity.CRITICAL)], states, TODAY) != []
+    assert visible([cand()], states, TODAY + timedelta(days=1)) == [cand()]
+
+
+def test_snooze_and_state_roundtrip() -> None:
+    states = snooze({}, cand().key, TODAY + timedelta(days=3), Severity.INFO)
+    assert visible([cand(sev=Severity.INFO)], states, TODAY + timedelta(days=2)) == []
+    state = states[cand().key]
+    assert TaskState.from_dict(state.as_dict()) == state
+    done = complete(states, cand().key, datetime(2026, 11, 30, tzinfo=UTC), None)[cand().key]
+    assert TaskState.from_dict(done.as_dict()) == done
+
+
+def test_sorting() -> None:
+    later = TaskCandidate(
+        task_key("p2", TaskType.CHECK_SENSOR, "x"),
+        "p2",
+        TaskType.CHECK_SENSOR,
+        TODAY + timedelta(days=1),
+        Severity.CRITICAL,
+    )
+    assert visible([later, cand()], {}, TODAY) == [cand(), later]
+
+
+def test_touch_and_prune() -> None:
+    states = complete({}, cand().key, datetime(2026, 11, 1, tzinfo=UTC), None)
+    states |= {"orphan": TaskState("orphan")}
+    touched = touch_and_prune(states, [cand()], TODAY)
+    assert touched[cand().key].last_seen == TODAY and "orphan" not in touched
+    later = TODAY + STATE_RETENTION + timedelta(days=1)
+    assert touch_and_prune(touched, [], later) == {}
+    assert cand().key in touch_and_prune(touched, [], TODAY + timedelta(days=1))

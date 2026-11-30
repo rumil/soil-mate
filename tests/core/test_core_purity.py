@@ -34,5 +34,6 @@ def test_core_does_not_reach_up_into_ha_layer() -> None:
         tree = ast.parse(f.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.level > 0:
+                # level 1 is the module's own package; each extra level climbs one directory.
                 depth_inside_core = len(f.relative_to(CORE).parts) - 1
-                assert node.level <= depth_inside_core, f"{f.name} imports from outside core/"
+                assert node.level <= depth_inside_core + 1, f"{f.name} imports from outside core/"

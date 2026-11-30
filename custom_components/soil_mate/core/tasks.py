@@ -1,0 +1,169 @@
+"""Generated tasks with stable keys, and their persisted state.
+
+A task key identifies one occurrence of a need, for example "check the soil of plant X in the cycle
+that started with watering event E". Because the key is stable, a task cannot be duplicated, and a
+task checked off stays done for that occurrence, also after a restart.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta
+from enum import IntEnum, StrEnum
+from typing import Any, Final
+
+
+class TaskType(StrEnum):
+    """Kinds of generated tasks."""
+
+    WATER = "water"
+    CHECK_SOIL = "check_soil"
+    FERTILIZE = "fertilize"
+    MIST = "mist"
+    CLEAN = "clean"
+    REPOT = "repot"
+    PRUNE = "prune"
+    ROTATE = "rotate"
+    CHECK_SENSOR = "check_sensor"
+    CUSTOM = "custom"
+
+
+class Severity(IntEnum):
+    """Ordering used for escalation; higher is more urgent."""
+
+    INFO = 1
+    WARNING = 2
+    CRITICAL = 3
+
+
+class TaskStatus(StrEnum):
+    OPEN = "open"
+    DONE = "done"
+
+
+# How long state of tasks that are no longer generated is kept (restarts, flapping sensors).
+STATE_RETENTION: Final = timedelta(days=60)
+
+
+@dataclass(frozen=True, slots=True)
+class TaskCandidate:
+    """A task the current situation calls for."""
+
+    key: str
+    plant_id: str
+    task_type: TaskType
+    due: date
+    severity: Severity
+    reasons: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class TaskState:
+    """What the user did with a task occurrence."""
+
+    key: str
+    status: TaskStatus = TaskStatus.OPEN
+    snoozed_until: date | None = None
+    snoozed_severity: Severity | None = None
+    completed_at: datetime | None = None
+    completed_by: str | None = None
+    last_seen: date | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "key": self.key,
+            "status": self.status.value,
+            "snoozed_until": self.snoozed_until.isoformat() if self.snoozed_until else None,
+            "snoozed_severity": int(self.snoozed_severity) if self.snoozed_severity else None,
+            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "completed_by": self.completed_by,
+            "last_seen": self.last_seen.isoformat() if self.last_seen else None,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> TaskState:
+        def _date(value: Any) -> date | None:
+            return date.fromisoformat(str(value)) if value else None
+
+        return cls(
+            key=str(data["key"]),
+            status=TaskStatus(data.get("status", TaskStatus.OPEN)),
+            snoozed_until=_date(data.get("snoozed_until")),
+            snoozed_severity=Severity(data["snoozed_severity"])
+            if data.get("snoozed_severity")
+            else None,
+            completed_at=datetime.fromisoformat(str(data["completed_at"]))
+            if data.get("completed_at")
+            else None,
+            completed_by=data.get("completed_by"),
+            last_seen=_date(data.get("last_seen")),
+        )
+
+
+def task_key(plant_id: str, task_type: TaskType, occurrence: str) -> str:
+    """Stable key, e.g. ``plant:<id>:check_soil:<event id>``."""
+    return f"plant:{plant_id}:{task_type.value}:{occurrence}"
+
+
+def is_visible(candidate: TaskCandidate, state: TaskState | None, today: date) -> bool:
+    """Done tasks never return; a snooze holds until its date unless the task escalated."""
+    if state is None:
+        return True
+    if state.status is TaskStatus.DONE:
+        return False
+    if state.snoozed_until and today < state.snoozed_until:
+        return state.snoozed_severity is not None and candidate.severity > state.snoozed_severity
+    return True
+
+
+def visible(
+    candidates: Iterable[TaskCandidate], states: Mapping[str, TaskState], today: date
+) -> list[TaskCandidate]:
+    """Tasks to show, deduplicated by key, most urgent and earliest first."""
+    unique: dict[str, TaskCandidate] = {}
+    for candidate in candidates:
+        kept = unique.get(candidate.key)
+        if kept is None or candidate.severity > kept.severity:
+            unique[candidate.key] = candidate
+    shown = [c for c in unique.values() if is_visible(c, states.get(c.key), today)]
+    return sorted(shown, key=lambda c: (c.due, -c.severity, c.key))
+
+
+def complete(
+    states: Mapping[str, TaskState], key: str, at: datetime, user_id: str | None
+) -> dict[str, TaskState]:
+    state = states.get(key) or TaskState(key)
+    done = replace(
+        state, status=TaskStatus.DONE, completed_at=at, completed_by=user_id, last_seen=at.date()
+    )
+    return {**states, key: done}
+
+
+def snooze(
+    states: Mapping[str, TaskState], key: str, until: date, severity: Severity
+) -> dict[str, TaskState]:
+    """Hide one occurrence until ``until``; it reappears earlier only if its severity rises."""
+    state = states.get(key) or TaskState(key)
+    return {**states, key: replace(state, snoozed_until=until, snoozed_severity=severity)}
+
+
+def dismiss(
+    states: Mapping[str, TaskState], key: str, today: date, severity: Severity
+) -> dict[str, TaskState]:
+    """Deleting a generated to-do item snoozes it to the next day (decision D-008)."""
+    return snooze(states, key, today + timedelta(days=1), severity)
+
+
+def touch_and_prune(
+    states: Mapping[str, TaskState], candidates: Iterable[TaskCandidate], today: date
+) -> dict[str, TaskState]:
+    """Mark states of current candidates as seen today and forget long-unseen ones."""
+    current = {c.key for c in candidates}
+    result: dict[str, TaskState] = {}
+    for key, state in states.items():
+        if key in current:
+            result[key] = replace(state, last_seen=today)
+        elif state.last_seen is not None and today - state.last_seen <= STATE_RETENTION:
+            result[key] = state
+    return result
