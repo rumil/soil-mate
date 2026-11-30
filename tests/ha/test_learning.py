@@ -209,3 +209,26 @@ async def test_state_changes_stay_within_budget(
         async_fire_time_changed(hass)
         await hass.async_block_till_done(wait_background_tasks=True)
     assert len(changes) <= 50, sorted(set(changes))
+
+
+async def test_restart_uses_last_hourly_level_until_sensor_reports(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-10-11 00:30:00+00:00")
+    probe = make_sensor("a1", moisture="unavailable")
+    await import_curve(hass, probe.entities["moisture"], Scenario(seed=1, days=40))
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    status = hass.states.get(entity(hass, entry, "sensor:status"))
+    assert status.state != "check_sensor"
+    assert status.attributes["reasons"] != ["waiting_for_data"]  # evaluated from history
+    assert hass.states.get(entity(hass, entry, "sensor:learning_status")).state == "ready"

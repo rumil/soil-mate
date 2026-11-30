@@ -224,3 +224,13 @@ def test_manual_threshold_wins_over_learned() -> None:
     learning = evaluate(inputs(moisture=26.0, manual_threshold=28.0))
     assert learning.threshold_kind is ThresholdKind.MANUAL
     assert learning.status is PlantStatus.CHECK_SOIL
+
+
+def test_missing_value_waits_before_reporting_the_sensor() -> None:
+    """Right after a restart the sensor has no value yet: not a sensor problem (brief 6.8)."""
+    base = {"moisture": None, "moisture_reported_at": None}
+    waiting = evaluate(inputs(missing_since=NOW - timedelta(minutes=1), cycles=3, **base))
+    assert waiting.status is PlantStatus.OK and waiting.reasons == ("waiting_for_data",)
+    assert waiting.tasks == () and waiting.learning is LearningStage.READY
+    late = evaluate(inputs(missing_since=NOW - timedelta(hours=13), **base))
+    assert late.status is PlantStatus.CHECK_SENSOR and late.learning is LearningStage.NO_DATA

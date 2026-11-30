@@ -76,6 +76,12 @@ def numeric_state(
         return None, None
 
 
+def missing_since(hass: HomeAssistant, entity_id: str | None, default: datetime) -> datetime:
+    """When a sensor without a usable value lost it (its last change), else ``default``."""
+    state = hass.states.get(entity_id) if entity_id else None
+    return state.last_changed if state is not None else default
+
+
 class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
     """Recomputes a plant's status. All inputs are local; nothing here does I/O."""
 
@@ -97,6 +103,8 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         self._read_until: datetime | None = None
         self.pot = PotModel()
         self._closing = False
+        self._started = dt_util.utcnow()
+        self._last_report: datetime | None = None
 
     async def _async_setup(self) -> None:
         plant = self.manager.plant(self.plant_id)
@@ -190,7 +198,18 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         profile = manager.profile(plant)
         events = manager.events(self.plant_id)
         last_watering = ev.last(events, ev.EventType.WATERING)
-        moisture, reported_at = numeric_state(self.hass, plant.sensors.get(Role.SOIL_MOISTURE))
+        soil = plant.sensors.get(Role.SOIL_MOISTURE)
+        moisture, reported_at = numeric_state(self.hass, soil)
+        lost: datetime | None = None
+        if moisture is not None:
+            self._last_report = reported_at
+        else:
+            # The last real report we saw, else when the value went missing (restart).
+            lost = self._last_report or missing_since(self.hass, soil, self._started)
+            if self._hours and self.pot.level is not None:
+                # Last hourly level from history until the sensor reports again (restart).
+                moisture = self.pot.level
+                reported_at = max(self._hours) + timedelta(hours=1)
         stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
         record = manager.store.plant(self.plant_id)
         result = evaluate(
@@ -212,6 +231,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 learned_threshold=self.pot.threshold,
                 forecast=self.pot.forecast,
                 cycle_start=self.pot.cycle_start,
+                missing_since=lost,
             )
         )
         manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
