@@ -123,7 +123,27 @@ With an air humidity sensor (or a temperature sensor; the soil sensor's temperat
 fallback) the plant also warns when the **7-day average humidity** is below the species' minimum or
 when it was **too cold or too hot for a few hours** in the last day. Each problem gives one task with
 concrete advice; once checked off it does not return until the problem ends and starts again.
+Plants sharing one air sensor get one task for the room, listing what each plant needs.
 Both features have a global switch in the options and a per-plant switch.
+
+## Plants without a sensor
+
+A plant without a soil sensor never gets "water", only **check the soil**, on an estimate:
+
+- the species' base drying time (from the library), longer during its rest period;
+- optional pot data (**Reconfigure → Pot**): size, material, substrate and light, as coarse factors;
+- the first check of a cycle comes early on purpose (half of the estimate until the pot has taught
+  something), because a check that is too early costs a touch, one that is too late a dry plant.
+
+Answer each check with the plant's buttons **Soil dry, watered** or **Soil still moist** (or the
+action `soil_mate.record_check`). "Still moist" brings the next check closer; "dry" records the
+watering and teaches the pot how fast it dries (one factor per pot, changing by at most 30 % per
+cycle). A watering or a checked-off task without an answer starts a new cycle but teaches nothing,
+because watering dates reflect habits rather than the soil. The task text says what "dry" means for
+the plant's watering style. After two answered cycles the plant is *ready*.
+
+In a backtest on six pots with their sensors hidden, the check found the soil dry more than a day
+after it got there in about one cycle in five, with one or two checks per cycle.
 
 ## Tasks (to-do list)
 

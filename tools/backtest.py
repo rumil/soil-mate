@@ -345,7 +345,108 @@ def main(argv: list[str]) -> int:
         print("Criteria: median <= 24 h, P90 <= 48 h, late > 24 h in <= 10 % of forecasts.")
         print("\n## Thresholds\n")
         print(_threshold_table(levels))
+        print("\n## Plants without a sensor (sensor hidden, D-047)\n")
+        print(_manual_table(manual_backtest()))
     return 0
+
+
+def manual_backtest() -> dict[str, Any]:
+    """Plants without a sensor (D-047), simulated on the sensor pots with the sensor hidden.
+
+    Each real drying cycle (between confirmed waterings) is replayed: Soil Mate schedules checks
+    from the species estimate and the pot's learned factor; the answer comes from the real curve
+    ("dry" once the reading is at the pot's watering threshold, else "still moist"). Truth is the
+    moment the reading first reached that threshold. Reported per cycle number: how far the first
+    check was from the truth, and how many checks it took to find the soil dry.
+    """
+    from custom_components.soil_mate.core import manual as mn  # noqa: PLC0415
+
+    library = Library.load()
+    per_cycle: dict[int, list[tuple[float, int, bool]]] = {}
+    plants: dict[str, Any] = {}
+    for path in sorted(REAL.glob("plant_*.json")):
+        data, hours = load_hours(path)
+        label = data["label"]
+        profile = plant_profile(
+            library, species_id=SPECIES[data["species"]], scientific_name=None, overrides={}
+        )
+        detection = detect(hours)
+        waterings = confirmed_waterings(label) or [w.at for w in detection.waterings]
+        cycles_ = build_cycles(hours, detection, waterings=waterings)
+        anchor = wet_anchor([c for c in cycles_ if c.plateau is not None])
+        if anchor is None:
+            continue
+        threshold = watering_threshold(anchor, profile.watering_style)
+        species = mn.Species(
+            float(profile["base_drying_days"]),
+            profile.watering_style,
+            frozenset(profile["dormancy_months"]),
+            bool(profile["dormancy_reduce_watering"]),
+        )
+        levels = list(zip([h.start for h in hours], detection.levels, strict=True))
+
+        def level_at(at: datetime, levels: list[tuple[datetime, float]] = levels) -> float:
+            return next((v for t, v in reversed(levels) if t <= at), levels[0][1])
+
+        checks: list[mn.Check] = []
+        seen: list[datetime] = []
+        since = waterings[0]
+        rows = []
+        for n, start in enumerate(waterings[:-1]):
+            end = waterings[n + 1]
+            seen.append(start)
+            truth = first_below([(t, v) for t, v in levels if start <= t < end], threshold)
+            plan = mn.next_check(seen, checks, since, species, mn.Pot())
+            first, count, found = plan.due, 0, None
+            at = plan.due
+            while at < end and count < 30:
+                count += 1
+                if level_at(at) <= threshold:
+                    checks.append(mn.Check(at, mn.CheckAnswer.DRY))
+                    found = at
+                    break
+                checks.append(mn.Check(at, mn.CheckAnswer.MOIST))
+                at = mn.next_check(seen, checks, since, species, mn.Pot()).due
+            if truth is None or found is None:
+                continue  # watered before it got dry: nothing to score
+            error = (first - truth).total_seconds() / 86400
+            late = (found - truth) > timedelta(days=1)
+            rows.append((error, count, late))
+            per_cycle.setdefault(min(len(rows), 4), []).append((error, count, late))
+        plants[label] = {
+            "scored_cycles": len(rows),
+            "median_first_check_error_days": round(median(e for e, _, _ in rows), 1)
+            if rows
+            else None,
+            "median_checks": median(c for _, c, _ in rows) if rows else None,
+            "found_dry_late_over_1_day": sum(lt for _, _, lt in rows),
+        }
+    summary = {
+        str(k): {
+            "n": len(v),
+            "median_abs_error_days": round(median(abs(e) for e, _, _ in v), 1),
+            "median_error_days": round(median(e for e, _, _ in v), 1),
+            "median_checks": median(c for _, c, _ in v),
+            "late_share": round(sum(lt for _, _, lt in v) / len(v), 2),
+        }
+        for k, v in sorted(per_cycle.items())
+    }
+    return {"plants": plants, "by_cycle": summary}
+
+
+def _manual_table(report: dict[str, Any]) -> str:
+    lines = [
+        "| Cycle | Scored | Median abs error of 1st check (days) | Median error (days, - = early) "
+        "| Median checks to find dry | Found dry > 1 day late |",
+        "|---|---|---|---|---|---|",
+    ]
+    for key, s in report["by_cycle"].items():
+        name = f"{key}+" if key == "4" else key
+        lines.append(
+            f"| {name} | {s['n']} | {s['median_abs_error_days']} | {s['median_error_days']} "
+            f"| {s['median_checks']} | {s['late_share']:.0%} |"
+        )
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

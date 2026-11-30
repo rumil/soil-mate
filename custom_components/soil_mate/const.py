@@ -29,6 +29,12 @@ CONF_CUSTOM_NAME: Final = "custom_task_name"
 CONF_CUSTOM_DAYS: Final = "custom_task_days"
 CONF_PAUSE_IN_REST: Final = "pause_in_rest"
 CONF_AIR_WARNINGS: Final = "air_warnings"
+# Pot data for plants without a sensor (D-047); all optional
+CONF_POT_DIAMETER: Final = "pot_diameter_cm"
+CONF_POT_HEIGHT: Final = "pot_height_cm"
+CONF_POT_MATERIAL: Final = "pot_material"
+CONF_POT_SUBSTRATE: Final = "pot_substrate"
+CONF_POT_LIGHT: Final = "pot_light"
 
 # Global options
 CONF_OPB_CLIENT_ID: Final = "openplantbook_client_id"

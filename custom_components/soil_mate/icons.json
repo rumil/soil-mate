@@ -43,6 +43,12 @@
       },
       "mark_fertilized": {
         "default": "mdi:bottle-tonic-plus"
+      },
+      "soil_dry_watered": {
+        "default": "mdi:water-check"
+      },
+      "soil_still_moist": {
+        "default": "mdi:water-alert"
       }
     },
     "todo": {
@@ -71,6 +77,9 @@
     },
     "get_status": {
       "service": "mdi:clipboard-text-search"
+    },
+    "record_check": {
+      "service": "mdi:hand-pointing-down"
     }
   }
 }

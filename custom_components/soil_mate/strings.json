@@ -90,7 +90,8 @@
             "change_species": "Species",
             "care": "Care profile and threshold",
             "archive": "Archive",
-            "routines": "Routine tasks"
+            "routines": "Routine tasks",
+            "pot": "Pot"
           }
         },
         "change_species": {
@@ -142,6 +143,17 @@
           "data_description": {
             "fertilizing_days": "Empty: from the species (liquid) or 90 days (sticks or granules).",
             "repot_months": "Empty: from the species. Repotting is never suggested in the rest period."
+          }
+        },
+        "pot": {
+          "title": "Pot",
+          "description": "Optional. Used to estimate when to check the soil of a plant without a sensor; each answer to a check refines it further.",
+          "data": {
+            "pot_diameter_cm": "Diameter",
+            "pot_height_cm": "Height",
+            "pot_material": "Material",
+            "pot_substrate": "Substrate",
+            "pot_light": "Light"
           }
         }
       },
@@ -236,6 +248,12 @@
       },
       "mark_fertilized": {
         "name": "Mark fertilized"
+      },
+      "soil_dry_watered": {
+        "name": "Soil dry, watered"
+      },
+      "soil_still_moist": {
+        "name": "Soil still moist"
       }
     },
     "todo": {
@@ -322,9 +340,44 @@
     },
     "task_advice": {
       "options": {
-        "air_too_dry": "Air humidity has averaged about {value} % for a week; this species needs at least {limit} %. A humidifier or grouping plants helps; misting helps only for a short time.",
+        "air_too_dry": "Air humidity has averaged about {value}% for a week; this species needs at least {limit}%. A humidifier or grouping plants helps; misting helps only for a short time.",
         "too_cold": "It went down to {value} °C in the last day; this species needs at least {limit} °C. Look for a draught from a window or door.",
-        "too_hot": "It went up to {value} °C in the last day; this species tolerates up to {limit} °C. Look for a radiator or strong sun nearby."
+        "too_hot": "It went up to {value} °C in the last day; this species tolerates up to {limit} °C. Look for a radiator or strong sun nearby.",
+        "air_too_dry_room": "Air humidity has averaged about {value}% for a week. Plants that need more: {plants}. A humidifier or grouping plants helps; misting helps only for a short time.",
+        "too_cold_room": "It went down to {value} °C in the last day. Too cold for: {plants}. Look for a draught from a window or door.",
+        "too_hot_room": "It went up to {value} °C in the last day. Too hot for: {plants}. Look for a radiator or strong sun nearby.",
+        "estimated_check_keep_moist": "Estimated from the species and pot. Water when the surface just starts to dry. Then press \"Soil dry, watered\" or \"Soil still moist\".",
+        "estimated_check_top_dry": "Estimated from the species and pot. Dry means the top 2-3 cm are dry to the touch. Then press \"Soil dry, watered\" or \"Soil still moist\".",
+        "estimated_check_mostly_dry": "Estimated from the species and pot. Dry means most of the pot is dry: check deep with a wooden stick or by the pot's weight. Then press \"Soil dry, watered\" or \"Soil still moist\"."
+      }
+    },
+    "pot_material": {
+      "options": {
+        "plastic": "Plastic",
+        "glazed": "Glazed ceramic",
+        "terracotta": "Terracotta (unglazed clay)",
+        "self_watering": "Self-watering pot"
+      }
+    },
+    "pot_substrate": {
+      "options": {
+        "standard": "Standard potting mix",
+        "airy": "Airy mix (bark, perlite)",
+        "cactus": "Cactus or succulent mix",
+        "peat": "Peat-rich, holds water"
+      }
+    },
+    "pot_light": {
+      "options": {
+        "low": "Low (far from a window)",
+        "medium": "Medium",
+        "bright": "Bright (near a window)"
+      }
+    },
+    "check_result": {
+      "options": {
+        "dry": "Dry, watered",
+        "moist": "Still moist"
       }
     }
   },
@@ -408,6 +461,20 @@
         "plant": {
           "name": "Plant",
           "description": "Optional; all plants if empty."
+        }
+      }
+    },
+    "record_check": {
+      "name": "Record a soil check",
+      "description": "Answer to \"check the soil\" for a plant without a sensor: dry (and watered) or still moist. Each answer refines when to check next.",
+      "fields": {
+        "plant": {
+          "name": "Plant",
+          "description": "The plant's device."
+        },
+        "result": {
+          "name": "Result",
+          "description": "What the soil was like."
         }
       }
     }

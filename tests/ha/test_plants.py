@@ -522,7 +522,8 @@ async def test_unload_and_remove(
 ) -> None:
     entry = make_entry(plant_subentry("No sensor", subentry_id="p1"))
     await setup(hass, entry)
-    assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "no_sensor"
+    # A plant without a soil sensor works on an estimate (D-047): fine right after adding.
+    assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "ok"
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert f"{DOMAIN}.{entry.entry_id}" in hass_storage
     await hass.config_entries.async_remove(entry.entry_id)
