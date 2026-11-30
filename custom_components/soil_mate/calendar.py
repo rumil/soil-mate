@@ -64,7 +64,7 @@ class PlantCareCalendar(CalendarEntity):
                 _all_day(
                     max(task.due, today),
                     task_summary(self._labels, self._manager, task),
-                    task_advice(self._labels, task) or "",
+                    task_advice(self._labels, task, self._manager) or "",
                     task.key,
                 )
             )

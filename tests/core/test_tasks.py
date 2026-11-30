@@ -11,6 +11,7 @@ from custom_components.soil_mate.core.tasks import (
     TaskType,
     complete,
     dismiss,
+    merge_groups,
     snooze,
     task_key,
     touch_and_prune,
@@ -73,3 +74,28 @@ def test_touch_and_prune() -> None:
     later = TODAY + STATE_RETENTION + timedelta(days=1)
     assert touch_and_prune(touched, [], later) == {}
     assert cand().key in touch_and_prune(touched, [], TODAY + timedelta(days=1))
+
+
+def test_merge_groups_makes_one_task_per_shared_cause() -> None:
+    start = datetime(2026, 11, 30, 14, tzinfo=UTC)
+
+    def air(plant: str, limit: float, started: datetime) -> TaskCandidate:
+        return TaskCandidate(
+            key=f"plant:{plant}:air:x",
+            plant_id=plant,
+            task_type=TaskType.AIR,
+            due=started.date(),
+            severity=Severity.INFO,
+            reasons=("air_too_dry",),
+            details=(("value", 37.0), ("limit", limit)),
+            group="sensor.room",
+            started=started,
+        )
+
+    other = TaskCandidate("plant:b:water:1", "b", TaskType.WATER, start.date(), Severity.WARNING)
+    merged = merge_groups([air("b", 40, start), air("a", 60, start.replace(hour=16)), other])
+    assert len(merged) == 2
+    room = next(c for c in merged if c.group)
+    assert room.key == "room:air:sensor.room:air_too_dry-2026-11-30T14:00+00:00"
+    assert room.plant_id == "a" and room.members == (("a", 60.0), ("b", 40.0))
+    assert other in merged

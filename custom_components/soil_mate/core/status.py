@@ -290,6 +290,7 @@ def add_care(
     air: AirResult | None,
     air_since: Mapping[str, datetime],
     routine_tasks: Sequence[TaskCandidate],
+    air_sensors: Mapping[AirProblem, str] | None = None,
     humidity_min: float,
     temperature_min: float,
     temperature_max: float,
@@ -329,6 +330,8 @@ def add_care(
                 severity=Severity.INFO,
                 reasons=(problem.value,),
                 details=details,
+                group=(air_sensors or {}).get(problem),
+                started=since[problem.value],
             )
         )
     for task in routine_tasks:

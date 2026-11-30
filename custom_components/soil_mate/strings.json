@@ -322,9 +322,12 @@
     },
     "task_advice": {
       "options": {
-        "air_too_dry": "Air humidity has averaged about {value} % for a week; this species needs at least {limit} %. A humidifier or grouping plants helps; misting helps only for a short time.",
+        "air_too_dry": "Air humidity has averaged about {value}% for a week; this species needs at least {limit}%. A humidifier or grouping plants helps; misting helps only for a short time.",
         "too_cold": "It went down to {value} °C in the last day; this species needs at least {limit} °C. Look for a draught from a window or door.",
-        "too_hot": "It went up to {value} °C in the last day; this species tolerates up to {limit} °C. Look for a radiator or strong sun nearby."
+        "too_hot": "It went up to {value} °C in the last day; this species tolerates up to {limit} °C. Look for a radiator or strong sun nearby.",
+        "air_too_dry_room": "Air humidity has averaged about {value}% for a week. Plants that need more: {plants}. A humidifier or grouping plants helps; misting helps only for a short time.",
+        "too_cold_room": "It went down to {value} °C in the last day. Too cold for: {plants}. Look for a draught from a window or door.",
+        "too_hot_room": "It went up to {value} °C in the last day. Too hot for: {plants}. Look for a radiator or strong sun nearby."
       }
     }
   },

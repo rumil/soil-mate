@@ -13,6 +13,8 @@ from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.components.todo import TodoItemStatus
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
@@ -137,7 +139,14 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
 ) -> None:
     freezer.move_to("2026-11-30 10:30:00+00:00")
     probe = make_sensor("a1", moisture="40")
-    humidity = "sensor.room_humidity"
+    other = make_sensor("b2", moisture="40")
+    area = ar.async_get(hass).async_get_or_create("Living room")
+    humidity = (
+        er.async_get(hass)
+        .async_get_or_create("sensor", "test", "room_humidity", suggested_object_id="room_humidity")
+        .entity_id
+    )
+    er.async_get(hass).async_update_entity(humidity, area_id=area.id)
     hass.states.async_set(humidity, "36", {"device_class": "humidity", "unit_of_measurement": "%"})
     start = dt_util.utcnow().replace(minute=0) - timedelta(days=8)
     async_import_statistics(
@@ -164,21 +173,29 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
             sensors={"soil_moisture": probe.entities["moisture"], "air_humidity": humidity},
             subentry_id="p1",
         ),
+        plant_subentry(
+            "Lily",
+            sensors={"soil_moisture": other.entities["moisture"], "air_humidity": humidity},
+            subentry_id="p2",
+        ),
         options=OPTIONS,
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
     assert status.state == "air_too_dry" and "air_too_dry" in status.attributes["reasons"]
+    assert hass.states.get(entity(hass, entry, "p2", "sensor:status")).state == "air_too_dry"
+    # One task for the room, listing what each plant needs (brief 6.6 advice, owner's choice).
     (item,) = await todo_items(hass)
-    assert item["summary"] == "Air too dry: Anthurium"
-    assert item["description"].startswith("Air humidity has averaged about 36 %")
-    assert "at least 60 %" in item["description"]
+    assert item["summary"] == "Air too dry: Living room"
+    assert item["description"].startswith("Air humidity has averaged about 36% for a week.")
+    assert "Anthurium (60%); Lily (40%)" in item["description"]
 
     # Acknowledged once: it does not come back while the air stays dry.
     await _complete(hass, item["uid"])
     freezer.tick(timedelta(days=1))
     _report(hass, probe)
+    _report(hass, other)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert await todo_items(hass) == []

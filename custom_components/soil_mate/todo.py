@@ -17,6 +17,9 @@ from homeassistant.components.todo import (
     TodoListEntityFeature,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util.ulid import ulid_now
@@ -72,7 +75,7 @@ class SoilMateTodo(TodoListEntity):
         return task_summary(self._labels, self._manager, task)
 
     def _description(self, task: TaskCandidate) -> str | None:
-        return task_advice(self._labels, task)
+        return task_advice(self._labels, task, self._manager)
 
     @property
     def todo_items(self) -> list[TodoItem]:
@@ -143,8 +146,28 @@ def _date(value: str | None) -> date | None:
     return date.fromisoformat(value) if value else None
 
 
+def place_name(hass: HomeAssistant, entity_id: str) -> str:
+    """The room of a sensor (its area, or its device's), else the sensor's name."""
+    entry = er.async_get(hass).async_get(entity_id)
+    area_id = entry.area_id if entry else None
+    if entry and not area_id and entry.device_id:
+        device = dr.async_get(hass).async_get(entry.device_id)
+        area_id = device.area_id if device else None
+    if area_id and (area := ar.async_get(hass).async_get_area(area_id)):
+        return area.name
+    state = hass.states.get(entity_id)
+    return str(state.name) if state else entity_id
+
+
 def task_summary(labels: dict[str, str], manager: SoilMateManager, task: TaskCandidate) -> str:
-    """ "Label: plant" in the task language; a custom routine shows its own name."""
+    """ "Label: plant" in the task language; a custom routine shows its own name; a task shared by
+    several plants (dry air in a room) shows the room."""
+    if task.group and task.members:
+        label = labels.get(
+            f"component.{DOMAIN}.selector.task_type.options.{task.task_type.value}",
+            task.task_type.value,
+        )
+        return f"{label}: {place_name(manager.hass, task.group)}"
     plants = manager.plants()
     plant = plants.get(task.plant_id)
     name = plant.name if plant else task.plant_id
@@ -157,14 +180,31 @@ def task_summary(labels: dict[str, str], manager: SoilMateManager, task: TaskCan
     return f"{label}: {name}"
 
 
-def task_advice(labels: dict[str, str], task: TaskCandidate) -> str | None:
+def task_advice(
+    labels: dict[str, str], task: TaskCandidate, manager: SoilMateManager | None = None
+) -> str | None:
     """Short concrete advice for tasks that carry values (air, temperature)."""
     if not task.details or not task.reasons:
         return None
-    template = labels.get(f"component.{DOMAIN}.selector.task_advice.options.{task.reasons[0]}")
+    room = bool(task.group and task.members and manager)
+    suffix = "_room" if room else ""
+    template = labels.get(
+        f"component.{DOMAIN}.selector.task_advice.options.{task.reasons[0]}{suffix}"
+    )
     if not template:
         return None
     values = {key: f"{value:.0f}" for key, value in task.details}
+    if room and manager is not None:
+        unit = "%" if task.task_type is TaskType.AIR else " °C"
+        names = manager.plants()
+        by_limit: dict[float, list[str]] = {}
+        for plant_id, limit in task.members:
+            name = names[plant_id].name if plant_id in names else plant_id
+            by_limit.setdefault(limit, []).append(name)
+        order = sorted(by_limit, reverse=task.reasons[0] != "too_hot")
+        values["plants"] = "; ".join(
+            f"{', '.join(sorted(by_limit[limit]))} ({limit:.0f}{unit})" for limit in order
+        )
     try:
         return template.format(**values)
     except KeyError, IndexError, ValueError:

@@ -380,18 +380,28 @@ class SoilMateManager:
 
     def visible_tasks(self, today: date | None = None) -> list[tk.TaskCandidate]:
         day = today or dt_util.now().date()
-        shown: list[tk.TaskCandidate] = []
-        for plant_id, coordinator in self.coordinators.items():
-            if coordinator.data is None:
-                continue
-            shown.extend(tk.visible(coordinator.data.tasks, self.store.plant(plant_id).tasks, day))
+        shown = [
+            c
+            for c in self.all_candidates()
+            if tk.is_visible(c, self.store.plant(c.plant_id).tasks.get(c.key), day)
+        ]
         return sorted(shown, key=lambda c: (c.due, -c.severity, c.key))
 
+    def all_candidates(self) -> list[tk.TaskCandidate]:
+        """Every plant's task candidates, with shared causes merged (one dry-air task per room)."""
+        candidates = [
+            c
+            for coordinator in self.coordinators.values()
+            if coordinator.data is not None
+            for c in coordinator.data.tasks
+        ]
+        unique = {c.key: c for c in tk.merge_groups(candidates)}
+        return list(unique.values())
+
     def _candidate(self, key: str) -> tk.TaskCandidate:
-        for coordinator in self.coordinators.values():
-            for candidate in coordinator.data.tasks if coordinator.data else ():
-                if candidate.key == key:
-                    return candidate
+        for candidate in self.all_candidates():
+            if candidate.key == key:
+                return candidate
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_task")
 
     @callback
@@ -428,10 +438,11 @@ class SoilMateManager:
     @callback
     def async_snooze(self, plant_id: str, task_type: tk.TaskType, until: date) -> int:
         """Snooze visible tasks of one type for a plant; returns how many."""
-        record = self.store.plant(plant_id)
         count = 0
         for candidate in self.visible_tasks():
-            if candidate.plant_id == plant_id and candidate.task_type is task_type:
+            plants = {m for m, _ in candidate.members} or {candidate.plant_id}
+            if plant_id in plants and candidate.task_type is task_type:
+                record = self.store.plant(candidate.plant_id)  # where the task's state lives
                 record.tasks = tk.snooze(record.tasks, candidate.key, until, candidate.severity)
                 count += 1
         if count:

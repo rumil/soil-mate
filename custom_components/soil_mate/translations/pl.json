@@ -324,7 +324,10 @@
       "options": {
         "air_too_dry": "Wilgotność powietrza od tygodnia ok. {value}%, ten gatunek potrzebuje co najmniej {limit}%. Pomoże nawilżacz albo zgrupowanie roślin; zraszanie działa tylko na krótko.",
         "too_cold": "W ostatniej dobie temperatura spadła do {value} °C, ten gatunek potrzebuje co najmniej {limit} °C. Sprawdź, czy nie ciągnie od okna lub drzwi.",
-        "too_hot": "W ostatniej dobie temperatura wzrosła do {value} °C, ten gatunek znosi do {limit} °C. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca."
+        "too_hot": "W ostatniej dobie temperatura wzrosła do {value} °C, ten gatunek znosi do {limit} °C. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca.",
+        "air_too_dry_room": "Wilgotność powietrza od tygodnia ok. {value}%. Potrzebują więcej: {plants}. Pomoże nawilżacz albo zgrupowanie roślin; zraszanie działa tylko na krótko.",
+        "too_cold_room": "W ostatniej dobie temperatura spadła do {value} °C. Za zimno dla: {plants}. Sprawdź, czy nie ciągnie od okna lub drzwi.",
+        "too_hot_room": "W ostatniej dobie temperatura wzrosła do {value} °C. Za gorąco dla: {plants}. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca."
       }
     }
   },
