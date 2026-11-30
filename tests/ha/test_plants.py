@@ -59,7 +59,8 @@ async def test_plant_entities_and_ok_status(
     status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
     assert status and status.state == "ok"
     assert status.attributes["species"] == "Spathiphyllum"
-    assert status.attributes["check_soil_below"] == 25.0  # keep_moist fallback
+    assert status.attributes["threshold"] == 25.0  # keep_moist fallback
+    assert status.attributes["threshold_kind"] == "fallback"
     assert (
         hass.states.get(entity(hass, entry, "p1", "binary_sensor:needs_attention")).state == "off"
     )

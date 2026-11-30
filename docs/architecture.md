@@ -59,14 +59,22 @@ and a test.
 - M1: plants and lifecycle, sensor assignment, species library (6 species), GBIF, OpenPlantbook
   adapter with cache, Store, status with the cautious fallback only (D-025), to-do list, services,
   Repairs, diagnostics.
-- M2: history bootstrap, watering detection, learned thresholds, drying forecast, calendar.
+- M2: history from recorder statistics (`history.py`), watering detection (`core/detection.py`),
+  cycles, wet anchor and thresholds (`core/cycles.py`, `core/limits.py`), forecast with the
+  Pflanzenmonitor Plus baseline (`core/forecast.py`), per-pot analysis (`core/pot.py`), calendar,
+  backtest (`tools/backtest.py`), synthetic curves (`tools/synthetic.py`), reference candidates
+  (`tools/reference.py`).
 
 ## Data flow for one recalculation
 
-1. Coordinator collects recent readings (state machine + recorder) and cached history.
-2. HA layer converts them into `core` dataclasses and runs `core` in the executor.
-3. Results (status, forecast, anomalies, task candidates) are diffed against stored task state.
-4. Entities update only on meaningful change; volatile details are excluded from the recorder.
+1. The plant coordinator reads new hourly statistics of the plant's soil sensor periods (120 days
+   at startup, the last 6 hours afterwards) into an in-memory cache.
+2. `core.pot.analyze` runs in the executor: detection, cycles, anchor, threshold, forecast.
+3. New detections are stored as care events (deleted ones are remembered and skipped).
+4. `core.status.evaluate` runs in the loop with the live reading: status and task candidates,
+   diffed against stored task state.
+5. Entities update only on meaningful change (next watering moves by >= 2 h, drying rate by
+   0.3 %/day); volatile details are excluded from the recorder.
 
 ## Credits for ideas
 

@@ -18,10 +18,12 @@
           "stale_hours": "Report a sensor after this many hours without data",
           "check_unassigned_sensors": "Report soil sensors not assigned to any plant",
           "openplantbook_client_id": "OpenPlantbook client ID (optional)",
-          "openplantbook_client_secret": "OpenPlantbook client secret (optional)"
+          "openplantbook_client_secret": "OpenPlantbook client secret (optional)",
+          "calendar_days": "Calendar horizon"
         },
         "data_description": {
-          "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io."
+          "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io.",
+          "calendar_days": "How many days ahead the calendar shows forecast waterings."
         }
       }
     },
@@ -102,12 +104,12 @@
             "air_humidity_min": "Minimum air humidity",
             "temperature_min": "Minimum temperature",
             "temperature_max": "Maximum temperature",
-            "manual_threshold": "Check the soil below (sensor %)",
+            "manual_threshold": "Threshold (sensor %)",
             "water_now_below": "Water now below (sensor %)",
             "external_accepted": "Use the downloaded species data"
           },
           "data_description": {
-            "manual_threshold": "Overrides the automatic level for this pot.",
+            "manual_threshold": "Replaces the automatic level for this pot: while the pot is learning, below it the task is \"check the soil\"; once calibrated, \"water\".",
             "water_now_below": "Absolute safety floor. Below it, held for an hour, the status is \"water now\" even while the pot is learning. Empty: 15 % (keep slightly moist), 10 % (let the top layer dry), 5 % (let most of the soil dry)."
           }
         },
@@ -162,6 +164,38 @@
       },
       "tasks_today": {
         "name": "Tasks today"
+      },
+      "next_watering": {
+        "name": "Next watering",
+        "state_attributes": {
+          "confidence": {
+            "name": "Confidence",
+            "state": {
+              "low": "Low",
+              "medium": "Medium",
+              "high": "High"
+            }
+          }
+        }
+      },
+      "drying_rate": {
+        "name": "Drying rate"
+      },
+      "watering_threshold": {
+        "name": "Watering threshold",
+        "state_attributes": {
+          "kind": {
+            "name": "Source",
+            "state": {
+              "fallback": "Cautious level (learning)",
+              "learned": "Learned from this pot",
+              "manual": "Set manually"
+            }
+          }
+        }
+      },
+      "tasks_upcoming": {
+        "name": "Tasks upcoming"
       }
     },
     "binary_sensor": {
@@ -180,6 +214,11 @@
     "todo": {
       "tasks": {
         "name": "Plant tasks"
+      }
+    },
+    "calendar": {
+      "plant_care": {
+        "name": "Plant care"
       }
     }
   },
@@ -227,6 +266,15 @@
     "species_choice": {
       "options": {
         "custom": "Other species (cautious default profile)"
+      }
+    },
+    "calendar_text": {
+      "options": {
+        "expected": "Expected",
+        "confidence": "Confidence",
+        "low": "low",
+        "medium": "medium",
+        "high": "high"
       }
     }
   },

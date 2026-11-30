@@ -1,10 +1,16 @@
-"""One coordinator per plant: recompute on sensor changes (debounced) and every 30 minutes."""
+"""One coordinator per plant: recompute on sensor changes (debounced) and every 30 minutes.
+
+Each refresh reads the new hourly statistics of the plant's soil sensor (at startup: 120 days, to
+calibrate the pot from history), learns the pot in an executor (detection, cycles, threshold,
+forecast), stores new detected waterings and evaluates the status in the event loop.
+"""
 
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from functools import partial
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
@@ -14,18 +20,26 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    BOOTSTRAP,
     CONF_STALE_HOURS,
     DEFAULT_STALE_HOURS,
     DOMAIN,
+    HISTORY_OVERLAP,
     REFRESH_COOLDOWN_S,
     UPDATE_INTERVAL,
 )
 from .core import events as ev
 from .core import tasks as tk
 from .core.assignments import Role
+from .core.detection import HourStat
+from .core.pot import PotModel, analyze, detection_id
 from .core.profile import CareProfile
 from .core.status import PlantInputs, PlantResult, evaluate
+from .history import async_hourly
 from .manager import PlantConfig, SoilMateManager
+
+# Detections newer than this are announced on the bus; older ones are history from the bootstrap.
+ANNOUNCE_WITHIN = timedelta(hours=24)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +55,7 @@ class PlantSnapshot:
     moisture_reported_at: datetime | None
     last_watering: ev.CareEvent | None
     last_fertilizing: ev.CareEvent | None
+    pot: PotModel = field(default_factory=PotModel)
 
     @property
     def tasks(self) -> tuple[tk.TaskCandidate, ...]:
@@ -78,6 +93,10 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         )
         self.manager = manager
         self.plant_id = plant_id
+        self._hours: dict[datetime, HourStat] = {}
+        self._read_until: datetime | None = None
+        self.pot = PotModel()
+        self._closing = False
 
     async def _async_setup(self) -> None:
         plant = self.manager.plant(self.plant_id)
@@ -91,13 +110,79 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
     def _async_sensor_changed(self, event: Event[EventStateChangedData]) -> None:
         self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
 
+    @property
+    def hours(self) -> dict[datetime, HourStat]:
+        """Cached hourly history of the plant's soil sensor."""
+        return self._hours
+
+    async def async_shutdown(self) -> None:
+        self._closing = True
+        await super().async_shutdown()
+
     async def _async_update_data(self) -> PlantSnapshot:
-        return self.compute(dt_util.utcnow())
+        now = dt_util.utcnow()
+        plant = self.manager.plant(self.plant_id)
+        if not plant.archived and Role.SOIL_MOISTURE in plant.sensors:
+            await self._async_learn(now, plant)
+        if self._closing and self.data is not None:
+            return self.data  # unloading: no more writes to the store
+        return self.compute(now)
+
+    async def _async_read_history(self, now: datetime) -> list[datetime]:
+        """Merge new hourly statistics into the cache; returns calibration resets."""
+        segments, resets = self.manager.soil_segments(self.plant_id, now - BOOTSTRAP)
+        read_from = self._read_until - HISTORY_OVERLAP if self._read_until else None
+        for entity_id, start, end in segments:
+            if read_from is not None and end is not None and end < read_from:
+                continue
+            begin = max(start, read_from) if read_from else start
+            for hour in await async_hourly(self.hass, entity_id, begin, end):
+                if hour.start >= start and (end is None or hour.start < end):
+                    self._hours[hour.start] = hour
+        self._read_until = now
+        oldest = now - BOOTSTRAP
+        for start in [s for s in self._hours if s < oldest]:
+            del self._hours[start]
+        return resets
+
+    async def _async_learn(self, now: datetime, plant: PlantConfig) -> None:
+        manager = self.manager
+        first = self._read_until is None
+        resets = await self._async_read_history(now)
+        events = manager.events(self.plant_id)
+        resets += [e.at for e in events if e.event_type is ev.EventType.REPOTTING]
+        hours = [self._hours[k] for k in sorted(self._hours)]
+        if not hours:
+            self.pot = PotModel()
+            return
+        self.pot = await self.hass.async_add_executor_job(
+            partial(
+                analyze,
+                self.plant_id,
+                hours,
+                now,
+                style=manager.profile(plant).watering_style,
+                waterings=[e.at for e in events if e.event_type is ev.EventType.WATERING],
+                known_ids=manager.known_event_ids(self.plant_id),
+                resets=resets,
+                floor=plant.safety_floor,
+            )
+        )
+        if self._closing:
+            return
+        seeds = [(detection_id(self.plant_id, d.at), d.at) for d in self.pot.new_detections]
+        recent = [s for s in seeds if not first and now - s[1] <= ANNOUNCE_WITHIN]
+        manager.async_add_detections(
+            self.plant_id, [s for s in seeds if s not in recent], announce=False
+        )
+        manager.async_add_detections(self.plant_id, recent, announce=True)
 
     @callback
     def async_recompute(self) -> None:
         """Recompute now (after a care event or task change), without waiting for the debounce."""
         self.async_set_updated_data(self.compute(dt_util.utcnow()))
+        # A recorded watering or repotting changes the cycles: learn again soon.
+        self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
 
     def compute(self, now: datetime) -> PlantSnapshot:
         manager = self.manager
@@ -123,6 +208,10 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 dry_since=record.dry_since,
                 below_floor_since=record.below_floor_since,
                 safety_floor=plant.safety_floor,
+                cycles=self.pot.cycles_since_reset,
+                learned_threshold=self.pot.threshold,
+                forecast=self.pot.forecast,
+                cycle_start=self.pot.cycle_start,
             )
         )
         manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
@@ -139,4 +228,5 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             moisture_reported_at=reported_at,
             last_watering=last_watering,
             last_fertilizing=ev.last(events, ev.EventType.FERTILIZING),
+            pot=self.pot,
         )

@@ -1,0 +1,684 @@
+{
+ "format": 1,
+ "candidates": {
+  "plant_a": [
+   {
+    "at": 1789830000,
+    "before": 16.9,
+    "after": 28.0,
+    "peak": 68.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1790539200,
+    "before": 14.4,
+    "after": 35.0,
+    "peak": 59.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   },
+   {
+    "at": 1791219600,
+    "before": 17.0,
+    "after": 40.9,
+    "peak": 51.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1791658800,
+    "before": 29.9,
+    "after": 37.4,
+    "peak": 49.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants",
+     "small rise"
+    ]
+   },
+   {
+    "at": 1792000800,
+    "before": 29.7,
+    "after": 53.0,
+    "peak": 73.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1792144800,
+    "before": 50.0,
+    "after": 58.0,
+    "peak": 65.0,
+    "slow": false,
+    "hints": [
+     "small rise",
+     "under 2 days after the previous one"
+    ]
+   },
+   {
+    "at": 1793214000,
+    "before": 39.5,
+    "after": 50.7,
+    "peak": 55.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1794124800,
+    "before": 12.0,
+    "after": 28.0,
+    "peak": 46.0,
+    "slow": false,
+    "hints": [
+     "same day as 5 other plants"
+    ]
+   },
+   {
+    "at": 1794405600,
+    "before": 22.0,
+    "after": 27.5,
+    "peak": 32.0,
+    "slow": false,
+    "hints": [
+     "small rise"
+    ]
+   },
+   {
+    "at": 1794452400,
+    "before": 21.0,
+    "after": 35.0,
+    "peak": 38.0,
+    "slow": false,
+    "hints": [
+     "under 2 days after the previous one"
+    ]
+   },
+   {
+    "at": 1794996000,
+    "before": 25.0,
+    "after": 41.0,
+    "peak": 100.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1795968000,
+    "before": 23.0,
+    "after": 27.8,
+    "peak": 50.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants",
+     "small rise"
+    ]
+   },
+   {
+    "at": 1796320800,
+    "before": 20.0,
+    "after": 26.2,
+    "peak": 48.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants",
+     "small rise"
+    ]
+   },
+   {
+    "at": 1796479200,
+    "before": 23.0,
+    "after": 39.7,
+    "peak": 60.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants",
+     "under 2 days after the previous one"
+    ]
+   }
+  ],
+  "plant_b": [
+   {
+    "at": 1789419600,
+    "before": 12.7,
+    "after": 26.2,
+    "peak": 33.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1789830000,
+    "before": 12.4,
+    "after": 42.1,
+    "peak": 68.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1790539200,
+    "before": 11.0,
+    "after": 45.2,
+    "peak": 69.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   },
+   {
+    "at": 1791219600,
+    "before": 13.0,
+    "after": 39.7,
+    "peak": 64.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1791694800,
+    "before": 14.5,
+    "after": 46.0,
+    "peak": 71.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1792144800,
+    "before": 16.0,
+    "after": 31.7,
+    "peak": 45.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1792778400,
+    "before": 11.0,
+    "after": 28.9,
+    "peak": 32.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1793214000,
+    "before": 14.0,
+    "after": 37.1,
+    "peak": 43.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1793376000,
+    "before": 23.0,
+    "after": 38.0,
+    "peak": 41.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants",
+     "under 2 days after the previous one"
+    ]
+   },
+   {
+    "at": 1793768400,
+    "before": 17.0,
+    "after": 42.7,
+    "peak": 58.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1794124800,
+    "before": 17.3,
+    "after": 44.1,
+    "peak": 60.0,
+    "slow": false,
+    "hints": [
+     "same day as 5 other plants"
+    ]
+   },
+   {
+    "at": 1794780000,
+    "before": 15.0,
+    "after": 38.0,
+    "peak": 51.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1795449600,
+    "before": 13.0,
+    "after": 49.5,
+    "peak": 75.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1795968000,
+    "before": 16.6,
+    "after": 29.4,
+    "peak": 31.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   },
+   {
+    "at": 1796320800,
+    "before": 16.0,
+    "after": 28.7,
+    "peak": 30.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1796479200,
+    "before": 20.0,
+    "after": 51.6,
+    "peak": 73.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants",
+     "under 2 days after the previous one"
+    ]
+   }
+  ],
+  "plant_c": [
+   {
+    "at": 1789153200,
+    "before": 23.0,
+    "after": 34.5,
+    "peak": 35.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1789239600,
+    "before": 33.9,
+    "after": 45.6,
+    "peak": 66.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants",
+     "under 2 days after the previous one"
+    ]
+   },
+   {
+    "at": 1790539200,
+    "before": 16.0,
+    "after": 48.0,
+    "peak": 78.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   },
+   {
+    "at": 1791658800,
+    "before": 20.9,
+    "after": 64.2,
+    "peak": 91.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1792778400,
+    "before": 24.0,
+    "after": 52.0,
+    "peak": 100.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1793376000,
+    "before": 23.0,
+    "after": 44.7,
+    "peak": 60.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1794124800,
+    "before": 21.0,
+    "after": 51.8,
+    "peak": 96.0,
+    "slow": false,
+    "hints": [
+     "same day as 5 other plants"
+    ]
+   },
+   {
+    "at": 1795449600,
+    "before": 16.0,
+    "after": 39.5,
+    "peak": 41.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1795968000,
+    "before": 21.0,
+    "after": 54.7,
+    "peak": 93.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   },
+   {
+    "at": 1796479200,
+    "before": 23.0,
+    "after": 63.2,
+    "peak": 97.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   }
+  ],
+  "plant_d": [
+   {
+    "at": 1789239600,
+    "before": 18.0,
+    "after": 31.6,
+    "peak": 45.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1789830000,
+    "before": 17.2,
+    "after": 26.4,
+    "peak": 33.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants",
+     "small rise"
+    ]
+   },
+   {
+    "at": 1790539200,
+    "before": 17.0,
+    "after": 29.0,
+    "peak": 43.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   },
+   {
+    "at": 1791219600,
+    "before": 20.0,
+    "after": 32.0,
+    "peak": 44.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1791658800,
+    "before": 24.0,
+    "after": 34.7,
+    "peak": 38.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1792778400,
+    "before": 21.1,
+    "after": 35.2,
+    "peak": 39.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1793376000,
+    "before": 24.0,
+    "after": 33.1,
+    "peak": 38.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants",
+     "small rise"
+    ]
+   },
+   {
+    "at": 1794124800,
+    "before": 27.0,
+    "after": 38.0,
+    "peak": 46.0,
+    "slow": false,
+    "hints": [
+     "same day as 5 other plants"
+    ]
+   },
+   {
+    "at": 1795449600,
+    "before": 19.0,
+    "after": 31.6,
+    "peak": 43.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1796320800,
+    "before": 18.0,
+    "after": 29.3,
+    "peak": 46.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1796479200,
+    "before": 25.0,
+    "after": 36.3,
+    "peak": 50.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants",
+     "under 2 days after the previous one"
+    ]
+   }
+  ],
+  "plant_e": [
+   {
+    "at": 1789408800,
+    "before": 40.0,
+    "after": 82.5,
+    "peak": 83.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1792000800,
+    "before": 23.0,
+    "after": 45.0,
+    "peak": 66.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1793214000,
+    "before": 19.1,
+    "after": 52.5,
+    "peak": 79.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1794124800,
+    "before": 26.0,
+    "after": 55.8,
+    "peak": 81.0,
+    "slow": false,
+    "hints": [
+     "same day as 5 other plants"
+    ]
+   },
+   {
+    "at": 1794996000,
+    "before": 26.0,
+    "after": 86.1,
+    "peak": 98.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1795968000,
+    "before": 36.0,
+    "after": 57.9,
+    "peak": 71.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   }
+  ],
+  "plant_f": [
+   {
+    "at": 1789239600,
+    "before": 16.0,
+    "after": 35.1,
+    "peak": 70.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1789830000,
+    "before": 11.0,
+    "after": 26.6,
+    "peak": 61.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1790539200,
+    "before": 10.1,
+    "after": 34.4,
+    "peak": 50.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   },
+   {
+    "at": 1791309600,
+    "before": 14.0,
+    "after": 46.1,
+    "peak": 77.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1792000800,
+    "before": 26.2,
+    "after": 40.2,
+    "peak": 66.0,
+    "slow": false,
+    "hints": [
+     "same day as 2 other plants"
+    ]
+   },
+   {
+    "at": 1792778400,
+    "before": 14.0,
+    "after": 27.0,
+    "peak": 46.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1793214000,
+    "before": 13.5,
+    "after": 38.3,
+    "peak": 55.0,
+    "slow": false,
+    "hints": [
+     "same day as 3 other plants"
+    ]
+   },
+   {
+    "at": 1793768400,
+    "before": 20.0,
+    "after": 38.1,
+    "peak": 51.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1794124800,
+    "before": 26.0,
+    "after": 45.0,
+    "peak": 59.0,
+    "slow": false,
+    "hints": [
+     "same day as 5 other plants"
+    ]
+   },
+   {
+    "at": 1794812400,
+    "before": 21.0,
+    "after": 39.2,
+    "peak": 100.0,
+    "slow": false,
+    "hints": []
+   },
+   {
+    "at": 1795968000,
+    "before": 16.0,
+    "after": 37.5,
+    "peak": 78.0,
+    "slow": false,
+    "hints": [
+     "same day as 4 other plants"
+    ]
+   }
+  ]
+ }
+}

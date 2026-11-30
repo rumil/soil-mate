@@ -18,10 +18,12 @@
           "stale_hours": "Zgłoś czujnik po tylu godzinach bez danych",
           "check_unassigned_sensors": "Zgłaszaj czujniki gleby nieprzypisane do żadnej rośliny",
           "openplantbook_client_id": "OpenPlantbook client ID (opcjonalnie)",
-          "openplantbook_client_secret": "OpenPlantbook client secret (opcjonalnie)"
+          "openplantbook_client_secret": "OpenPlantbook client secret (opcjonalnie)",
+          "calendar_days": "Zasięg kalendarza"
         },
         "data_description": {
-          "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io."
+          "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io.",
+          "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania."
         }
       }
     },
@@ -102,12 +104,12 @@
             "air_humidity_min": "Minimalna wilgotność powietrza",
             "temperature_min": "Minimalna temperatura",
             "temperature_max": "Maksymalna temperatura",
-            "manual_threshold": "Sprawdź ziemię poniżej (% czujnika)",
+            "manual_threshold": "Próg (% czujnika)",
             "water_now_below": "Podlej teraz poniżej (% czujnika)",
             "external_accepted": "Używaj pobranych danych gatunku"
           },
           "data_description": {
-            "manual_threshold": "Zastępuje automatyczny poziom dla tej doniczki.",
+            "manual_threshold": "Zastępuje automatyczny poziom dla tej doniczki: gdy doniczka się uczy, poniżej niego zadaniem jest „sprawdź ziemię”, po kalibracji „podlej”.",
             "water_now_below": "Bezwzględna granica bezpieczeństwa. Poniżej niej, utrzymane przez godzinę, status to „podlej teraz”, także gdy doniczka się uczy. Puste: 15% (stale lekko wilgotna), 10% (przeschnięcie wierzchniej warstwy), 5% (przeschnięcie prawie całej bryły)."
           }
         },
@@ -162,6 +164,38 @@
       },
       "tasks_today": {
         "name": "Zadania na dziś"
+      },
+      "next_watering": {
+        "name": "Następne podlanie",
+        "state_attributes": {
+          "confidence": {
+            "name": "Pewność",
+            "state": {
+              "low": "Niska",
+              "medium": "Średnia",
+              "high": "Wysoka"
+            }
+          }
+        }
+      },
+      "drying_rate": {
+        "name": "Tempo wysychania"
+      },
+      "watering_threshold": {
+        "name": "Próg podlewania",
+        "state_attributes": {
+          "kind": {
+            "name": "Źródło",
+            "state": {
+              "fallback": "Ostrożny poziom (nauka)",
+              "learned": "Wyuczony dla tej doniczki",
+              "manual": "Ustawiony ręcznie"
+            }
+          }
+        }
+      },
+      "tasks_upcoming": {
+        "name": "Nadchodzące zadania"
       }
     },
     "binary_sensor": {
@@ -180,6 +214,11 @@
     "todo": {
       "tasks": {
         "name": "Zadania roślin"
+      }
+    },
+    "calendar": {
+      "plant_care": {
+        "name": "Pielęgnacja roślin"
       }
     }
   },
@@ -227,6 +266,15 @@
     "species_choice": {
       "options": {
         "custom": "Inny gatunek (ostrożny profil domyślny)"
+      }
+    },
+    "calendar_text": {
+      "options": {
+        "expected": "Spodziewane",
+        "confidence": "Pewność",
+        "low": "niska",
+        "medium": "średnia",
+        "high": "wysoka"
       }
     }
   },

@@ -4,10 +4,9 @@ A Home Assistant integration that turns plant species knowledge and soil sensor 
 concrete care tasks: when to water (from a forecast of how fast the soil dries, not a fixed
 interval), when to fertilize, when the air is too dry, and when a sensor needs attention.
 
-> **Status: early development (M1).** Plants, sensors, species profiles, a to-do list and manual
-> care events work. Watering detection, learned thresholds and forecasts arrive in M2. Until
-> then a low reading asks you to check the soil; only soil below the absolute safety floor (see
-> below) gives "water now". Not recommended for production use yet.
+> **Status: early development (M2).** Plants, sensors, species profiles, a to-do list, watering
+> detection, per-pot thresholds, a drying forecast and a calendar work. Fertilizing, air and
+> anomaly warnings arrive later. Not recommended for production use yet.
 
 ## Goals
 
@@ -41,15 +40,59 @@ On the Soil Mate entry choose **Add plant**:
    *Repairs* while shared. Soil sensors not assigned to any plant are also reported there (this
    check can be turned off in the options).
 
-Each plant is a device with: `status`, `last watered`, `last fertilized`, `needs attention`,
-`learning` (diagnostic), and buttons *mark watered* / *mark fertilized*. Use **Reconfigure** on
-the plant to change sensors, species, care profile overrides, the check-soil level, the safety
-floor, or to archive it.
+Each plant is a device with: `status`, `next watering`, `drying rate`, `last watered`,
+`last fertilized`, `needs attention`, `learning` and `watering threshold` (diagnostic), and
+buttons *mark watered* / *mark fertilized*. Use **Reconfigure** on the plant to change sensors,
+species, care profile overrides, the threshold, the safety floor, or to archive it.
 
-### Thresholds before calibration
+## How watering advice works
 
-Sensor percentages differ a lot between pots, so until a pot is calibrated (M2) Soil Mate uses two
-fixed levels per watering style:
+Sensor percentages are not comparable between pots: the same 20 % can be a light dry-out in one pot
+and a deep one in another. Soil Mate therefore learns each pot from its own history.
+
+1. **History.** At startup the integration reads up to 120 days of the soil sensor's hourly
+   long-term statistics from the recorder (read only), so a pot can be calibrated on day one.
+   It works with any moisture sensor that has a state class (MiFlora sensors do).
+2. **Watering detection.** A watering is a clear rise of the hourly maximum over the previous
+   hours that the following hours confirm; rises within 12 hours are one watering. Single dropout
+   readings (MiFlora sensors sometimes report 0–18 % once) are ignored, slow rises (bottom
+   watering) and rises during short data gaps are caught. Detection lags about 3 hours. Detected
+   waterings appear as care events; delete a wrong one and it will not come back. Pressing
+   *mark watered* near a detected watering confirms it instead of adding a second one.
+3. **Wet anchor and threshold.** The anchor is the typical level a few hours after watering
+   (the 75th percentile of recent post-drainage plateaus). The watering threshold is the anchor
+   times 0.65 (keep slightly moist), 0.5 (let the top layer dry) or 0.3 (let most of the soil dry),
+   never below the safety floor and never above 35 / 30 / 20 %. The dry level is never learned
+   from history, because it would copy past habits.
+4. **Forecast.** When will the reading reach the threshold: earlier cycles of the same pot (recent
+   ones weigh more) scaled by how fast the soil dries now, blended with the trend of the last
+   three days. The forecast comes with an interval and a confidence (low, medium, high).
+5. **Resets.** Repotting, changing the soil sensor, or an abrupt sustained drop (sensor moved)
+   restart calibration.
+
+Honest limits, measured on real data from six pots: forecasts made two to three days ahead are
+off by about 19 hours (median); forecasts a week ahead are off by one to two days. Forecasts tend
+to be early rather than late. The thresholds are horticultural rules of thumb applied to a sensor,
+not measurements of what a plant needs; check the soil now and then, and set a manual threshold if
+a pot needs it.
+
+### Status and tasks
+
+| Status | When | Task |
+|---|---|---|
+| Check the soil | Learning: reading below the cautious level. Calibrated: watered less than a day ago but still low | Check the soil with a finger |
+| Water soon | Calibrated: forecast reaches the threshold within 24 h | none yet (calendar shows it) |
+| Water now | Calibrated: reading below the threshold; any time: below the safety floor for an hour | Water |
+| Check the sensor | No reading for 12 h (configurable) | Check the sensor |
+
+A pot is *learning* until two watering cycles with a clear plateau were seen since the last
+reset; *ready* after that. The `calendar` shows forecast waterings for the next 14 days
+(configurable in the options) and today's open tasks; `tasks upcoming` counts forecast waterings
+in the next 7 days.
+
+### Fixed levels
+
+Before calibration Soil Mate uses two fixed levels per watering style:
 
 | Watering style | Check the soil below | Water now below (safety floor) |
 |---|---|---|
@@ -59,8 +102,9 @@ fixed levels per watering style:
 
 The safety floor is soil that is dry in any pot. It counts only after the reading stayed below it
 for an hour, so a single dropout reading (MiFlora sensors sometimes report 0–10 % once) cannot
-trigger it, and it ends only 3 pp above the floor. Learned thresholds will never go below it. Both
-levels can be changed per plant; the check level is never below the floor.
+trigger it, and it ends only 3 pp above the floor. Learned thresholds never go below it. Both
+levels can be changed per plant; a manual threshold replaces the automatic one (check the soil
+while learning, water once calibrated) and is never below the floor.
 
 ## Tasks (to-do list)
 

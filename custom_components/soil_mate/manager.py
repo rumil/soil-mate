@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
@@ -35,6 +35,8 @@ from .core.profile import CareProfile
 from .knowledge.library import Library
 from .knowledge.resolver import plant_profile
 from .store import KnowledgeCache, SoilMateStore
+
+type CareEventSeed = tuple[str, datetime]  # (event id, time) of a detected watering
 
 if TYPE_CHECKING:
     from . import SoilMateConfigEntry
@@ -161,6 +163,38 @@ class SoilMateManager:
             self.store.assignments = history
             self.store.async_schedule_save()
 
+    def soil_segments(
+        self, plant_id: str, since: datetime
+    ) -> tuple[list[tuple[str, datetime, datetime | None]], list[datetime]]:
+        """Soil sensor periods of a plant, and the sensor changes that reset calibration.
+
+        History before the first assignment belongs to the plant (bootstrap), unless the sensor
+        served another plant then; later sensor changes reset the wet anchor (brief 6.1).
+        """
+        history = self.store.assignments
+        role = assign.Role.SOIL_MOISTURE
+        own = sorted(
+            (a for a in history if a.plant_id == plant_id and a.role is role),
+            key=lambda a: a.start,
+        )
+        segments: list[tuple[str, datetime, datetime | None]] = []
+        for n, item in enumerate(own):
+            start = item.start
+            if n == 0:
+                ends = [
+                    b.end
+                    for b in history
+                    if b.entity_id == item.entity_id
+                    and b.role is role
+                    and b.plant_id != plant_id
+                    and b.end is not None
+                    and b.end <= item.start
+                ]
+                start = max([since, *ends])
+            if item.end is None or item.end > since:
+                segments.append((item.entity_id, max(start, since), item.end))
+        return segments, [a.start for a in own[1:]]
+
     # ----- events -------------------------------------------------------------------------
 
     @callback
@@ -226,10 +260,42 @@ class SoilMateManager:
     @callback
     def async_delete_event(self, event_id: str) -> ev.CareEvent:
         plant_id, events = self._find_event(event_id)
-        self.store.plant(plant_id).events, removed = ev.delete(events, event_id)
+        record = self.store.plant(plant_id)
+        record.events, removed = ev.delete(events, event_id)
+        if removed.detected and removed.event_id not in record.rejected:
+            record.rejected.append(removed.event_id)  # a false detection must not come back
         self.store.async_schedule_save()
         self._async_plant_changed(plant_id)
         return removed
+
+    @callback
+    def async_add_detections(
+        self, plant_id: str, detections: Sequence[CareEventSeed], *, announce: bool
+    ) -> None:
+        """Store detected waterings; ``announce`` fires the bus event (not for history)."""
+        if not detections:
+            return
+        record = self.store.plant(plant_id)
+        for event_id, at in detections:
+            if any(e.event_id == event_id for e in record.events) or event_id in record.rejected:
+                continue
+            new = ev.CareEvent(event_id, ev.EventType.WATERING, at, ev.EventSource.DETECTED)
+            record.events, stored = ev.record(record.events, new)
+            if announce:
+                self.hass.bus.async_fire(
+                    EVENT_RECORDED,
+                    {
+                        "plant_id": plant_id,
+                        "event_id": stored.event_id,
+                        "event_type": stored.event_type.value,
+                        "user_id": None,
+                    },
+                )
+        self.store.async_schedule_save()
+
+    def known_event_ids(self, plant_id: str) -> list[str]:
+        record = self.store.plant(plant_id)
+        return [*(e.event_id for e in record.events), *record.rejected]
 
     def events(self, plant_id: str) -> list[ev.CareEvent]:
         return list(self.store.plant(plant_id).events)
