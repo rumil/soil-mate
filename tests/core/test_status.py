@@ -3,11 +3,13 @@
 from datetime import UTC, datetime, timedelta
 
 from custom_components.soil_mate.core.events import CareEvent, EventSource, EventType
+from custom_components.soil_mate.core.forecast import Confidence, Forecast
 from custom_components.soil_mate.core.profile import Layer, Origin, default_profile, resolve
 from custom_components.soil_mate.core.status import (
     LearningStage,
     PlantInputs,
     PlantStatus,
+    ThresholdKind,
     evaluate,
 )
 from custom_components.soil_mate.core.tasks import TaskType
@@ -166,3 +168,59 @@ def test_never_water_above_floor() -> None:
     for moisture in range(10, 60):
         statuses = _run([(m, float(moisture)) for m in (0, 60, 600)], profile=MOIST)
         assert (PlantStatus.WATER_NOW in statuses) == (moisture < 15)
+
+
+def _forecast(hours: float) -> Forecast:
+    due = NOW + timedelta(hours=hours)
+    return Forecast(due, due, due, Confidence.MEDIUM, "profile+fit", 2.0)
+
+
+def test_calibrated_pot_says_water_below_learned_threshold() -> None:
+    cycle = NOW - timedelta(days=6)
+    base = {"learned_threshold": 22.0, "cycle_start": cycle, "cycles": 3}
+    result = evaluate(inputs(moisture=21.0, **base))
+    assert result.status is PlantStatus.WATER_NOW and result.reasons == ("below_threshold",)
+    assert result.threshold_kind is ThresholdKind.LEARNED and result.check_soil_below == 22.0
+    (task,) = result.tasks
+    assert task.task_type is TaskType.WATER and task.severity == 2
+    assert task.key == "plant:p1:water:cycle-2026-11-24T12:00+00:00"
+    # Clearly above the threshold: no watering task, even with a forecast far away.
+    assert evaluate(inputs(moisture=35.0, forecast=_forecast(72), **base)).tasks == ()
+
+
+def test_water_soon_is_a_status_without_task() -> None:
+    base = {"learned_threshold": 22.0, "cycle_start": NOW - timedelta(days=5), "cycles": 3}
+    soon = evaluate(inputs(moisture=24.0, forecast=_forecast(10), **base))
+    assert soon.status is PlantStatus.WATER_SOON and soon.tasks == ()
+    assert soon.forecast is not None
+    later = evaluate(inputs(moisture=30.0, forecast=_forecast(48), **base))
+    assert later.status is PlantStatus.OK
+    # A forecast never drives the status before calibration.
+    learning = evaluate(inputs(moisture=30.0, forecast=_forecast(10)))
+    assert learning.status is PlantStatus.OK
+
+
+def test_low_right_after_watering_asks_to_check() -> None:
+    base = {"learned_threshold": 22.0, "cycle_start": NOW - timedelta(hours=3), "cycles": 3}
+    result = evaluate(inputs(moisture=18.0, **base))
+    assert result.status is PlantStatus.CHECK_SOIL and result.reasons == ("low_after_watering",)
+    # ...unless below the safety floor for an hour: that is always "water now".
+    floor = evaluate(
+        inputs(moisture=8.0, below_floor_since=NOW - timedelta(hours=2), dry_since=NOW, **base)
+    )
+    assert floor.status is PlantStatus.WATER_NOW and floor.tasks[0].severity == 3
+
+
+def test_manual_threshold_wins_over_learned() -> None:
+    result = evaluate(
+        inputs(
+            moisture=26.0,
+            manual_threshold=28.0,
+            learned_threshold=22.0,
+            cycle_start=NOW - timedelta(days=4),
+        )
+    )
+    assert result.threshold_kind is ThresholdKind.MANUAL and result.status is PlantStatus.WATER_NOW
+    learning = evaluate(inputs(moisture=26.0, manual_threshold=28.0))
+    assert learning.threshold_kind is ThresholdKind.MANUAL
+    assert learning.status is PlantStatus.CHECK_SOIL

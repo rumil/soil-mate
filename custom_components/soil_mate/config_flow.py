@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_ARCHIVED,
     CONF_AREA_ID,
+    CONF_CALENDAR_DAYS,
     CONF_CHECK_UNASSIGNED,
     CONF_EXTERNAL_ACCEPTED,
     CONF_GBIF_KEY,
@@ -40,6 +41,7 @@ from .const import (
     CONF_SENSORS,
     CONF_SPECIES_ID,
     CONF_STALE_HOURS,
+    DEFAULT_CALENDAR_DAYS,
     DEFAULT_STALE_HOURS,
     DOMAIN,
     MIRRORING_PLATFORMS,
@@ -215,6 +217,9 @@ class SoilMateOptionsFlow(OptionsFlow):
                     data={
                         CONF_STALE_HOURS: int(user_input[CONF_STALE_HOURS]),
                         CONF_CHECK_UNASSIGNED: bool(user_input[CONF_CHECK_UNASSIGNED]),
+                        CONF_CALENDAR_DAYS: int(
+                            user_input.get(CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS)
+                        ),
                         CONF_OPB_CLIENT_ID: client_id,
                         CONF_OPB_CLIENT_SECRET: secret,
                     }
@@ -225,6 +230,9 @@ class SoilMateOptionsFlow(OptionsFlow):
                     selector.NumberSelectorConfig(min=1, max=72, step=1, unit_of_measurement="h")
                 ),
                 probatio.Required(CONF_CHECK_UNASSIGNED): selector.BooleanSelector(),
+                probatio.Optional(CONF_CALENDAR_DAYS): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=1, max=60, step=1, unit_of_measurement="d")
+                ),
                 probatio.Optional(CONF_OPB_CLIENT_ID): selector.TextSelector(),
                 probatio.Optional(CONF_OPB_CLIENT_SECRET): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
@@ -234,6 +242,7 @@ class SoilMateOptionsFlow(OptionsFlow):
         current = {
             CONF_STALE_HOURS: DEFAULT_STALE_HOURS,
             CONF_CHECK_UNASSIGNED: True,
+            CONF_CALENDAR_DAYS: DEFAULT_CALENDAR_DAYS,
         } | dict(self.config_entry.options)
         return self.async_show_form(
             step_id="init",

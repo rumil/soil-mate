@@ -1,0 +1,241 @@
+{
+ "format": 2,
+ "window_start": 1790460000,
+ "plants": {
+  "plant_a": {
+   "waterings": [
+    {
+     "at": 1790539200,
+     "source": "owner_log"
+    },
+    {
+     "at": 1791219600,
+     "source": "owner_log"
+    },
+    {
+     "at": 1791658800,
+     "source": "sensor_review"
+    },
+    {
+     "at": 1792000800,
+     "source": "sensor_review"
+    },
+    {
+     "at": 1792144800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1793214000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1794124800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1794996000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1795968000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1796320800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1796479200,
+     "source": "sensor_review"
+    }
+   ],
+   "false": [
+    1794405600
+   ],
+   "unknown": [
+    1794452400
+   ],
+   "logged_without_signal": []
+  },
+  "plant_b": {
+   "waterings": [
+    {
+     "at": 1790539200,
+     "source": "owner_log"
+    },
+    {
+     "at": 1791219600,
+     "source": "owner_log"
+    },
+    {
+     "at": 1791694800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1792144800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1792778400,
+     "source": "sensor_review"
+    },
+    {
+     "at": 1793214000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1793376000,
+     "source": "sensor_review"
+    },
+    {
+     "at": 1793768400,
+     "source": "owner_log"
+    },
+    {
+     "at": 1794124800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1794780000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1795449600,
+     "source": "owner_log"
+    },
+    {
+     "at": 1795968000,
+     "source": "sensor_review"
+    },
+    {
+     "at": 1796320800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1796479200,
+     "source": "sensor_review"
+    }
+   ],
+   "false": [],
+   "unknown": [],
+   "logged_without_signal": []
+  },
+  "plant_c": {
+   "waterings": [
+    {
+     "at": 1790539200,
+     "source": "owner_log"
+    },
+    {
+     "at": 1791658800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1792778400,
+     "source": "owner_log"
+    },
+    {
+     "at": 1793376000,
+     "source": "sensor_review"
+    },
+    {
+     "at": 1794124800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1795449600,
+     "source": "sensor_review"
+    },
+    {
+     "at": 1795968000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1796479200,
+     "source": "sensor_review"
+    }
+   ],
+   "false": [],
+   "unknown": [],
+   "logged_without_signal": []
+  },
+  "plant_d": {
+   "waterings": [
+    {
+     "at": 1790539200,
+     "source": "owner_log"
+    },
+    {
+     "at": 1791219600,
+     "source": "owner_log"
+    },
+    {
+     "at": 1791658800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1792144800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1792778400,
+     "source": "owner_log"
+    },
+    {
+     "at": 1793376000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1794124800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1795449600,
+     "source": "owner_log"
+    },
+    {
+     "at": 1796320800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1796479200,
+     "source": "sensor_review"
+    }
+   ],
+   "false": [],
+   "unknown": [],
+   "logged_without_signal": [
+    1794826800
+   ]
+  },
+  "plant_e": {
+   "waterings": [
+    {
+     "at": 1792000800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1793214000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1794124800,
+     "source": "owner_log"
+    },
+    {
+     "at": 1794996000,
+     "source": "owner_log"
+    },
+    {
+     "at": 1795968000,
+     "source": "owner_log"
+    }
+   ],
+   "false": [],
+   "unknown": [],
+   "logged_without_signal": [
+    1790503200
+   ]
+  }
+ }
+}

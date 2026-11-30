@@ -1,20 +1,33 @@
-"""Plant status and history sensors, plus the global task counter."""
+"""Plant status, history and forecast sensors, plus the global task counters.
+
+The forecast sensors publish a new value only on a meaningful change (next watering moved by at
+least two hours, drying rate by 0.3 %/day), so a plant stays well under the recorder budget of
+about 50 state changes a day.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription
-from homeassistant.const import EntityCategory
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import SoilMateConfigEntry
+from .const import UPCOMING_DAYS
 from .coordinator import PlantCoordinator, PlantSnapshot
 from .core.events import CareEvent
+from .core.forecast import Forecast
 from .core.status import CYCLES_NEEDED, LearningStage, PlantStatus
 from .entity import PlantEntity, entry_device_info
 from .manager import SoilMateManager
@@ -48,7 +61,8 @@ PLANT_SENSORS: tuple[PlantSensorDescription, ...] = (
         value=lambda s: s.result.status.value,
         attributes=lambda s: {
             "reasons": list(s.result.reasons),
-            "check_soil_below": s.result.check_soil_below,
+            "threshold": s.result.check_soil_below,
+            "threshold_kind": s.result.threshold_kind.value if s.result.threshold_kind else None,
             "water_now_below": s.result.water_now_below,
             "species": s.profile.scientific_name,
             "profile_verified": s.profile.verified,
@@ -74,7 +88,30 @@ PLANT_SENSORS: tuple[PlantSensorDescription, ...] = (
         value=lambda s: s.result.learning.value,
         attributes=lambda s: {"cycles": s.result.cycles, "cycles_needed": CYCLES_NEEDED},
     ),
+    PlantSensorDescription(
+        key="watering_threshold",
+        native_unit_of_measurement=PERCENTAGE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda s: _round(s.result.check_soil_below),
+        attributes=lambda s: {
+            "kind": s.result.threshold_kind.value if s.result.threshold_kind else None,
+            "wet_anchor": _round(s.pot.anchor),
+            "water_now_below": s.result.water_now_below,
+            "last_reset": s.pot.last_reset,
+        },
+    ),
 )
+
+RESCHEDULE = timedelta(hours=2)  # next watering moves only by at least this much
+RATE_STEP = 0.3  # %/day
+
+
+def _round(value: float | None) -> float | None:
+    return round(value, 1) if value is not None else None
+
+
+def _hour(value: datetime) -> datetime:
+    return (value + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
 
 
 async def async_setup_entry(
@@ -87,7 +124,13 @@ async def async_setup_entry(
         async_add_entities(
             [PlantSensor(coordinator, d) for d in PLANT_SENSORS], config_subentry_id=plant_id
         )
-    async_add_entities([TasksTodaySensor(entry.entry_id, manager)])
+        async_add_entities(
+            [NextWateringSensor(coordinator), DryingRateSensor(coordinator)],
+            config_subentry_id=plant_id,
+        )
+    async_add_entities(
+        [TasksTodaySensor(entry.entry_id, manager), TasksUpcomingSensor(entry.entry_id, manager)]
+    )
 
 
 class PlantSensor(PlantEntity, SensorEntity):
@@ -150,6 +193,124 @@ class TasksTodaySensor(SensorEntity):
     def native_value(self) -> int:
         today = dt_util.now().date()
         return sum(1 for t in self._manager.visible_tasks(today) if t.due <= today)
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._manager.async_add_task_listener(self.async_write_ha_state))
+
+
+class NextWateringSensor(PlantEntity, SensorEntity):
+    """When the soil is expected to reach the watering threshold (calibrated pots only)."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: PlantCoordinator) -> None:
+        super().__init__(coordinator, "next_watering")
+        self._published: Forecast | None = None
+        self._publish(coordinator.data.result.forecast if coordinator.data else None)
+
+    def _publish(self, forecast: Forecast | None) -> None:
+        old = self._published
+        if (
+            forecast is None
+            or old is None
+            or abs(forecast.due - old.due) >= RESCHEDULE
+            or forecast.confidence is not old.confidence
+        ):
+            self._published = forecast
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._publish(self.coordinator.data.result.forecast)
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> datetime | None:
+        return _hour(self._published.due) if self._published else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        f = self._published
+        if f is None:
+            return {}
+        return {
+            "earliest": _hour(f.earliest).isoformat(),
+            "latest": _hour(f.latest).isoformat(),
+            "confidence": f.confidence.value,
+            "method": f.method,
+        }
+
+
+class DryingRateSensor(PlantEntity, SensorEntity):
+    """How fast the soil reading falls in the running cycle, in % per day."""
+
+    _attr_native_unit_of_measurement = "%/d"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: PlantCoordinator) -> None:
+        super().__init__(coordinator, "drying_rate")
+        self._value: float | None = None
+        self._publish()
+
+    def _publish(self) -> None:
+        data = self.coordinator.data
+        forecast = data.result.forecast if data else None
+        rate = forecast.rate_per_day if forecast and forecast.rate_per_day > 0 else None
+        if rate is None or self._value is None or abs(rate - self._value) >= RATE_STEP:
+            self._value = round(rate, 1) if rate is not None else None
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._publish()
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> float | None:
+        return self._value
+
+
+class TasksUpcomingSensor(SensorEntity):
+    """Forecast waterings in the next days (calibrated pots)."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "tasks_upcoming"
+    _attr_should_poll = False
+    _unrecorded_attributes = frozenset({"items"})
+
+    def __init__(self, entry_id: str, manager: SoilMateManager) -> None:
+        self._manager = manager
+        self._attr_unique_id = f"{entry_id}_tasks_upcoming"
+        self._attr_device_info = entry_device_info(entry_id)
+
+    def _items(self) -> list[dict[str, Any]]:
+        today = dt_util.now().date()
+        horizon = today + timedelta(days=UPCOMING_DAYS)
+        items = []
+        for plant_id, coordinator in self._manager.coordinators.items():
+            data = coordinator.data
+            forecast = data.result.forecast if data else None
+            if forecast is None or data is None or data.plant.archived:
+                continue
+            day = dt_util.as_local(forecast.due).date()
+            if today < day <= horizon:
+                items.append(
+                    {
+                        "plant_id": plant_id,
+                        "plant": data.plant.name,
+                        "task": "water",
+                        "due": day.isoformat(),
+                        "confidence": forecast.confidence.value,
+                    }
+                )
+        return sorted(items, key=lambda i: (i["due"], i["plant"]))
+
+    @property
+    def native_value(self) -> int:
+        return len(self._items())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"items": self._items()}
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(self._manager.async_add_task_listener(self.async_write_ha_state))

@@ -9,8 +9,34 @@ from homeassistant.core import HomeAssistant
 
 from . import SoilMateConfigEntry
 from .const import CONF_OPB_CLIENT_ID, CONF_OPB_CLIENT_SECRET
+from .coordinator import PlantCoordinator
 
 TO_REDACT = {CONF_OPB_CLIENT_ID, CONF_OPB_CLIENT_SECRET, "user_id", "completed_by", "note"}
+
+
+def _pot(coordinator: PlantCoordinator) -> dict[str, Any]:
+    """What was learned about the pot (no readings, only derived values)."""
+    pot = coordinator.pot
+    forecast = pot.forecast
+    return {
+        "hours_of_history": len(coordinator.hours),
+        "cycles_since_reset": pot.cycles_since_reset,
+        "wet_anchor": pot.anchor,
+        "learned_threshold": pot.threshold,
+        "level": pot.level,
+        "cycle_start": pot.cycle_start.isoformat() if pot.cycle_start else None,
+        "last_reset": pot.last_reset.isoformat() if pot.last_reset else None,
+        "forecast": {
+            "due": forecast.due.isoformat(),
+            "earliest": forecast.earliest.isoformat(),
+            "latest": forecast.latest.isoformat(),
+            "confidence": forecast.confidence.value,
+            "method": forecast.method,
+            "rate_per_day": forecast.rate_per_day,
+        }
+        if forecast
+        else None,
+    }
 
 
 async def async_get_config_entry_diagnostics(
@@ -27,6 +53,7 @@ async def async_get_config_entry_diagnostics(
             "reasons": list(snap.result.reasons),
             "learning": snap.result.learning.value,
             "moisture": snap.moisture,
+            "pot": _pot(coordinator),
             "events": [e.as_dict() for e in manager.events(plant_id)],
             "tasks": {k: v.as_dict() for k, v in manager.task_states(plant_id).items()},
         }

@@ -12,7 +12,7 @@ changes. Update with every change; review against each HA release.
 | `pytest-homeassistant-custom-component` is deprecated and broken from 2026.11 | – | upstream README |
 | Custom integrations may ship brand images in `custom_components/<domain>/brand/` (`icon.png`, `logo.png`, `dark_*`, `@2x`) | `brand/` (M6) | `homeassistant/components/brands` |
 | Manifest `categories` (e.g. `garden_plants`) is validated by hassfest; HACS warns when missing | `manifest.json` | CI hassfest + HACS |
-| Recorder `statistics_during_period(hass, start, end, ids, "hour", units, {"mean","min","max"})` is synchronous; call via `get_instance(hass).async_add_executor_job` | history bootstrap (M2) | to be covered by tests in M2 |
+| Recorder `statistics_during_period(hass, start, end, ids, "hour", units, {"mean","min","max"})` is synchronous; call via `get_instance(hass).async_add_executor_job`; rows carry `start` as a UTC timestamp | `history.py` | `tests/ha/test_learning.py` (real recorder, imported statistics) |
 | Raw recorder history is kept ~10 days by default (`purge_keep_days`); long-term statistics are kept indefinitely | history bootstrap (M2) | observed |
 | Subentry APIs `async_add_subentry` / `async_update_subentry` / `async_remove_subentry` call update listeners; removing a subentry removes its device; `async_add_entities(..., config_subentry_id=...)` attaches entities and device to a subentry | `__init__.py`, platforms | `tests/ha/test_plants.py` (archive, remove), `test_subentry_flow.py` |
 | `ConfigSubentryFlow.async_update_reload_and_abort` raises if the entry has update listeners; we use `async_update_and_abort` + our listener | `config_flow.py` | `tests/ha/test_subentry_flow.py` |
@@ -23,3 +23,6 @@ changes. Update with every change; review against each HA release.
 | Setting a device `disabled_by=INTEGRATION` disables its entities; clearing it re-enables them | archiving in `__init__.py` | `tests/ha/test_plants.py::test_archive_disables_device_and_hides_tasks` |
 | `device_registry.async_get_device` raises for custom integrations; use `async_get_device_by_identifier(identifier, config_entry_id)` | `__init__.py` | all HA tests |
 | LLM tools return `llm.ToolResult` and set `integration` | M5 | to be covered by tests in M5 |
+| The coordinator's interval refresh runs as a config-entry background task: tests must use `async_block_till_done(wait_background_tasks=True)` when the refresh awaits an executor job | `coordinator.py` | `tests/ha/test_learning.py` |
+| `async_import_statistics` requires `mean_type` and `unit_class` in the metadata from 2026.11 | tests only | `tests/ha/test_learning.py` |
+| The `calendar.get_events` action returns all-day events with `date` start/end; `CalendarEntity.event` is the next upcoming event | `calendar.py` | `tests/ha/test_learning.py` |
