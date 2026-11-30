@@ -27,6 +27,9 @@
       },
       "tasks_upcoming": {
         "default": "mdi:calendar-check"
+      },
+      "summary": {
+        "default": "mdi:text-box-outline"
       }
     },
     "binary_sensor": {
@@ -85,6 +88,12 @@
     },
     "record_check": {
       "service": "mdi:hand-pointing-down"
+    },
+    "generate_summary": {
+      "service": "mdi:text-box-plus"
+    },
+    "generate_profile": {
+      "service": "mdi:robot-outline"
     }
   }
 }

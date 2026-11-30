@@ -163,6 +163,25 @@ For automations: the bus events `soil_mate_anomaly` (plant, anomaly, severity, d
 `soil_mate_task_due` (task type, due date, plants) and `soil_mate_event_recorded`, and the event
 entity *Soil Mate Activity* (`task_due`, `anomaly`, `care_event`) that carries the same data.
 
+## Assist and AI
+
+**Assist.** Soil Mate registers an LLM API. In *Settings → Voice assistants*, open your conversation
+agent and enable **Soil Mate** next to *Assist*. Then ask, in your language:
+"do the plants need anything?", "what is there to do with the plants this week?", "I watered the
+fig", or, for a plant without a sensor, "the soil of the snake plant is still moist". Plants are
+found by their name, by the aliases you gave their entities in HA, and by their species' common
+names. Answers mention only what needs doing; if nothing does, the assistant says so briefly.
+Recorded care keeps the user who spoke.
+
+**AI Task (optional).** Choose an AI Task entity in the options to get:
+
+- a short **summary** (sensor *Summary*; written daily at a time you choose, or with the action
+  `soil_mate.generate_summary`). The model only describes Soil Mate's computed data and is told not
+  to add facts or advice;
+- **profiles for species outside the library** (action `soil_mate.generate_profile`). Every value is
+  checked by the same rules as any profile, values contradicting OpenPlantbook are left out, and the
+  profile is used only after you accept it in the plant's *Care profile* step.
+
 ## Tasks (to-do list)
 
 Task texts use Home Assistant's language by default. Because a to-do list is shared by

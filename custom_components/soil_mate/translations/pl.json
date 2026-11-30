@@ -24,12 +24,15 @@
           "routine_tasks": "Zadania pielęgnacyjne (nawożenie, przesadzanie, obracanie, czyszczenie)",
           "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
           "anomalies": "Zgłaszane anomalie",
-          "battery_low": "Słaba bateria poniżej"
+          "battery_low": "Słaba bateria poniżej",
+          "ai_task_entity": "Encja AI Task (opcjonalnie)",
+          "summary_time": "Codzienne podsumowanie o (opcjonalnie)"
         },
         "data_description": {
           "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io.",
           "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania.",
-          "task_language": "Zadania na liście i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno."
+          "task_language": "Zadania na liście i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno.",
+          "ai_task_entity": "Pisze podsumowanie roślin i profile gatunków spoza biblioteki. Zostaw puste, by wyłączyć funkcje AI."
         }
       }
     },
@@ -114,7 +117,7 @@
             "temperature_max": "Maksymalna temperatura",
             "manual_threshold": "Próg (% czujnika)",
             "water_now_below": "Podlej teraz poniżej (% czujnika)",
-            "external_accepted": "Używaj pobranych danych gatunku"
+            "external_accepted": "Używaj pobranych lub wygenerowanych przez AI danych gatunku"
           },
           "data_description": {
             "manual_threshold": "Zastępuje automatyczny poziom dla tej doniczki: gdy doniczka się uczy, poniżej niego zadaniem jest „sprawdź ziemię”, po kalibracji „podlej”.",
@@ -238,6 +241,9 @@
       },
       "tasks_upcoming": {
         "name": "Nadchodzące zadania"
+      },
+      "summary": {
+        "name": "Podsumowanie"
       }
     },
     "binary_sensor": {
@@ -507,6 +513,20 @@
           "description": "Jaka była ziemia."
         }
       }
+    },
+    "generate_summary": {
+      "name": "Wygeneruj podsumowanie roślin",
+      "description": "Prosi skonfigurowaną encję AI Task o opis dzisiejszego stanu roślin, wyłącznie na podstawie danych wyliczonych przez Soil Mate."
+    },
+    "generate_profile": {
+      "name": "Wygeneruj profil gatunku",
+      "description": "Dla rośliny spoza biblioteki: prosi encję AI Task o profil opieki. Wpływa na zadania dopiero po akceptacji w kroku profilu opieki rośliny.",
+      "fields": {
+        "plant": {
+          "name": "Roślina",
+          "description": "Urządzenie rośliny."
+        }
+      }
     }
   },
   "issues": {
@@ -537,6 +557,12 @@
     },
     "not_loaded": {
       "message": "Soil Mate nie jest załadowany."
+    },
+    "no_ai_task": {
+      "message": "Najpierw wybierz encję AI Task w opcjach Soil Mate."
+    },
+    "profile_in_library": {
+      "message": "Gatunek tej rośliny jest w bibliotece; nie ma czego generować."
     }
   }
 }

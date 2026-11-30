@@ -183,9 +183,11 @@ class SoilMateManager:
 
     def profile(self, plant: PlantConfig) -> CareProfile:
         external = None
+        generated = None
         if plant.species_id is None and plant.scientific_name:
             cached = self.knowledge.get(plant.scientific_name.casefold())
             external = cached.get("openplantbook") if cached else None
+            generated = cached.get("ai", {}).get("values") if cached else None
         return plant_profile(
             self.library,
             species_id=plant.species_id,
@@ -193,6 +195,7 @@ class SoilMateManager:
             overrides=plant.overrides,
             external=external,
             external_accepted=plant.external_accepted,
+            generated=generated,
         )
 
     def plant_id_from_device(self, device_id: str) -> str:
@@ -403,6 +406,12 @@ class SoilMateManager:
 
     def checks(self, plant_id: str) -> list[Check]:
         return list(self.store.plant(plant_id).checks)
+
+    @callback
+    def async_set_summary(self, at: datetime, text: str) -> None:
+        self.store.summary = {"at": at.isoformat(), "text": text}
+        self.store.async_schedule_save()
+        self._async_tasks_changed()
 
     @callback
     def async_plant_added(self, plant_id: str, now: datetime) -> datetime:

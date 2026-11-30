@@ -2,6 +2,8 @@
   "domain": "soil_mate",
   "name": "Soil Mate",
   "after_dependencies": [
+    "ai_task",
+    "conversation",
     "recorder"
   ],
   "categories": [
@@ -17,5 +19,5 @@
   "issue_tracker": "https://github.com/rumil/soil-mate/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

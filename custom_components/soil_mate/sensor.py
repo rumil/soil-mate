@@ -129,7 +129,11 @@ async def async_setup_entry(
             config_subentry_id=plant_id,
         )
     async_add_entities(
-        [TasksTodaySensor(entry.entry_id, manager), TasksUpcomingSensor(entry.entry_id, manager)]
+        [
+            TasksTodaySensor(entry.entry_id, manager),
+            TasksUpcomingSensor(entry.entry_id, manager),
+            SummarySensor(entry.entry_id, manager),
+        ]
     )
 
 
@@ -325,6 +329,33 @@ class TasksUpcomingSensor(SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"items": self._items()}
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(self._manager.async_add_task_listener(self.async_write_ha_state))
+
+
+class SummarySensor(SensorEntity):
+    """AI-written summary of the computed state (state: when it was written; text unrecorded)."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "summary"
+    _attr_should_poll = False
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _unrecorded_attributes = frozenset({"text"})
+
+    def __init__(self, entry_id: str, manager: SoilMateManager) -> None:
+        self._manager = manager
+        self._attr_unique_id = f"{entry_id}_summary"
+        self._attr_device_info = entry_device_info(entry_id)
+
+    @property
+    def native_value(self) -> datetime | None:
+        at = self._manager.store.summary.get("at")
+        return dt_util.parse_datetime(at) if at else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"text": self._manager.store.summary.get("text")}
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(self._manager.async_add_task_listener(self.async_write_ha_state))
