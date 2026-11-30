@@ -54,6 +54,17 @@ async def async_get_config_entry_diagnostics(
             "learning": snap.result.learning.value,
             "moisture": snap.moisture,
             "pot": _pot(coordinator),
+            "anomalies": [{"key": a.key, "severity": a.severity.value} for a in snap.anomalies],
+            "soil_checks": [
+                {"at": c.at.isoformat(), "answer": c.answer.value}
+                for c in manager.checks(plant_id)[-10:]
+            ],
+            "air": None
+            if snap.air is None
+            else {
+                "humidity_7d": snap.air.humidity_7d,
+                "problems": [p.value for p in snap.air.problems],
+            },
             "events": [e.as_dict() for e in manager.events(plant_id)],
             "tasks": {k: v.as_dict() for k, v in manager.task_states(plant_id).items()},
         }

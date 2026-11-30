@@ -374,7 +374,11 @@
         "estimated_check_mostly_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
         "wet_too_long": "Ziemia prawie nie przeschła od {days} dni (limit dla tego gatunku: {limit}). Sprawdź, czy w osłonce lub podstawce nie stoi woda i czy otwór odpływowy nie jest zatkany.",
         "low_battery": "Bateria czujnika gleby: {battery}%. Wymień ją (MiFlora: CR2032).",
-        "estimated_dry": "Czujnik milczy; z ostatniego odczytu i tempa wysychania wynika, że ziemia może być sucha. Sprawdź palcem."
+        "estimated_dry": "Czujnik milczy; z ostatniego odczytu i tempa wysychania wynika, że ziemia może być sucha. Sprawdź palcem.",
+        "sensor_silent": "Brak odczytu od {hours} h. Sprawdź czujnik i jego baterię.",
+        "sensor_moved": "Odczyt nagle spadł i nie wrócił; czujnik pewnie został przesunięty. Kalibracja zaczyna się od nowa.",
+        "weak_watering": "Ostatnie podlanie podniosło odczyt o {rise} pkt, zwykle o {usual}: za mało wody albo spłynęła bokiem przesuszonej bryły.",
+        "forecast_off": "Prognoza podlania pomyliła się o {hours} h; Soil Mate dalej uczy się tej doniczki."
       }
     },
     "pot_material": {
