@@ -60,6 +60,11 @@
       "plant_care": {
         "default": "mdi:calendar-blank"
       }
+    },
+    "event": {
+      "activity": {
+        "default": "mdi:bell-ring-outline"
+      }
     }
   },
   "services": {

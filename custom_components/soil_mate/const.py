@@ -44,6 +44,13 @@ CONF_CHECK_UNASSIGNED: Final = "check_unassigned_sensors"
 CONF_CALENDAR_DAYS: Final = "calendar_days"
 CONF_TASK_LANGUAGE: Final = "task_language"
 CONF_ROUTINE_TASKS: Final = "routine_tasks"  # global switch; CONF_AIR_WARNINGS is both
+CONF_ANOMALIES: Final = "anomalies"  # enabled anomaly types (global)
+CONF_BATTERY_LOW: Final = "battery_low"
+CONF_ANOMALY_WARNINGS: Final = "anomaly_warnings"  # per plant
+EVENT_ANOMALY: Final = "soil_mate_anomaly"
+EVENT_TASK_DUE: Final = "soil_mate_task_due"
+ANNOUNCE_RETENTION_DAYS: Final = 60
+FORECAST_LOG_EVERY: Final = timedelta(hours=6)
 
 DEFAULT_STALE_HOURS: Final = 12
 DEFAULT_CALENDAR_DAYS: Final = 14

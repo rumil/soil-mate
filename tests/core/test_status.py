@@ -296,3 +296,14 @@ def test_add_care_merges_air_and_routines_by_priority() -> None:
         )[0]
         is archived
     )
+
+
+def test_silent_sensor_keeps_the_plant_on_the_radar() -> None:
+    silent = {"moisture": None, "moisture_reported_at": NOW - timedelta(hours=30)}
+    dry = evaluate(inputs(estimated_moisture=12.0, **silent))
+    assert dry.status is PlantStatus.CHECK_SENSOR
+    assert dry.reasons == ("no_recent_data", "estimated_dry")
+    assert {t.task_type for t in dry.tasks} == {TaskType.CHECK_SENSOR, TaskType.CHECK_SOIL}
+    assert all(t.task_type is not TaskType.WATER for t in dry.tasks)
+    wet = evaluate(inputs(estimated_moisture=35.0, **silent))
+    assert [t.task_type for t in wet.tasks] == [TaskType.CHECK_SENSOR]

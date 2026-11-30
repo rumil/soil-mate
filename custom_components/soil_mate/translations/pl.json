@@ -22,7 +22,9 @@
           "calendar_days": "Zasięg kalendarza",
           "task_language": "Język tekstów zadań",
           "routine_tasks": "Zadania pielęgnacyjne (nawożenie, przesadzanie, obracanie, czyszczenie)",
-          "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza"
+          "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
+          "anomalies": "Zgłaszane anomalie",
+          "battery_low": "Słaba bateria poniżej"
         },
         "data_description": {
           "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io.",
@@ -138,7 +140,8 @@
             "custom_task_name": "Własne zadanie: nazwa",
             "custom_task_days": "Własne zadanie: co (dni)",
             "pause_in_rest": "Wstrzymaj obracanie, czyszczenie i własne zadanie w okresie spoczynku",
-            "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza"
+            "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
+            "anomaly_warnings": "Ostrzeżenia o anomaliach (mokra ziemia, słabe podlanie, problemy z czujnikiem)"
           },
           "data_description": {
             "fertilizing_days": "Puste: według gatunku (nawóz płynny) albo 90 dni (pałeczki lub granulat).",
@@ -265,6 +268,20 @@
       "plant_care": {
         "name": "Pielęgnacja roślin"
       }
+    },
+    "event": {
+      "activity": {
+        "name": "Aktywność",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "task_due": "Nowe zadanie",
+              "anomaly": "Anomalia",
+              "care_event": "Zapisana czynność"
+            }
+          }
+        }
+      }
     }
   },
   "selector": {
@@ -348,7 +365,10 @@
         "too_hot_room": "W ostatniej dobie temperatura wzrosła do {value} °C. Za gorąco dla: {plants}. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca.",
         "estimated_check_keep_moist": "Szacunek z gatunku i doniczki. Podlej, gdy wierzch zaczyna przesychać. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
         "estimated_check_top_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: wierzchnie 2-3 cm suche w dotyku. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
-        "estimated_check_mostly_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”."
+        "estimated_check_mostly_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
+        "wet_too_long": "Ziemia prawie nie przeschła od {days} dni (limit dla tego gatunku: {limit}). Sprawdź, czy w osłonce lub podstawce nie stoi woda i czy otwór odpływowy nie jest zatkany.",
+        "low_battery": "Bateria czujnika gleby: {battery}%. Wymień ją (MiFlora: CR2032).",
+        "estimated_dry": "Czujnik milczy; z ostatniego odczytu i tempa wysychania wynika, że ziemia może być sucha. Sprawdź palcem."
       }
     },
     "pot_material": {
@@ -378,6 +398,16 @@
       "options": {
         "dry": "Sucha, podlane",
         "moist": "Jeszcze wilgotna"
+      }
+    },
+    "anomaly": {
+      "options": {
+        "sensor_silent": "Czujnik przestał wysyłać dane",
+        "sensor_moved": "Czujnik przesunięty (nagły spadek)",
+        "wet_too_long": "Ziemia mokra zbyt długo",
+        "weak_watering": "Podlanie podniosło wilgotność słabiej niż zwykle",
+        "forecast_off": "Prognoza mocno rozjechana z rzeczywistością",
+        "low_battery": "Słaba bateria czujnika"
       }
     }
   },

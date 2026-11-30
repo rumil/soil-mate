@@ -22,7 +22,9 @@
           "calendar_days": "Calendar horizon",
           "task_language": "Language of task texts",
           "routine_tasks": "Routine tasks (fertilizing, repotting, rotating, cleaning)",
-          "air_warnings": "Air humidity and temperature warnings"
+          "air_warnings": "Air humidity and temperature warnings",
+          "anomalies": "Anomalies to report",
+          "battery_low": "Low battery below"
         },
         "data_description": {
           "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io.",
@@ -138,7 +140,8 @@
             "custom_task_name": "Own task: name",
             "custom_task_days": "Own task: every (days)",
             "pause_in_rest": "Pause rotating, cleaning and the own task in the rest period",
-            "air_warnings": "Air humidity and temperature warnings"
+            "air_warnings": "Air humidity and temperature warnings",
+            "anomaly_warnings": "Anomaly warnings (wet soil, weak watering, sensor problems)"
           },
           "data_description": {
             "fertilizing_days": "Empty: from the species (liquid) or 90 days (sticks or granules).",
@@ -265,6 +268,20 @@
       "plant_care": {
         "name": "Plant care"
       }
+    },
+    "event": {
+      "activity": {
+        "name": "Activity",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "task_due": "Task due",
+              "anomaly": "Anomaly",
+              "care_event": "Care recorded"
+            }
+          }
+        }
+      }
     }
   },
   "selector": {
@@ -348,7 +365,10 @@
         "too_hot_room": "It went up to {value} °C in the last day. Too hot for: {plants}. Look for a radiator or strong sun nearby.",
         "estimated_check_keep_moist": "Estimated from the species and pot. Water when the surface just starts to dry. Then press \"Soil dry, watered\" or \"Soil still moist\".",
         "estimated_check_top_dry": "Estimated from the species and pot. Dry means the top 2-3 cm are dry to the touch. Then press \"Soil dry, watered\" or \"Soil still moist\".",
-        "estimated_check_mostly_dry": "Estimated from the species and pot. Dry means most of the pot is dry: check deep with a wooden stick or by the pot's weight. Then press \"Soil dry, watered\" or \"Soil still moist\"."
+        "estimated_check_mostly_dry": "Estimated from the species and pot. Dry means most of the pot is dry: check deep with a wooden stick or by the pot's weight. Then press \"Soil dry, watered\" or \"Soil still moist\".",
+        "wet_too_long": "The soil has barely dried for {days} days (limit {limit} for this species). Check for water standing in the cover pot or saucer and for a blocked drainage hole.",
+        "low_battery": "The soil sensor battery is at {battery} %. Replace it (MiFlora: CR2032).",
+        "estimated_dry": "The sensor is silent; estimated from its last reading and the drying rate, the soil may be dry. Check it with a finger."
       }
     },
     "pot_material": {
@@ -378,6 +398,16 @@
       "options": {
         "dry": "Dry, watered",
         "moist": "Still moist"
+      }
+    },
+    "anomaly": {
+      "options": {
+        "sensor_silent": "Sensor stopped reporting",
+        "sensor_moved": "Sensor moved (sudden drop)",
+        "wet_too_long": "Soil wet for too long",
+        "weak_watering": "Watering raised moisture less than usual",
+        "forecast_off": "Forecast far from reality",
+        "low_battery": "Low sensor battery"
       }
     }
   },

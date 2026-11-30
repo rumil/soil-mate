@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigSubentry
@@ -16,7 +16,9 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.ulid import ulid_now
 
 from .const import (
+    ANNOUNCE_RETENTION_DAYS,
     CONF_AIR_WARNINGS,
+    CONF_ANOMALY_WARNINGS,
     CONF_ARCHIVED,
     CONF_CLEAN_DAYS,
     CONF_CUSTOM_DAYS,
@@ -40,13 +42,17 @@ from .const import (
     CONF_SPECIES_ID,
     CONF_TASK_LANGUAGE,
     DOMAIN,
+    EVENT_ANOMALY,
     EVENT_RECORDED,
+    EVENT_TASK_DUE,
+    FORECAST_LOG_EVERY,
     LANGUAGE_SYSTEM,
     SUBENTRY_PLANT,
 )
 from .core import assignments as assign
 from .core import events as ev
 from .core import tasks as tk
+from .core.anomalies import Anomaly, LoggedForecast
 from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
 from .knowledge.library import Library
@@ -96,6 +102,7 @@ class PlantConfig:
     custom_days: int = 0
     pause_in_rest: bool = False
     air_warnings: bool = True
+    anomaly_warnings: bool = True
     pot: Pot = field(default_factory=Pot)
 
     @classmethod
@@ -122,6 +129,7 @@ class PlantConfig:
             custom_days=int(data.get(CONF_CUSTOM_DAYS) or 0),
             pause_in_rest=bool(data.get(CONF_PAUSE_IN_REST, False)),
             air_warnings=bool(data.get(CONF_AIR_WARNINGS, True)),
+            anomaly_warnings=bool(data.get(CONF_ANOMALY_WARNINGS, True)),
             pot=Pot(
                 diameter_cm=_float_or_none(data.get(CONF_POT_DIAMETER)),
                 height_cm=_float_or_none(data.get(CONF_POT_HEIGHT)),
@@ -517,7 +525,80 @@ class SoilMateManager:
 
     @callback
     def async_coordinator_updated(self) -> None:
+        self._async_announce_tasks()
         self._async_tasks_changed()
+
+    def _announce_once(self, plant_id: str, key: str) -> bool:
+        """True the first time ``key`` is seen for this plant (persisted, pruned after 60 days)."""
+        record = self.store.plant(plant_id)
+        today = dt_util.now().date()
+        if key in record.announced:
+            return False
+        cutoff = (today - timedelta(days=ANNOUNCE_RETENTION_DAYS)).isoformat()
+        record.announced = {k: v for k, v in record.announced.items() if v >= cutoff}
+        record.announced[key] = today.isoformat()
+        self.store.async_schedule_save()
+        return True
+
+    @callback
+    def _async_announce_tasks(self) -> None:
+        """Fire ``soil_mate_task_due`` once for each newly visible task (brief section 7)."""
+        names = self.plants()
+        for task in self.visible_tasks():
+            if not self._announce_once(task.plant_id, f"task:{task.key}"):
+                continue
+            members = [m for m, _ in task.members] or [task.plant_id]
+            self.hass.bus.async_fire(
+                EVENT_TASK_DUE,
+                {
+                    "task_key": task.key,
+                    "task_type": task.task_type.value,
+                    "severity": task.severity.name.lower(),
+                    "due": task.due.isoformat(),
+                    "plant_ids": members,
+                    "plants": [names[m].name for m in members if m in names],
+                },
+            )
+
+    @callback
+    def async_announce_anomalies(self, plant_id: str, anomalies: list[Anomaly]) -> None:
+        """Fire ``soil_mate_anomaly`` once per anomaly episode (brief section 10)."""
+        name = self.plants()[plant_id].name if plant_id in self.plants() else plant_id
+        for anomaly in anomalies:
+            if not self._announce_once(plant_id, f"anomaly:{anomaly.key}"):
+                continue
+            self.hass.bus.async_fire(
+                EVENT_ANOMALY,
+                {
+                    "plant_id": plant_id,
+                    "plant": name,
+                    "anomaly": anomaly.kind.value,
+                    "severity": anomaly.severity.value,
+                    "details": dict(anomaly.details),
+                },
+            )
+
+    @callback
+    def async_log_forecast(
+        self, plant_id: str, cycle: datetime | None, made_at: datetime, due: datetime | None
+    ) -> list[LoggedForecast]:
+        """Keep the running cycle's forecasts (every 6 h) to tell later how far off they were."""
+        record = self.store.plant(plant_id)
+        if record.log_cycle != cycle:
+            record.log_cycle = cycle
+            record.forecast_log = []
+            self.store.async_schedule_save()
+        if (
+            cycle is not None
+            and due is not None
+            and (
+                not record.forecast_log
+                or made_at - record.forecast_log[-1].made_at >= FORECAST_LOG_EVERY
+            )
+        ):
+            record.forecast_log = [*record.forecast_log, LoggedForecast(made_at, due)][-60:]
+            self.store.async_schedule_save()
+        return list(record.forecast_log)
 
     @callback
     def _async_plant_changed(self, plant_id: str) -> None:
