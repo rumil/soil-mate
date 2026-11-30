@@ -110,6 +110,11 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
     def _async_sensor_changed(self, event: Event[EventStateChangedData]) -> None:
         self.hass.async_create_task(self.async_request_refresh(), eager_start=True)
 
+    @property
+    def hours(self) -> dict[datetime, HourStat]:
+        """Cached hourly history of the plant's soil sensor."""
+        return self._hours
+
     async def async_shutdown(self) -> None:
         self._closing = True
         await super().async_shutdown()

@@ -163,3 +163,49 @@ async def test_history_calibrates_pot_and_forecasts(
     last = hass.states.get(entity(hass, entry, "sensor:last_watered"))
     assert last.attributes["source"] == "detected"
     assert hass.states.get(entity(hass, entry, "sensor:status")).state == "ok"
+
+
+async def test_state_changes_stay_within_budget(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Brief section 13: about 50 state changes per plant per day across all its entities."""
+    scenario = Scenario(seed=1, days=40)
+    freezer.move_to("2026-10-11 00:30:00+00:00")
+    probe = make_sensor("a1", moisture="30")
+    hours = await import_curve(hass, probe.entities["moisture"], scenario)
+    level = round(hours[-1].mean)
+    attrs = {"device_class": "moisture", "unit_of_measurement": "%"}
+    hass.states.async_set(probe.entities["moisture"], str(level), attrs)
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    registry = er.async_get(hass)
+    plant_entities = {
+        e.entity_id
+        for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if e.config_subentry_id == "p1"
+    }
+    changes: list[str] = []
+
+    def count(event) -> None:  # type: ignore[no-untyped-def]
+        if event.data["entity_id"] in plant_entities:
+            changes.append(event.data["entity_id"])
+
+    hass.bus.async_listen("state_changed", count)
+    # A day of MiFlora readings: a report every few minutes, flickering by 1 pp, slowly drying.
+    for step in range(24 * 12):
+        value = level - step // 72 + (step % 2)
+        hass.states.async_set(probe.entities["moisture"], str(value), attrs)
+        freezer.tick(timedelta(minutes=5))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(changes) <= 50, sorted(set(changes))
