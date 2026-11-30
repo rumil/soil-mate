@@ -115,8 +115,8 @@ async def test_unknown_species_via_gbif_and_custom(
         json={
             "usage": {
                 "key": 1,
-                "name": "Monstera deliciosa Liebm.",
-                "canonicalName": "Monstera deliciosa",
+                "name": "Alocasia amazonica André",
+                "canonicalName": "Alocasia amazonica",
                 "rank": "SPECIES",
             },
             "diagnostics": {"matchType": "EXACT"},
@@ -126,7 +126,7 @@ async def test_unknown_species_via_gbif_and_custom(
     assert await hass.config_entries.async_setup(entry.entry_id)
     result = await start(hass, entry)
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"name": "Monstera", "species_query": "Monstera deliciosa"}
+        result["flow_id"], {"name": "Alocasia", "species_query": "Alocasia amazonica"}
     )
     values = [o["value"] for o in result["data_schema"].schema["species"].config["options"]]
     assert values == ["gbif:1", "custom"]
@@ -137,7 +137,7 @@ async def test_unknown_species_via_gbif_and_custom(
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     data = entry.get_subentries_of_type(SUBENTRY_PLANT)[0].data
-    assert data["species_id"] is None and data["scientific_name"] == "Monstera deliciosa"
+    assert data["species_id"] is None and data["scientific_name"] == "Alocasia amazonica"
 
     aioclient_mock.clear_requests()
     aioclient_mock.get("https://api.gbif.org/v2/species/match", status=500)
@@ -233,14 +233,14 @@ async def test_reconfigure_care_accepts_external_profile(
 ) -> None:
     entry = make_entry(
         plant_subentry(
-            "Monstera", species_id=None, scientific_name="Monstera deliciosa", subentry_id="p1"
+            "Alocasia", species_id=None, scientific_name="Alocasia amazonica", subentry_id="p1"
         )
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     manager = entry.runtime_data.manager
     manager.knowledge.async_put(
-        "monstera deliciosa",
-        {"openplantbook": {"pid": "monstera deliciosa", "min_temp": 12, "max_temp": 30}},
+        "alocasia amazonica",
+        {"openplantbook": {"pid": "alocasia amazonica", "min_temp": 12, "max_temp": 30}},
     )
     assert manager.profile(manager.plant("p1")).verified is False
     result = await reconfigure(hass, entry, "care")

@@ -19,6 +19,16 @@ CONF_OVERRIDES: Final = "overrides"
 CONF_MANUAL_THRESHOLD: Final = "manual_threshold"
 CONF_SAFETY_FLOOR: Final = "water_now_below"
 CONF_EXTERNAL_ACCEPTED: Final = "external_accepted"
+# Routine tasks (brief 6.5, 6.7); 0 days = off
+CONF_FERTILIZING_MODE: Final = "fertilizing_mode"
+CONF_FERTILIZING_DAYS: Final = "fertilizing_days"
+CONF_REPOT_MONTHS: Final = "repot_months"
+CONF_ROTATE_DAYS: Final = "rotate_days"
+CONF_CLEAN_DAYS: Final = "clean_days"
+CONF_CUSTOM_NAME: Final = "custom_task_name"
+CONF_CUSTOM_DAYS: Final = "custom_task_days"
+CONF_PAUSE_IN_REST: Final = "pause_in_rest"
+CONF_AIR_WARNINGS: Final = "air_warnings"
 
 # Global options
 CONF_OPB_CLIENT_ID: Final = "openplantbook_client_id"
@@ -27,6 +37,7 @@ CONF_STALE_HOURS: Final = "stale_hours"
 CONF_CHECK_UNASSIGNED: Final = "check_unassigned_sensors"
 CONF_CALENDAR_DAYS: Final = "calendar_days"
 CONF_TASK_LANGUAGE: Final = "task_language"
+CONF_ROUTINE_TASKS: Final = "routine_tasks"  # global switch; CONF_AIR_WARNINGS is both
 
 DEFAULT_STALE_HOURS: Final = 12
 DEFAULT_CALENDAR_DAYS: Final = 14
@@ -38,6 +49,7 @@ UPCOMING_DAYS: Final = 7  # "tasks upcoming" sensor
 # History read at startup to calibrate pots (recorder keeps raw states only ~10 days).
 BOOTSTRAP: Final = timedelta(days=120)
 HISTORY_OVERLAP: Final = timedelta(hours=6)  # re-read on refresh (late statistics)
+AIR_HISTORY: Final = timedelta(days=8)  # 7-day averages plus a margin
 UPDATE_INTERVAL: Final = timedelta(minutes=30)
 REFRESH_COOLDOWN_S: Final = 90
 SAVE_DELAY_S: Final = 1

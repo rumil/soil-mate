@@ -91,6 +91,7 @@ def plant_subentry(
     manual_threshold: float | None = None,
     subentry_id: str | None = None,
     area_id: str | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> ConfigSubentryData:
     data: dict[str, Any] = {
         CONF_SPECIES_ID: species_id,
@@ -101,7 +102,7 @@ def plant_subentry(
         CONF_OVERRIDES: overrides or {},
         CONF_MANUAL_THRESHOLD: manual_threshold,
         CONF_EXTERNAL_ACCEPTED: False,
-    }
+    } | (extra or {})
     result = ConfigSubentryData(
         data=data, subentry_type=SUBENTRY_PLANT, title=title, unique_id=None
     )

@@ -20,7 +20,9 @@
           "openplantbook_client_id": "OpenPlantbook client ID (opcjonalnie)",
           "openplantbook_client_secret": "OpenPlantbook client secret (opcjonalnie)",
           "calendar_days": "Zasięg kalendarza",
-          "task_language": "Język tekstów zadań"
+          "task_language": "Język tekstów zadań",
+          "routine_tasks": "Zadania pielęgnacyjne (nawożenie, przesadzanie, obracanie, czyszczenie)",
+          "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza"
         },
         "data_description": {
           "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io.",
@@ -87,7 +89,8 @@
             "sensors": "Czujniki i obszar",
             "change_species": "Gatunek",
             "care": "Profil opieki i próg",
-            "archive": "Archiwizacja"
+            "archive": "Archiwizacja",
+            "routines": "Zadania pielęgnacyjne"
           }
         },
         "change_species": {
@@ -121,12 +124,32 @@
           "data": {
             "archived": "Zarchiwizowana"
           }
+        },
+        "routines": {
+          "title": "Zadania pielęgnacyjne",
+          "description": "Domyślnie dla gatunku: nawożenie co {fertilizing_days} dni w miesiącach {fertilizing_months}; przesadzanie co {repot_months} miesięcy; spoczynek w miesiącach {rest_months}. Puste pole = wartość dla gatunku; 0 wyłącza zadanie.",
+          "data": {
+            "fertilizing_mode": "Nawożenie",
+            "fertilizing_days": "Nawożenie co (dni)",
+            "repot_months": "Przesadzanie co (miesiące)",
+            "rotate_days": "Obracanie co (dni)",
+            "clean_days": "Czyszczenie liści co (dni)",
+            "custom_task_name": "Własne zadanie: nazwa",
+            "custom_task_days": "Własne zadanie: co (dni)",
+            "pause_in_rest": "Wstrzymaj obracanie, czyszczenie i własne zadanie w okresie spoczynku",
+            "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza"
+          },
+          "data_description": {
+            "fertilizing_days": "Puste: według gatunku (nawóz płynny) albo 90 dni (pałeczki lub granulat).",
+            "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku."
+          }
         }
       },
       "error": {
         "sensor_in_use": "Ten czujnik gleby jest już używany przez: {plant}. Wybierz inny czujnik albo zezwól na współdzielenie.",
         "invalid_value": "Ta wartość łamie regułę bezpieczeństwa (dozwolony zakres lub minimalny odstęp).",
-        "floor_above_threshold": "Nie może być wyższa niż poziom „sprawdź ziemię”."
+        "floor_above_threshold": "Nie może być wyższa niż poziom „sprawdź ziemię”.",
+        "custom_incomplete": "Podaj nazwę i odstęp własnego zadania (oba albo żadne)."
       },
       "abort": {
         "reconfigure_successful": "Zapisano."
@@ -147,7 +170,9 @@
           "air_too_dry": "Za suche powietrze",
           "check_sensor": "Sprawdź czujnik",
           "no_sensor": "Brak czujnika",
-          "archived": "Zarchiwizowana"
+          "archived": "Zarchiwizowana",
+          "too_cold": "Za zimno",
+          "too_hot": "Za gorąco"
         }
       },
       "last_watered": {
@@ -236,7 +261,9 @@
         "prune": "Przytnij",
         "rotate": "Obróć",
         "check_sensor": "Sprawdź czujnik",
-        "custom": "Zadanie"
+        "custom": "Zadanie",
+        "air": "Za suche powietrze",
+        "temperature": "Sprawdź temperaturę"
       }
     },
     "event_type": {
@@ -284,6 +311,20 @@
         "system": "Język Home Assistanta",
         "en": "English",
         "pl": "Polski"
+      }
+    },
+    "fertilizing_mode": {
+      "options": {
+        "off": "Wyłączone",
+        "liquid": "Płynny, z podlewaniem",
+        "long_acting": "Pałeczki lub granulat"
+      }
+    },
+    "task_advice": {
+      "options": {
+        "air_too_dry": "Wilgotność powietrza od tygodnia ok. {value}%, ten gatunek potrzebuje co najmniej {limit}%. Pomoże nawilżacz albo zgrupowanie roślin; zraszanie działa tylko na krótko.",
+        "too_cold": "W ostatniej dobie temperatura spadła do {value} °C, ten gatunek potrzebuje co najmniej {limit} °C. Sprawdź, czy nie ciągnie od okna lub drzwi.",
+        "too_hot": "W ostatniej dobie temperatura wzrosła do {value} °C, ten gatunek znosi do {limit} °C. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca."
       }
     }
   },

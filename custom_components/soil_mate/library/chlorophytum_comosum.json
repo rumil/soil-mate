@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "chlorophytum_comosum",
+  "scientific_name": "Chlorophytum comosum",
+  "rank": "species",
+  "gbif_key": 2774846,
+  "names": {
+    "en": [
+      "spider plant",
+      "airplane plant"
+    ],
+    "pl": [
+      "zielistka Sternberga",
+      "zielistka"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Chlorophytum comosum",
+      "url": "https://plants.ces.ncsu.edu/plants/chlorophytum-comosum/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: grows best in moist soil but tolerates drought; fleshy roots store water, so the top layer may dry (cautious choice)."
+    },
+    "overwatering_sensitivity": {
+      "value": "medium",
+      "note": "Assumption: no specific statement; medium is the cautious middle for foliage plants."
+    },
+    "air_humidity_min": {
+      "value": 40,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: medium air humidity."
+    },
+    "temperature_min": {
+      "value": 7,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: keep above 45 °F (7 °C)."
+    },
+    "temperature_max": {
+      "value": 29,
+      "note": "Assumption: about 29 °C as the upper tolerance for tropical foliage indoors."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: reduce watering in winter."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: reduce watering in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "note": "Assumption: no feeding while growth is slow."
+    },
+    "fertilizing_months": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: feed in the growing season, March to September."
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: do not over-fertilize (fewer plantlets); monthly in season at most."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: every two years or when roots fill the pot; UF/IFAS: repot when the plant outgrows its container."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 8,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Tough and adaptable; brown tips usually come from tap-water salts or dry air."
+}

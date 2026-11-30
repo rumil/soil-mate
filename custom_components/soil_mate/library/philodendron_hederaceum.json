@@ -134,6 +134,10 @@
         "ncsu"
       ],
       "note": "Calcium oxalate; sap can cause a skin rash."
+    },
+    "base_drying_days": {
+      "value": 8,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
     }
   },
   "rationale": "Easy and tolerant. Let the top 2–3 cm dry, avoid soggy soil, water less in winter and feed lightly in spring and summer."

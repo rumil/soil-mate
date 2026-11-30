@@ -74,6 +74,9 @@ RULES: Final[Mapping[str, Rule]] = {
     "fertilizing_interval_days": Rule("int", 7, 180),
     "repot_interval_months": Rule("int", 6, 120),
     "toxic_to_pets": Rule("optional_bool", nullable=True),
+    # Days from watering until the soil is "dry" for the watering style in a typical pot
+    # (about 15 cm, heated room). Starting point for plants without a sensor (D-047).
+    "base_drying_days": Rule("int", 2, 60),
 }
 FIELDS: Final = tuple(RULES)
 
@@ -94,6 +97,7 @@ DEFAULT_VALUES: Final[Mapping[str, Any]] = {
     "fertilizing_interval_days": 30,
     "repot_interval_months": 24,
     "toxic_to_pets": None,
+    "base_drying_days": 7,
 }
 
 

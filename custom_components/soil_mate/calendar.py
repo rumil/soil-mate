@@ -12,8 +12,10 @@ from homeassistant.util import dt as dt_util
 
 from . import SoilMateConfigEntry
 from .const import CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS, DOMAIN
+from .core.tasks import Severity, TaskCandidate
 from .entity import entry_device_info
 from .manager import SoilMateManager
+from .todo import task_advice, task_summary
 
 PARALLEL_UPDATES = 0
 
@@ -56,15 +58,13 @@ class PlantCareCalendar(CalendarEntity):
         today = dt_util.now().date()
         days = int(self._entry.options.get(CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS))
         horizon = today + timedelta(days=days)
-        plants = self._manager.plants()
         events: list[CalendarEvent] = []
         for task in self._manager.visible_tasks(today):
-            name = plants[task.plant_id].name if task.plant_id in plants else task.plant_id
             events.append(
                 _all_day(
                     max(task.due, today),
-                    f"{self._label('task_type', task.task_type.value)}: {name}",
-                    "",
+                    task_summary(self._labels, self._manager, task),
+                    task_advice(self._labels, task) or "",
                     task.key,
                 )
             )
@@ -92,6 +92,27 @@ class PlantCareCalendar(CalendarEntity):
                     f"forecast:{plant_id}",
                 )
             )
+        for plant_id, coordinator in self._manager.coordinators.items():
+            data = coordinator.data
+            if data is None or data.plant.archived:
+                continue
+            for item in data.scheduled:
+                if today < item.due <= horizon:
+                    candidate = TaskCandidate(
+                        key=f"routine:{plant_id}:{item.routine.routine_id}",
+                        plant_id=plant_id,
+                        task_type=item.routine.task_type,
+                        due=item.due,
+                        severity=Severity.INFO,
+                    )
+                    events.append(
+                        _all_day(
+                            item.due,
+                            task_summary(self._labels, self._manager, candidate),
+                            "",
+                            f"{candidate.key}:{item.due}",
+                        )
+                    )
         return sorted(events, key=lambda e: (e.start, e.summary))
 
     @property

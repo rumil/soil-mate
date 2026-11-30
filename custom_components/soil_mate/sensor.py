@@ -286,14 +286,14 @@ class TasksUpcomingSensor(SensorEntity):
     def _items(self) -> list[dict[str, Any]]:
         today = dt_util.now().date()
         horizon = today + timedelta(days=UPCOMING_DAYS)
-        items = []
+        items: list[dict[str, Any]] = []
         for plant_id, coordinator in self._manager.coordinators.items():
             data = coordinator.data
-            forecast = data.result.forecast if data else None
-            if forecast is None or data is None or data.plant.archived:
+            if data is None or data.plant.archived:
                 continue
-            day = dt_util.as_local(forecast.due).date()
-            if today < day <= horizon:
+            forecast = data.result.forecast
+            day = dt_util.as_local(forecast.due).date() if forecast else None
+            if forecast is not None and day is not None and today < day <= horizon:
                 items.append(
                     {
                         "plant_id": plant_id,
@@ -305,6 +305,17 @@ class TasksUpcomingSensor(SensorEntity):
                         "confidence": forecast.confidence.value,
                     }
                 )
+            for item in data.scheduled:
+                if today < item.due <= horizon:
+                    items.append(
+                        {
+                            "plant_id": plant_id,
+                            "plant": data.plant.name,
+                            "task": item.routine.task_type.value,
+                            "due": item.due.isoformat(),
+                            "confidence": None,
+                        }
+                    )
         return sorted(items, key=lambda i: (i["due"], i["plant"]))
 
     @property

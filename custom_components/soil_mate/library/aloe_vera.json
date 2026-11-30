@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "aloe_vera",
+  "scientific_name": "Aloe vera",
+  "rank": "species",
+  "gbif_key": 2777724,
+  "names": {
+    "en": [
+      "aloe vera",
+      "aloe",
+      "medicinal aloe"
+    ],
+    "pl": [
+      "aloes zwyczajny",
+      "aloes"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Aloe vera",
+      "url": "https://plants.ces.ncsu.edu/plants/aloe-vera/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "mostly_dry",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: let the soil dry completely between waterings."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: overwatering rots the roots."
+    },
+    "air_humidity_min": {
+      "value": 25,
+      "note": "Tolerates the dry air of heated rooms; 25 % as a floor."
+    },
+    "temperature_min": {
+      "value": 10,
+      "refs": [
+        "ufl"
+      ],
+      "note": "UF/IFAS: below 10 °C (50 °F) for long periods houseplants can be damaged."
+    },
+    "temperature_max": {
+      "value": 30,
+      "note": "Assumption: tolerates warm rooms up to about 30 °C."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: water less in winter."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: water less in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "note": "Assumption: no feeding while growth is slow."
+    },
+    "fertilizing_months": {
+      "value": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: slow grower; feed April to September only."
+    },
+    "fertilizing_interval_days": {
+      "value": 60,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: slow grower, every two months; UF/IFAS: indoor plants grow slowly and need little fertilizer."
+    },
+    "repot_interval_months": {
+      "value": 36,
+      "note": "Assumption: slow grower that tolerates a snug pot; about every three years."
+    },
+    "toxic_to_pets": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State lists it as a problem for cats and dogs."
+    },
+    "base_drying_days": {
+      "value": 21,
+      "note": "Estimate for a succulent in a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Succulent: infrequent deep watering, never wet soil."
+}

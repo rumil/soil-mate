@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -20,7 +20,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    AIR_HISTORY,
     BOOTSTRAP,
+    CONF_AIR_WARNINGS,
+    CONF_ROUTINE_TASKS,
     CONF_STALE_HOURS,
     DEFAULT_STALE_HOURS,
     DOMAIN,
@@ -29,12 +32,14 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .core import events as ev
+from .core import routines as rt
 from .core import tasks as tk
+from .core.air import AirResult, evaluate_air
 from .core.assignments import Role
 from .core.detection import HourStat
 from .core.pot import PotModel, analyze, detection_id
 from .core.profile import CareProfile
-from .core.status import PlantInputs, PlantResult, evaluate
+from .core.status import PlantInputs, PlantResult, add_care, evaluate
 from .history import async_hourly
 from .manager import PlantConfig, SoilMateManager
 
@@ -56,6 +61,8 @@ class PlantSnapshot:
     last_watering: ev.CareEvent | None
     last_fertilizing: ev.CareEvent | None
     pot: PotModel = field(default_factory=PotModel)
+    air: AirResult | None = None
+    scheduled: tuple[rt.RoutineDue, ...] = ()
 
     @property
     def tasks(self) -> tuple[tk.TaskCandidate, ...]:
@@ -105,6 +112,8 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         self._closing = False
         self._started = dt_util.utcnow()
         self._last_report: datetime | None = None
+        self._air: dict[Role, dict[datetime, HourStat]] = {}
+        self._air_read_until: datetime | None = None
 
     async def _async_setup(self) -> None:
         plant = self.manager.plant(self.plant_id)
@@ -132,9 +141,43 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         plant = self.manager.plant(self.plant_id)
         if not plant.archived and Role.SOIL_MOISTURE in plant.sensors:
             await self._async_learn(now, plant)
+        if not plant.archived and self._air_enabled(plant):
+            await self._async_read_air(now, plant)
         if self._closing and self.data is not None:
             return self.data  # unloading: no more writes to the store
         return self.compute(now)
+
+    def _air_enabled(self, plant: PlantConfig) -> bool:
+        return bool(self.manager.entry.options.get(CONF_AIR_WARNINGS, True)) and plant.air_warnings
+
+    @staticmethod
+    def _air_roles(plant: PlantConfig) -> dict[Role, str]:
+        """Humidity, and air temperature (the soil sensor's temperature as a fallback)."""
+        roles: dict[Role, str] = {}
+        if humidity := plant.sensors.get(Role.AIR_HUMIDITY):
+            roles[Role.AIR_HUMIDITY] = humidity
+        if temperature := plant.sensors.get(Role.AIR_TEMPERATURE) or plant.sensors.get(
+            Role.SOIL_TEMPERATURE
+        ):
+            roles[Role.AIR_TEMPERATURE] = temperature
+        return roles
+
+    async def _async_read_air(self, now: datetime, plant: PlantConfig) -> None:
+        """Hourly air statistics for the 7-day and 24-hour averages."""
+        start = (
+            self._air_read_until - HISTORY_OVERLAP if self._air_read_until else now - AIR_HISTORY
+        )
+        for role, entity_id in self._air_roles(plant).items():
+            cache = self._air.setdefault(role, {})
+            for hour in await async_hourly(self.hass, entity_id, start):
+                cache[hour.start] = hour
+            for old in [k for k in cache if k < now - AIR_HISTORY]:
+                del cache[old]
+        self._air_read_until = now
+
+    def _air_hours(self, role: Role) -> list[HourStat]:
+        cache = self._air.get(role, {})
+        return [cache[k] for k in sorted(cache)]
 
     async def _async_read_history(self, now: datetime) -> list[datetime]:
         """Merge new hourly statistics into the cache; returns calibration resets."""
@@ -237,6 +280,33 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         )
         manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
         today = dt_util.as_local(now).date()
+        added = dt_util.as_local(manager.async_plant_added(self.plant_id, now)).date()
+        scheduled: list[rt.RoutineDue] = []
+        if not plant.archived and manager.entry.options.get(CONF_ROUTINE_TASKS, True):
+            routines = plant_routines(plant, profile)
+            scheduled = rt.schedule(routines, routine_last_done(events, plant, routines), added)
+        air = None
+        if not plant.archived and self._air_enabled(plant):
+            air = evaluate_air(
+                now,
+                self._air_hours(Role.AIR_HUMIDITY),
+                self._air_hours(Role.AIR_TEMPERATURE),
+                humidity_min=profile["air_humidity_min"],
+                temperature_min=profile["temperature_min"],
+                temperature_max=profile["temperature_max"],
+            )
+        result, air_since = add_care(
+            result,
+            plant_id=self.plant_id,
+            now=now,
+            air=air,
+            air_since=manager.store.plant(self.plant_id).air_since,
+            routine_tasks=rt.candidates(self.plant_id, scheduled, today),
+            humidity_min=profile["air_humidity_min"],
+            temperature_min=profile["temperature_min"],
+            temperature_max=profile["temperature_max"],
+        )
+        manager.async_set_air_since(self.plant_id, air_since)
         manager.async_set_task_states(
             self.plant_id,
             tk.touch_and_prune(manager.task_states(self.plant_id), result.tasks, today),
@@ -250,4 +320,47 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             last_watering=last_watering,
             last_fertilizing=ev.last(events, ev.EventType.FERTILIZING),
             pot=self.pot,
+            air=air,
+            scheduled=tuple(scheduled),
         )
+
+
+ROUTINE_EVENTS = {
+    ev.EventType.FERTILIZING: "fertilize",
+    ev.EventType.REPOTTING: "repot",
+    ev.EventType.ROTATING: "rotate",
+    ev.EventType.CLEANING: "clean",
+}
+
+
+def plant_routines(plant: PlantConfig, profile: CareProfile) -> list[rt.Routine]:
+    """Routines from the plant's settings, with the species profile for the defaults."""
+    mode = rt.FertilizingMode(plant.fertilizing_mode)
+    return rt.plant_routines(
+        fertilizing_mode=mode,
+        fertilizing_days=plant.fertilizing_days
+        or (profile["fertilizing_interval_days"] if mode is rt.FertilizingMode.LIQUID else None),
+        fertilizing_months=profile["fertilizing_months"],
+        rest_months=profile["dormancy_months"],
+        no_fertilizing_in_rest=bool(profile["dormancy_no_fertilizing"]),
+        repot_months=profile["repot_interval_months"]
+        if plant.repot_months is None
+        else plant.repot_months,
+        rotate_days=plant.rotate_days,
+        clean_days=plant.clean_days,
+        custom_name=plant.custom_name,
+        custom_days=plant.custom_days,
+        pause_in_rest=plant.pause_in_rest,
+    )
+
+
+def routine_last_done(
+    events: list[ev.CareEvent], plant: PlantConfig, routines: list[rt.Routine]
+) -> dict[str, date]:
+    pairs: list[tuple[str, datetime]] = []
+    for event in events:
+        if (routine_id := ROUTINE_EVENTS.get(event.event_type)) is not None:
+            pairs.append((routine_id, dt_util.as_local(event.at)))
+        elif event.event_type is ev.EventType.CUSTOM and event.note == plant.custom_name:
+            pairs.append(("custom", dt_util.as_local(event.at)))
+    return rt.last_done_dates(pairs, routines)

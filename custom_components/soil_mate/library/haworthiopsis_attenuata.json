@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "haworthiopsis_attenuata",
+  "scientific_name": "Haworthiopsis attenuata",
+  "rank": "species",
+  "gbif_key": 9388529,
+  "names": {
+    "en": [
+      "zebra haworthia",
+      "zebra plant",
+      "haworthia"
+    ],
+    "pl": [
+      "haworsja",
+      "haworcja",
+      "haworthia"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Haworthiopsis attenuata",
+      "url": "https://plants.ces.ncsu.edu/plants/haworthiopsis-attenuata/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "mostly_dry",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: avoid overwatering; let the soil dry out between waterings."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: excessive watering causes root rot."
+    },
+    "air_humidity_min": {
+      "value": 25,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: tolerates normal home humidity."
+    },
+    "temperature_min": {
+      "value": 10,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: avoid temperatures below 50 °F (10 °C)."
+    },
+    "temperature_max": {
+      "value": 27,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: 60-80 °F (16-27 °C)."
+    },
+    "dormancy_months": {
+      "value": [],
+      "note": "Assumption: no fixed winter rest indoors."
+    },
+    "dormancy_reduce_watering": {
+      "value": false,
+      "note": "Assumption: no fixed rest period."
+    },
+    "dormancy_no_fertilizing": {
+      "value": false,
+      "note": "Assumption: no fixed rest period."
+    },
+    "fertilizing_months": {
+      "value": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: slow grower; feed April to September only."
+    },
+    "fertilizing_interval_days": {
+      "value": 60,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: slow grower, every two months; UF/IFAS: indoor plants grow slowly and need little fertilizer."
+    },
+    "repot_interval_months": {
+      "value": 36,
+      "note": "Assumption: slow grower that tolerates a snug pot; about every three years."
+    },
+    "toxic_to_pets": {
+      "value": false,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: non-toxic to pets and humans."
+    },
+    "base_drying_days": {
+      "value": 21,
+      "note": "Estimate for a succulent in a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Small succulent; dry intervals, bright light."
+}

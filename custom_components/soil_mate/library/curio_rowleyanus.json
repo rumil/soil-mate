@@ -1,0 +1,121 @@
+{
+  "format": 1,
+  "id": "curio_rowleyanus",
+  "scientific_name": "Curio rowleyanus",
+  "rank": "species",
+  "gbif_key": 3149649,
+  "names": {
+    "en": [
+      "string of pearls",
+      "string of beads"
+    ],
+    "pl": [
+      "starzec Rowleya",
+      "sznur pereł",
+      "senecio"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Curio rowleyanus",
+      "url": "https://plants.ces.ncsu.edu/plants/curio-rowleyanus/",
+      "accessed": "2026-11-30"
+    },
+    "ufl": {
+      "title": "UF/IFAS Gardening Solutions: Houseplant care",
+      "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: tolerates infrequent watering but should never dry out completely."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: overwatering causes root rot."
+    },
+    "air_humidity_min": {
+      "value": 30,
+      "note": "Assumption: succulent from dry areas; dry indoor air is fine."
+    },
+    "temperature_min": {
+      "value": 10,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: cool winters at 50-60 °F (10-16 °C)."
+    },
+    "temperature_max": {
+      "value": 27,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: 70-80 °F (21-27 °C) in summer."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: cool winter rest."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "note": "Assumption: water less while growth is slow in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "note": "Assumption: no feeding while growth is slow."
+    },
+    "fertilizing_months": {
+      "value": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: slow grower; feed April to September only."
+    },
+    "fertilizing_interval_days": {
+      "value": 60,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: slow grower, every two months; UF/IFAS: indoor plants grow slowly and need little fertilizer."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "ufl"
+      ],
+      "note": "Assumption: every two years or when roots fill the pot; UF/IFAS: repot when the plant outgrows its container."
+    },
+    "toxic_to_pets": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State lists it as a problem for cats and dogs."
+    },
+    "base_drying_days": {
+      "value": 10,
+      "note": "Estimate for a succulent kept from drying out completely in a pot of about 12 cm; refined per pot by checks (D-047)."
+    }
+  },
+  "rationale": "Trailing succulent; neither soggy nor bone dry."
+}

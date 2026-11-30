@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "chamaedorea_elegans",
+  "scientific_name": "Chamaedorea elegans",
+  "rank": "species",
+  "gbif_key": 2734661,
+  "names": {
+    "en": [
+      "parlor palm",
+      "neanthe bella palm"
+    ],
+    "pl": [
+      "chamedora wytworna",
+      "chamedora"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Chamaedorea elegans",
+      "url": "https://plants.ces.ncsu.edu/plants/chamaedorea-elegans/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: let the soil dry slightly between waterings."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: overwatering can be a problem."
+    },
+    "air_humidity_min": {
+      "value": 35,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: low to medium humidity; tolerates dry indoor air."
+    },
+    "temperature_min": {
+      "value": 13,
+      "note": "Assumption: indoor palm, keep above about 13 °C."
+    },
+    "temperature_max": {
+      "value": 29,
+      "note": "Assumption: about 29 °C as the upper tolerance for tropical foliage indoors."
+    },
+    "dormancy_months": {
+      "value": [
+        11,
+        12,
+        1,
+        2
+      ],
+      "note": "Assumption: growth slows in the short days from November to February."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "note": "Assumption: water less while growth is slow in winter."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: no fertilizer in winter."
+    },
+    "fertilizing_months": {
+      "value": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "note": "Assumption: feed in the growing season, March to September."
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: fertilize periodically in the growing season."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: repot only when needed, about every other year."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 8,
+      "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Easy indoor palm tolerant of low light and dry air."
+}

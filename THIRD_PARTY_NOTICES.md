@@ -13,7 +13,7 @@ _No third-party code is included._
 
 - **Species library** (`custom_components/soil_mate/library/*.json`) is original text written for
   this project and licensed CC BY 4.0. Each profile lists the horticultural pages its values are
-  based on (RHS, NC State Extension, NYBG, Clemson HGIC, UF/IFAS, Iowa State and Penn State
+  based on (RHS, NC State Extension Plant Toolbox, NYBG, Clemson HGIC, UF/IFAS Gardening Solutions, Iowa State and Penn State
   Extension). No text or database content was copied from them.
 - **GBIF** (`gbif_key` fields and runtime name matching): GBIF Backbone Taxonomy, GBIF Secretariat,
   CC BY 4.0, https://www.gbif.org.

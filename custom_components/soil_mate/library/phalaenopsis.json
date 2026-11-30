@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "phalaenopsis",
+  "scientific_name": "Phalaenopsis",
+  "rank": "genus",
+  "gbif_key": 2804680,
+  "names": {
+    "en": [
+      "moth orchid",
+      "phalaenopsis",
+      "orchid"
+    ],
+    "pl": [
+      "storczyk falenopsis",
+      "falenopsis",
+      "ćmówka",
+      "storczyk"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Phalaenopsis",
+      "url": "https://plants.ces.ncsu.edu/plants/phalaenopsis/",
+      "accessed": "2026-11-30"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "top_dry",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: grown in bark; let the mix dry somewhat between waterings, about weekly."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: soggy media rot the roots; never leave the pot standing in water."
+    },
+    "air_humidity_min": {
+      "value": 50,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: prefers high humidity; 50 % is our working minimum for 'high'."
+    },
+    "temperature_min": {
+      "value": 13,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: a week near 55 °F (13 °C) in autumn starts flower spikes; keep warmer otherwise."
+    },
+    "temperature_max": {
+      "value": 29,
+      "note": "Assumption: about 29 °C as the upper tolerance for tropical foliage indoors."
+    },
+    "dormancy_months": {
+      "value": [],
+      "note": "Assumption: no winter rest; it often flowers in winter."
+    },
+    "dormancy_reduce_watering": {
+      "value": false,
+      "note": "Assumption: no rest period."
+    },
+    "dormancy_no_fertilizing": {
+      "value": false,
+      "note": "Assumption: no rest period."
+    },
+    "fertilizing_months": {
+      "value": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: fertilize regularly."
+    },
+    "fertilizing_interval_days": {
+      "value": 14,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: twice a month at half strength."
+    },
+    "repot_interval_months": {
+      "value": 24,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: repot about every two years after flowering."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "base_drying_days": {
+      "value": 7,
+      "note": "Estimate for bark mix in a pot of about 12 cm; refined per pot by checks (D-047)."
+    }
+  },
+  "rationale": "Epiphytic orchid in bark: soak and drain, let it dry a little; a soil moisture probe reads bark poorly."
+}

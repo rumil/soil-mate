@@ -24,7 +24,7 @@ from homeassistant.util.ulid import ulid_now
 from . import SoilMateConfigEntry
 from .const import DOMAIN
 from .core.events import EventSource
-from .core.tasks import TaskCandidate
+from .core.tasks import TaskCandidate, TaskType
 from .entity import entry_device_info
 from .manager import SoilMateManager
 from .store import UserItem
@@ -69,13 +69,10 @@ class SoilMateTodo(TodoListEntity):
         self.async_write_ha_state()
 
     def _summary(self, task: TaskCandidate) -> str:
-        label = self._labels.get(
-            f"component.{DOMAIN}.selector.task_type.options.{task.task_type.value}",
-            task.task_type.value,
-        )
-        plants = self._manager.plants()
-        name = plants[task.plant_id].name if task.plant_id in plants else task.plant_id
-        return f"{label}: {name}"
+        return task_summary(self._labels, self._manager, task)
+
+    def _description(self, task: TaskCandidate) -> str | None:
+        return task_advice(self._labels, task)
 
     @property
     def todo_items(self) -> list[TodoItem]:
@@ -85,6 +82,7 @@ class SoilMateTodo(TodoListEntity):
                 summary=self._summary(task),
                 status=TodoItemStatus.NEEDS_ACTION,
                 due=task.due,
+                description=self._description(task),
             )
             for task in self._manager.visible_tasks()
         ]
@@ -143,3 +141,31 @@ class SoilMateTodo(TodoListEntity):
 
 def _date(value: str | None) -> date | None:
     return date.fromisoformat(value) if value else None
+
+
+def task_summary(labels: dict[str, str], manager: SoilMateManager, task: TaskCandidate) -> str:
+    """ "Label: plant" in the task language; a custom routine shows its own name."""
+    plants = manager.plants()
+    plant = plants.get(task.plant_id)
+    name = plant.name if plant else task.plant_id
+    if task.task_type is TaskType.CUSTOM and plant and plant.custom_name:
+        return f"{plant.custom_name}: {name}"
+    label = labels.get(
+        f"component.{DOMAIN}.selector.task_type.options.{task.task_type.value}",
+        task.task_type.value,
+    )
+    return f"{label}: {name}"
+
+
+def task_advice(labels: dict[str, str], task: TaskCandidate) -> str | None:
+    """Short concrete advice for tasks that carry values (air, temperature)."""
+    if not task.details or not task.reasons:
+        return None
+    template = labels.get(f"component.{DOMAIN}.selector.task_advice.options.{task.reasons[0]}")
+    if not template:
+        return None
+    values = {key: f"{value:.0f}" for key, value in task.details}
+    try:
+        return template.format(**values)
+    except KeyError, IndexError, ValueError:
+        return None
