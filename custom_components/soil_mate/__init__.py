@@ -28,6 +28,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.CALENDAR,
+    Platform.EVENT,
     Platform.SENSOR,
     Platform.TODO,
 ]
@@ -69,6 +70,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     # way for every entity of a plant (HA builds them from area + device + entity name; D-044).
     _async_sync_devices(hass, entry, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    manager.async_coordinator_updated()  # announce tasks already due at startup (once each)
     async_check_issues(hass, manager)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True

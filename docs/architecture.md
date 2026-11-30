@@ -64,6 +64,9 @@ and a test.
   Pflanzenmonitor Plus baseline (`core/forecast.py`), per-pot analysis (`core/pot.py`), calendar,
   backtest (`tools/backtest.py`), synthetic curves (`tools/synthetic.py`), reference candidates
   (`tools/reference.py`).
+- M3: air (`core/air.py`), routines (`core/routines.py`), plants without a sensor
+  (`core/manual.py`), library of 40 species.
+- M4: anomalies (`core/anomalies.py`), silent-sensor estimate, event entity and bus events.
 
 ## Data flow for one recalculation
 

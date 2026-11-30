@@ -145,6 +145,24 @@ the plant's watering style. After two answered cycles the plant is *ready*.
 In a backtest on six pots with their sensors hidden, the check found the soil dry more than a day
 after it got there in about one cycle in five, with one or two checks per cycle.
 
+## Anomalies and events
+
+Each anomaly has a severity (`warning` or `critical`), can be switched off in the options (and per
+plant in its routine tasks step) and is announced once per episode:
+
+| Anomaly | When | What happens |
+|---|---|---|
+| Sensor silent | no reading for 12 h (configurable); critical after 3 x | status *check the sensor*; moisture is estimated from the last reading and drying rate, and if the estimate is below the threshold you also get *check the soil* (never *water*) |
+| Sensor moved | sudden sustained drop | reported for 48 h; calibration restarts |
+| Wet too long | soil barely dried for 7 / 10 / 14 days (high / medium / low sensitivity to overwatering) | status *too wet*, task to check for standing water and drainage |
+| Weak watering | a watering raised moisture less than half as much as usual | reported |
+| Forecast off | the forecast made two days ahead missed by more than two days | reported |
+| Low battery | below 10 % (configurable), critical below 5 % | task to replace the battery |
+
+For automations: the bus events `soil_mate_anomaly` (plant, anomaly, severity, details),
+`soil_mate_task_due` (task type, due date, plants) and `soil_mate_event_recorded`, and the event
+entity *Soil Mate Activity* (`task_due`, `anomaly`, `care_event`) that carries the same data.
+
 ## Tasks (to-do list)
 
 Task texts use Home Assistant's language by default. Because a to-do list is shared by

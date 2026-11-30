@@ -11,11 +11,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from typing import Final
 
 from .air import AirProblem, AirResult
+from .anomalies import Anomaly, AnomalySeverity, AnomalyType
 from .events import CareEvent
 from .forecast import Confidence, Forecast
 from .limits import FALLBACK_CHECK_SOIL, SAFETY_FLOOR
@@ -91,6 +92,8 @@ class PlantInputs:
     cycle_start: datetime | None = None  # start of the running drying cycle
     # Since when the sensor has no usable value (unknown/unavailable, or integration start).
     missing_since: datetime | None = None
+    # Moisture estimated from the last reading and the drying rate while the sensor is silent.
+    estimated_moisture: float | None = None
 
     @property
     def calibrated(self) -> bool:
@@ -206,12 +209,16 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
             else "never"
         )
         check = task(TaskType.CHECK_SENSOR, since, Severity.WARNING, "no_recent_data")
+        tasks: tuple[TaskCandidate, ...] = (check,)
+        reasons: tuple[str, ...] = ("no_recent_data",)
+        if inputs.estimated_moisture is not None and inputs.estimated_moisture < level:
+            # The plant stays on the radar (brief 6.8): low confidence, so "check", never "water".
+            tasks += (
+                task(TaskType.CHECK_SOIL, f"silent-{since}", Severity.WARNING, "estimated_dry"),
+            )
+            reasons += ("estimated_dry",)
         return result(
-            PlantStatus.CHECK_SENSOR,
-            ("no_recent_data",),
-            (check,),
-            inputs.dry_since,
-            inputs.below_floor_since,
+            PlantStatus.CHECK_SENSOR, reasons, tasks, inputs.dry_since, inputs.below_floor_since
         )
 
     moisture = inputs.moisture
@@ -381,3 +388,42 @@ def manual_result(
         (task,),
         forecast=forecast,
     )
+
+
+ANOMALY_TASKS: Final = {
+    AnomalyType.WET_TOO_LONG: TaskType.CHECK_SOIL,  # standing water, drainage
+    AnomalyType.LOW_BATTERY: TaskType.CHECK_SENSOR,
+}
+
+
+def with_anomalies(
+    result: PlantResult, plant_id: str, anomalies: Sequence[Anomaly], today: date
+) -> PlantResult:
+    """Anomalies as reasons; wet soil for too long is the "too wet" status; some get a task."""
+    reasons = list(result.reasons)
+    tasks = list(result.tasks)
+    status = result.status
+    for anomaly in anomalies:
+        if anomaly.kind is not AnomalyType.SENSOR_SILENT:  # already "no_recent_data"
+            reasons.append(anomaly.kind.value)
+        if anomaly.kind is AnomalyType.WET_TOO_LONG and (
+            status not in PRIORITY or PRIORITY.index(PlantStatus.TOO_WET) < PRIORITY.index(status)
+        ):
+            status = PlantStatus.TOO_WET
+        if (task_type := ANOMALY_TASKS.get(anomaly.kind)) is not None:
+            tasks.append(
+                TaskCandidate(
+                    key=task_key(plant_id, task_type, anomaly.key),
+                    plant_id=plant_id,
+                    task_type=task_type,
+                    due=today,
+                    severity=Severity.CRITICAL
+                    if anomaly.severity is AnomalySeverity.CRITICAL
+                    else Severity.WARNING,
+                    reasons=(anomaly.kind.value,),
+                    details=anomaly.details,
+                )
+            )
+    if status is PlantStatus.OK:
+        status = result.status
+    return replace(result, status=status, reasons=tuple(reasons), tasks=tuple(tasks))

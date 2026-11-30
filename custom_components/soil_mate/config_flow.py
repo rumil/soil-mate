@@ -27,8 +27,11 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_AIR_WARNINGS,
+    CONF_ANOMALIES,
+    CONF_ANOMALY_WARNINGS,
     CONF_ARCHIVED,
     CONF_AREA_ID,
+    CONF_BATTERY_LOW,
     CONF_CALENDAR_DAYS,
     CONF_CHECK_UNASSIGNED,
     CONF_CLEAN_DAYS,
@@ -65,6 +68,7 @@ from .const import (
     SUBENTRY_PLANT,
     TASK_LANGUAGES,
 )
+from .core.anomalies import BATTERY_LOW, AnomalyType
 from .core.assignments import Role
 from .core.profile import ProfileError, Sensitivity, WateringStyle, validate_overrides
 from .knowledge.gbif import GbifError, match_name
@@ -241,6 +245,10 @@ class SoilMateOptionsFlow(OptionsFlow):
                         CONF_TASK_LANGUAGE: user_input.get(CONF_TASK_LANGUAGE, LANGUAGE_SYSTEM),
                         CONF_ROUTINE_TASKS: bool(user_input.get(CONF_ROUTINE_TASKS, True)),
                         CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
+                        CONF_ANOMALIES: list(
+                            user_input.get(CONF_ANOMALIES, [t.value for t in AnomalyType])
+                        ),
+                        CONF_BATTERY_LOW: int(user_input.get(CONF_BATTERY_LOW, BATTERY_LOW)),
                         CONF_OPB_CLIENT_ID: client_id,
                         CONF_OPB_CLIENT_SECRET: secret,
                     }
@@ -256,6 +264,16 @@ class SoilMateOptionsFlow(OptionsFlow):
                 ),
                 probatio.Optional(CONF_ROUTINE_TASKS): selector.BooleanSelector(),
                 probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
+                probatio.Optional(CONF_ANOMALIES): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[t.value for t in AnomalyType],
+                        multiple=True,
+                        translation_key="anomaly",
+                    )
+                ),
+                probatio.Optional(CONF_BATTERY_LOW): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=1, max=50, step=1, unit_of_measurement="%")
+                ),
                 probatio.Optional(CONF_TASK_LANGUAGE): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=list(TASK_LANGUAGES), translation_key="task_language"
@@ -274,6 +292,8 @@ class SoilMateOptionsFlow(OptionsFlow):
             CONF_TASK_LANGUAGE: LANGUAGE_SYSTEM,
             CONF_ROUTINE_TASKS: True,
             CONF_AIR_WARNINGS: True,
+            CONF_ANOMALIES: [t.value for t in AnomalyType],
+            CONF_BATTERY_LOW: int(BATTERY_LOW),
         } | dict(self.config_entry.options)
         return self.async_show_form(
             step_id="init",
@@ -615,6 +635,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     CONF_CUSTOM_DAYS: days,
                     CONF_PAUSE_IN_REST: bool(user_input.get(CONF_PAUSE_IN_REST, False)),
                     CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
+                    CONF_ANOMALY_WARNINGS: bool(user_input.get(CONF_ANOMALY_WARNINGS, True)),
                 }
                 return self.async_update_and_abort(
                     self._get_entry(), subentry, data_updates=updates
@@ -653,6 +674,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 ),
                 probatio.Optional(CONF_PAUSE_IN_REST): selector.BooleanSelector(),
                 probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
+                probatio.Optional(CONF_ANOMALY_WARNINGS): selector.BooleanSelector(),
             }
         )
         current = {
@@ -665,6 +687,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             CONF_CUSTOM_DAYS: data.get(CONF_CUSTOM_DAYS, 0),
             CONF_PAUSE_IN_REST: data.get(CONF_PAUSE_IN_REST, False),
             CONF_AIR_WARNINGS: data.get(CONF_AIR_WARNINGS, True),
+            CONF_ANOMALY_WARNINGS: data.get(CONF_ANOMALY_WARNINGS, True),
         }
         months = ", ".join(str(m) for m in profile["fertilizing_months"])
         rest = ", ".join(str(m) for m in profile["dormancy_months"]) or "-"

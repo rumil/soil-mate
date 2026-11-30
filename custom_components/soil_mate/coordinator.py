@@ -23,6 +23,8 @@ from .const import (
     AIR_HISTORY,
     BOOTSTRAP,
     CONF_AIR_WARNINGS,
+    CONF_ANOMALIES,
+    CONF_BATTERY_LOW,
     CONF_ROUTINE_TASKS,
     CONF_STALE_HOURS,
     DEFAULT_STALE_HOURS,
@@ -36,11 +38,26 @@ from .core import manual as mn
 from .core import routines as rt
 from .core import tasks as tk
 from .core.air import AirProblem, AirResult, evaluate_air
+from .core.anomalies import (
+    BATTERY_LOW,
+    Anomaly,
+    AnomalyInputs,
+    AnomalyType,
+    detect_anomalies,
+    estimated_level,
+)
 from .core.assignments import Role
 from .core.detection import HourStat
 from .core.pot import ForecastTarget, PotModel, analyze, detection_id
 from .core.profile import CareProfile
-from .core.status import PlantInputs, PlantResult, add_care, evaluate, manual_result
+from .core.status import (
+    PlantInputs,
+    PlantResult,
+    add_care,
+    evaluate,
+    manual_result,
+    with_anomalies,
+)
 from .history import async_hourly
 from .manager import PlantConfig, SoilMateManager
 
@@ -64,6 +81,7 @@ class PlantSnapshot:
     pot: PotModel = field(default_factory=PotModel)
     air: AirResult | None = None
     scheduled: tuple[rt.RoutineDue, ...] = ()
+    anomalies: tuple[Anomaly, ...] = ()
 
     @property
     def tasks(self) -> tuple[tk.TaskCandidate, ...]:
@@ -257,6 +275,11 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 reported_at = max(self._hours) + timedelta(hours=1)
         stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
         record = manager.store.plant(self.plant_id)
+        estimate = None
+        if reported_at is not None and now - reported_at > timedelta(hours=stale_hours):
+            last = moisture if moisture is not None else self.pot.level
+            if last is not None:
+                estimate = estimated_level(last, reported_at, now, self.pot.rate_per_day)
         if soil is None:
             return self._compute_manual(now, plant, profile, events)
         result = evaluate(
@@ -279,6 +302,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 forecast=self.pot.forecast,
                 cycle_start=self.pot.cycle_start,
                 missing_since=lost,
+                estimated_moisture=estimate,
             )
         )
         manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
@@ -358,6 +382,10 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             temperature_max=profile["temperature_max"],
         )
         manager.async_set_air_since(self.plant_id, air_since)
+        anomalies = self._anomalies(now, plant, profile, result, reported_at)
+        if anomalies:
+            result = with_anomalies(result, self.plant_id, anomalies, dt_util.as_local(now).date())
+        manager.async_announce_anomalies(self.plant_id, anomalies)
         manager.async_set_task_states(
             self.plant_id,
             tk.touch_and_prune(manager.task_states(self.plant_id), result.tasks, today),
@@ -373,6 +401,50 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             pot=self.pot,
             air=air,
             scheduled=tuple(scheduled),
+            anomalies=tuple(anomalies),
+        )
+
+    def _anomalies(
+        self,
+        now: datetime,
+        plant: PlantConfig,
+        profile: CareProfile,
+        result: PlantResult,
+        reported_at: datetime | None,
+    ) -> list[Anomaly]:
+        options = self.manager.entry.options
+        if plant.archived or not plant.anomaly_warnings:
+            return []
+        enabled = frozenset(
+            AnomalyType(k) for k in options.get(CONF_ANOMALIES, [t.value for t in AnomalyType])
+        )
+        battery, _ = numeric_state(self.hass, plant.sensors.get(Role.BATTERY))
+        pot = self.pot
+        has_soil = Role.SOIL_MOISTURE in plant.sensors
+        log = self.manager.async_log_forecast(
+            self.plant_id,
+            pot.cycle_start if has_soil else None,
+            now,
+            pot.forecast.due if has_soil and pot.forecast and pot.threshold else None,
+        )
+        return detect_anomalies(
+            AnomalyInputs(
+                now=now,
+                stale_after=timedelta(hours=options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)),
+                last_report=reported_at,
+                silent=has_soil and "no_recent_data" in result.reasons,
+                shifts=pot.shifts if has_soil else (),
+                sensitivity=profile.sensitivity,
+                cycle_start=pot.cycle_start if has_soil else None,
+                cycle_plateau=pot.cycle_plateau,
+                level=pot.level,
+                rises=pot.rises if has_soil else (),
+                forecasts=tuple(log),
+                crossed_at=pot.crossed_at,
+                battery=battery,
+                battery_low=float(options.get(CONF_BATTERY_LOW, BATTERY_LOW)),
+            ),
+            enabled,
         )
 
 

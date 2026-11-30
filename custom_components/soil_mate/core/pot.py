@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 
+from .anomalies import WateringRise, crossing
 from .cycles import CYCLES_NEEDED, Cycle, build_cycles, since_reset, watering_threshold, wet_anchor
 from .detection import Detection, DetectionParams, HourStat, detect
 from .events import MERGE_WINDOW
@@ -39,6 +40,10 @@ class PotModel:
     last_reset: datetime | None = None
     forecast_target: ForecastTarget | None = None
     rate_per_day: float | None = None  # drying rate of the running cycle (last 72 h)
+    shifts: tuple[datetime, ...] = ()  # level shifts (sensor moved)
+    rises: tuple[WateringRise, ...] = ()  # detected waterings and their rise
+    cycle_plateau: float | None = None
+    crossed_at: datetime | None = None  # running cycle reached the threshold
 
 
 def detection_id(plant_id: str, at: datetime) -> str:
@@ -104,7 +109,9 @@ def analyze(
         prediction = forecast(now, level, running, history, target)
         if prediction is not None and threshold is None:
             prediction = replace(prediction, confidence=Confidence.LOW)  # still learning
-        recent = [p for p in running.points if now - FIT_WINDOW <= p[0] <= now]
+        # The last 72 h of data (not of the clock): a silent sensor keeps its last known rate.
+        last_point = running.points[-1][0] if running.points else now
+        recent = [p for p in running.points if last_point - FIT_WINDOW <= p[0] <= now]
         slope = slope_per_hour(recent)
         rate = round(-slope * 24, 2) if slope is not None and slope < 0 else None
     return PotModel(
@@ -118,6 +125,12 @@ def analyze(
         last_reset=last_reset,
         forecast_target=goal if prediction is not None else None,
         rate_per_day=rate,
+        shifts=tuple(s.at for s in detection.shifts),
+        rises=tuple(WateringRise(d.at, d.rise) for d in detection.waterings),
+        cycle_plateau=running.plateau if running else None,
+        crossed_at=crossing(running.points, threshold)
+        if running is not None and threshold is not None
+        else None,
     )
 
 

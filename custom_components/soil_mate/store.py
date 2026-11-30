@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, SAVE_DELAY_S
+from .core.anomalies import LoggedForecast
 from .core.assignments import Assignment
 from .core.events import CareEvent
 from .core.manual import Check, CheckAnswer
@@ -47,6 +48,9 @@ class PlantRecord:
     added: datetime | None = None  # first seen; routines never done count from here
     air_since: dict[str, datetime] = field(default_factory=dict)  # start of air problems
     checks: list[Check] = field(default_factory=list)  # answers for plants without a sensor
+    forecast_log: list[LoggedForecast] = field(default_factory=list)  # running cycle
+    log_cycle: datetime | None = None  # the cycle the log belongs to
+    announced: dict[str, str] = field(default_factory=dict)  # key -> ISO date first announced
 
 
 @dataclass
@@ -92,6 +96,14 @@ class SoilMateStore:
                     Check(datetime.fromisoformat(c["at"]), CheckAnswer(c["answer"]))
                     for c in rec.get("checks", [])
                 ],
+                forecast_log=[
+                    LoggedForecast(
+                        datetime.fromisoformat(f["made_at"]), datetime.fromisoformat(f["due"])
+                    )
+                    for f in rec.get("forecast_log", [])
+                ],
+                log_cycle=_dt(rec.get("log_cycle")),
+                announced=dict(rec.get("announced") or {}),
                 air_since={
                     k: v for k, raw in (rec.get("air_since") or {}).items() if (v := _dt(raw))
                 },
@@ -120,6 +132,12 @@ class SoilMateStore:
                     "checks": [
                         {"at": c.at.isoformat(), "answer": c.answer.value} for c in rec.checks
                     ],
+                    "forecast_log": [
+                        {"made_at": f.made_at.isoformat(), "due": f.due.isoformat()}
+                        for f in rec.forecast_log
+                    ],
+                    "log_cycle": rec.log_cycle.isoformat() if rec.log_cycle else None,
+                    "announced": rec.announced,
                 }
                 for plant_id, rec in self.plants.items()
             },
