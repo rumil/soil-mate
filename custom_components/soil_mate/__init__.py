@@ -5,10 +5,12 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -18,6 +20,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_AI_TASK, CONF_AREA_ID, CONF_SUMMARY_TIME, DOMAIN
 from .coordinator import PlantCoordinator
+from .core.events import EventSource
+from .core.manual import CheckAnswer
 from .entity import plant_device_info
 from .issues import async_check_issues
 from .knowledge.library import Library
@@ -60,6 +64,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     await knowledge.async_load()
     library = await hass.async_add_executor_job(Library.load)
     manager = SoilMateManager(hass, entry, store, knowledge, library)
+    await manager.async_load_labels()  # texts for anomaly notifications fired at startup
     manager.async_sync_plants(dt_util.utcnow())
 
     for plant_id in manager.plants():
@@ -78,9 +83,39 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
 
     entry.async_on_unload(llm_api.async_register(hass))
     _async_schedule_summary(hass, entry)
+    entry.async_on_unload(
+        hass.bus.async_listen(NOTIFICATION_ACTION, partial(_async_notification_action, manager))
+    )
     async_check_issues(hass, manager)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
+
+
+NOTIFICATION_ACTION = "mobile_app_notification_action"
+ACTION_PREFIX = "SOIL_MATE_"
+
+
+@callback
+def _async_notification_action(manager: SoilMateManager, event: Event[dict[str, Any]]) -> None:
+    """Buttons in notifications: SOIL_MATE_DONE / _DRY / _MOIST followed by "::<task key>".
+
+    Handled here rather than in an automation so the care event keeps the user who tapped.
+    """
+    action = str(event.data.get("action", ""))
+    if not action.startswith(ACTION_PREFIX) or "::" not in action:
+        return
+    kind, key = action.removeprefix(ACTION_PREFIX).split("::", 1)
+    candidate = next((c for c in manager.visible_tasks() if c.key == key), None)
+    if candidate is None:
+        return  # already done or no longer needed
+    user_id = event.context.user_id
+    if kind == "DONE":
+        manager.async_complete_task(key, user_id, EventSource.NOTIFICATION)
+    elif kind in ("DRY", "MOIST"):
+        answer = CheckAnswer.DRY if kind == "DRY" else CheckAnswer.MOIST
+        manager.async_record_check(
+            candidate.plant_id, answer, source=EventSource.NOTIFICATION, user_id=user_id
+        )
 
 
 def _async_schedule_summary(hass: HomeAssistant, entry: SoilMateConfigEntry) -> None:

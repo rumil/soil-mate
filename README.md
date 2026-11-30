@@ -4,9 +4,9 @@ A Home Assistant integration that turns plant species knowledge and soil sensor 
 concrete care tasks: when to water (from a forecast of how fast the soil dries, not a fixed
 interval), when to fertilize, when the air is too dry, and when a sensor needs attention.
 
-> **Status: early development (M2).** Plants, sensors, species profiles, a to-do list, watering
-> detection, per-pot thresholds, a drying forecast and a calendar work. Fertilizing, air and
-> anomaly warnings arrive later. Not recommended for production use yet.
+> **Status: pre-release (v0.6).** All features of the plan work: watering detection, per-pot thresholds and
+> forecasts, plants without a sensor, routine care, air and anomaly warnings, Assist tools, AI summary,
+> notifications blueprint. It is being tried on real plants before v1.0; expect changes.
 
 ## Goals
 
@@ -24,8 +24,13 @@ interval), when to fertilize, when the air is too dry, and when a sensor needs a
 
 ## Installation
 
-Install from HACS (Marketplace), restart Home Assistant, then add **Soil Mate** under
-*Settings → Devices & services*.
+1. In HACS (Marketplace) add `https://github.com/rumil/soil-mate` as a custom repository of type
+   *Integration*, and turn on *Show beta versions* for it while Soil Mate is in pre-release.
+2. Download Soil Mate and restart Home Assistant.
+3. Add **Soil Mate** under *Settings → Devices & services*, then add plants with **Add plant**.
+
+To remove it, delete the integration under *Settings → Devices & services* (this also deletes its
+stored events and tasks) and then remove it in HACS.
 
 ## Adding a plant
 
@@ -196,10 +201,28 @@ Polish) when people in the household read another language than the one HA runs 
 - **Deleting** a generated task snoozes it until the next day. It returns earlier only if it gets
   more urgent. Items you add yourself are ordinary to-do items and are never changed by Soil Mate.
 
+## Notifications
+
+Soil Mate does not send notifications itself; it exposes events and entities, and the logic of when
+to notify lives in automations. The blueprint
+[`plant_care_notifications.yaml`](blueprints/automation/soil_mate/plant_care_notifications.yaml)
+covers the usual case:
+
+- today's tasks in one push when someone comes home and/or at a morning and an evening time, never
+  during quiet hours; plants can be left out;
+- buttons on the push: *Done* for each task, *Dry, watered* / *Still moist* for plants without a
+  sensor. Soil Mate handles the buttons itself, so the care is recorded with the person who tapped;
+- anomalies once when they start; critical ones can go through your own alert script (called with
+  `title`, `message`, `notification_id` and `targets`).
+
+Import it with *Settings → Automations & scenes → Blueprints → Import blueprint* and the file's
+GitHub URL. An example dashboard is in [docs/dashboard.md](docs/dashboard.md).
+
 ## Actions
 
-`soil_mate.record_event`, `update_event`, `delete_event`, `snooze_task` and `get_status`
-(returns all plants or one, for scripts, dashboards and assistants).
+`soil_mate.record_event`, `update_event`, `delete_event`, `snooze_task`, `record_check` (answer
+to a soil check), `get_status` (all plants or one, for scripts and dashboards), `generate_summary`
+and `generate_profile` (with an AI Task entity).
 
 ## Species profiles
 
@@ -213,6 +236,12 @@ its sources or a note when it is an assumption. Every value shows where it came 
 
 Optional OpenPlantbook credentials (options) are used only for temperature ranges of species
 outside the library.
+
+## Troubleshooting
+
+Download the diagnostics from the integration's page (secrets, user ids and notes are removed): it
+shows what Soil Mate learned about each pot (history hours, cycles, wet anchor, threshold,
+forecast) and its settings. Please attach it to issues.
 
 ## Development
 

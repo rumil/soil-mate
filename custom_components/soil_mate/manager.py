@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 from homeassistant.util.ulid import ulid_now
 
@@ -166,6 +167,7 @@ class SoilMateManager:
         self.library = library
         self.coordinators: dict[str, PlantCoordinator] = {}
         self._task_listeners: list[Callable[[], None]] = []
+        self.labels: dict[str, str] = {}  # selector texts in the task language (notifications)
 
     # ----- plants -------------------------------------------------------------------------
 
@@ -569,6 +571,25 @@ class SoilMateManager:
                 },
             )
 
+    async def async_load_labels(self) -> None:
+        self.labels = await async_get_translations(
+            self.hass, self.task_language, "selector", [DOMAIN]
+        )
+
+    def anomaly_text(self, anomaly: Anomaly, plant: str) -> tuple[str, str]:
+        """Title and message in the task language, ready for a notification."""
+        prefix = f"component.{DOMAIN}.selector"
+        label = self.labels.get(
+            f"{prefix}.anomaly.options.{anomaly.kind.value}", anomaly.kind.value
+        )
+        template = self.labels.get(f"{prefix}.task_advice.options.{anomaly.kind.value}", "")
+        values = {key: f"{value:.0f}" for key, value in anomaly.details}
+        try:
+            message = template.format(**values)
+        except KeyError, IndexError, ValueError:
+            message = ""
+        return f"{plant}: {label}", message
+
     @callback
     def async_announce_anomalies(self, plant_id: str, anomalies: list[Anomaly]) -> None:
         """Fire ``soil_mate_anomaly`` once per anomaly episode (brief section 10)."""
@@ -576,6 +597,7 @@ class SoilMateManager:
         for anomaly in anomalies:
             if not self._announce_once(plant_id, f"anomaly:{anomaly.key}"):
                 continue
+            title, message = self.anomaly_text(anomaly, name)
             self.hass.bus.async_fire(
                 EVENT_ANOMALY,
                 {
@@ -584,6 +606,8 @@ class SoilMateManager:
                     "anomaly": anomaly.kind.value,
                     "severity": anomaly.severity.value,
                     "details": dict(anomaly.details),
+                    "title": title,
+                    "message": message,
                 },
             )
 
