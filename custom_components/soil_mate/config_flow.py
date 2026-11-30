@@ -43,6 +43,11 @@ from .const import (
     CONF_OPB_CLIENT_SECRET,
     CONF_OVERRIDES,
     CONF_PAUSE_IN_REST,
+    CONF_POT_DIAMETER,
+    CONF_POT_HEIGHT,
+    CONF_POT_LIGHT,
+    CONF_POT_MATERIAL,
+    CONF_POT_SUBSTRATE,
     CONF_REPOT_MONTHS,
     CONF_ROTATE_DAYS,
     CONF_ROUTINE_TASKS,
@@ -494,7 +499,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         return self.async_show_menu(
             step_id="reconfigure",
-            menu_options=["sensors", "change_species", "care", "routines", "archive"],
+            menu_options=["sensors", "change_species", "care", "routines", "pot", "archive"],
         )
 
     async def async_step_change_species(
@@ -673,6 +678,51 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 "repot_months": str(profile["repot_interval_months"]),
                 "rest_months": rest,
             },
+        )
+
+    async def async_step_pot(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Optional pot data: refines the estimate for plants without a sensor (D-047)."""
+        subentry = self._get_reconfigure_subentry()
+        data = subentry.data
+        keys = (
+            CONF_POT_DIAMETER,
+            CONF_POT_HEIGHT,
+            CONF_POT_MATERIAL,
+            CONF_POT_SUBSTRATE,
+            CONF_POT_LIGHT,
+        )
+        if user_input is not None:
+            updates = {key: user_input.get(key) or None for key in keys}
+            return self.async_update_and_abort(self._get_entry(), subentry, data_updates=updates)
+
+        def choice(key: str, options: list[str]) -> selector.SelectSelector:
+            return selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options, translation_key=key)
+            )
+
+        schema = probatio.Schema(
+            {
+                probatio.Optional(CONF_POT_DIAMETER): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=5, max=80, step=1, unit_of_measurement="cm")
+                ),
+                probatio.Optional(CONF_POT_HEIGHT): selector.NumberSelector(
+                    selector.NumberSelectorConfig(min=5, max=80, step=1, unit_of_measurement="cm")
+                ),
+                probatio.Optional(CONF_POT_MATERIAL): choice(
+                    CONF_POT_MATERIAL, ["plastic", "glazed", "terracotta", "self_watering"]
+                ),
+                probatio.Optional(CONF_POT_SUBSTRATE): choice(
+                    CONF_POT_SUBSTRATE, ["standard", "airy", "cactus", "peat"]
+                ),
+                probatio.Optional(CONF_POT_LIGHT): choice(
+                    CONF_POT_LIGHT, ["low", "medium", "bright"]
+                ),
+            }
+        )
+        current = {key: data.get(key) for key in keys}
+        return self.async_show_form(
+            step_id="pot",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or current),
         )
 
     async def async_step_archive(

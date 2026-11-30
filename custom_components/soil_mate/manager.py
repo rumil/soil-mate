@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -27,6 +27,11 @@ from .const import (
     CONF_MANUAL_THRESHOLD,
     CONF_OVERRIDES,
     CONF_PAUSE_IN_REST,
+    CONF_POT_DIAMETER,
+    CONF_POT_HEIGHT,
+    CONF_POT_LIGHT,
+    CONF_POT_MATERIAL,
+    CONF_POT_SUBSTRATE,
     CONF_REPOT_MONTHS,
     CONF_ROTATE_DAYS,
     CONF_SAFETY_FLOOR,
@@ -42,6 +47,7 @@ from .const import (
 from .core import assignments as assign
 from .core import events as ev
 from .core import tasks as tk
+from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
 from .knowledge.library import Library
 from .knowledge.resolver import plant_profile
@@ -90,6 +96,7 @@ class PlantConfig:
     custom_days: int = 0
     pause_in_rest: bool = False
     air_warnings: bool = True
+    pot: Pot = field(default_factory=Pot)
 
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> PlantConfig:
@@ -115,7 +122,18 @@ class PlantConfig:
             custom_days=int(data.get(CONF_CUSTOM_DAYS) or 0),
             pause_in_rest=bool(data.get(CONF_PAUSE_IN_REST, False)),
             air_warnings=bool(data.get(CONF_AIR_WARNINGS, True)),
+            pot=Pot(
+                diameter_cm=_float_or_none(data.get(CONF_POT_DIAMETER)),
+                height_cm=_float_or_none(data.get(CONF_POT_HEIGHT)),
+                material=data.get(CONF_POT_MATERIAL) or None,
+                substrate=data.get(CONF_POT_SUBSTRATE) or None,
+                light=data.get(CONF_POT_LIGHT) or None,
+            ),
         )
+
+
+def _float_or_none(value: Any) -> float | None:
+    return None if value in (None, "") else float(value)
 
 
 def _int_or_none(value: Any) -> int | None:
@@ -352,6 +370,33 @@ class SoilMateManager:
             self.store.async_schedule_save()
 
     @callback
+    def async_record_check(
+        self,
+        plant_id: str,
+        answer: CheckAnswer,
+        *,
+        source: ev.EventSource,
+        user_id: str | None = None,
+    ) -> None:
+        """An answer to "check the soil" (plants without a sensor, D-047).
+
+        "Dry" means the soil was dry and the plant was watered: it also records the watering.
+        """
+        now = dt_util.utcnow()
+        record = self.store.plant(plant_id)
+        record.checks = [*record.checks, Check(now, answer)][-200:]
+        self.store.async_schedule_save()
+        if answer is CheckAnswer.DRY:
+            self.async_record_event(
+                plant_id, ev.EventType.WATERING, source=source, at=now, user_id=user_id
+            )
+        else:
+            self._async_plant_changed(plant_id)
+
+    def checks(self, plant_id: str) -> list[Check]:
+        return list(self.store.plant(plant_id).checks)
+
+    @callback
     def async_plant_added(self, plant_id: str, now: datetime) -> datetime:
         """When the plant was first seen (stored once)."""
         record = self.store.plant(plant_id)
@@ -411,7 +456,10 @@ class SoilMateManager:
         record = self.store.plant(candidate.plant_id)
         record.tasks = tk.complete(record.tasks, key, now, user_id)
         self.store.async_schedule_save()
-        if candidate.task_type is tk.TaskType.CUSTOM:
+        if "estimated_check" in candidate.reasons:
+            # Checked off without an answer: a new cycle that teaches nothing (D-047).
+            self.async_record_check(candidate.plant_id, CheckAnswer.DONE, source=source)
+        elif candidate.task_type is tk.TaskType.CUSTOM:
             self.async_record_event(
                 candidate.plant_id,
                 ev.EventType.CUSTOM,

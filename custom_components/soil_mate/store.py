@@ -16,6 +16,7 @@ from homeassistant.helpers.storage import Store
 from .const import DOMAIN, SAVE_DELAY_S
 from .core.assignments import Assignment
 from .core.events import CareEvent
+from .core.manual import Check, CheckAnswer
 from .core.tasks import TaskState
 
 STORAGE_VERSION: Final = 1
@@ -45,6 +46,7 @@ class PlantRecord:
     rejected: list[str] = field(default_factory=list)
     added: datetime | None = None  # first seen; routines never done count from here
     air_since: dict[str, datetime] = field(default_factory=dict)  # start of air problems
+    checks: list[Check] = field(default_factory=list)  # answers for plants without a sensor
 
 
 @dataclass
@@ -86,6 +88,10 @@ class SoilMateStore:
                 below_floor_since=_dt(rec.get("below_floor_since")),
                 rejected=list(rec.get("rejected", [])),
                 added=_dt(rec.get("added")),
+                checks=[
+                    Check(datetime.fromisoformat(c["at"]), CheckAnswer(c["answer"]))
+                    for c in rec.get("checks", [])
+                ],
                 air_since={
                     k: v for k, raw in (rec.get("air_since") or {}).items() if (v := _dt(raw))
                 },
@@ -111,6 +117,9 @@ class SoilMateStore:
                     "rejected": rec.rejected,
                     "added": rec.added.isoformat() if rec.added else None,
                     "air_since": {k: v.isoformat() for k, v in rec.air_since.items()},
+                    "checks": [
+                        {"at": c.at.isoformat(), "answer": c.answer.value} for c in rec.checks
+                    ],
                 }
                 for plant_id, rec in self.plants.items()
             },

@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .core.events import CareEvent, EventSource, EventType
+from .core.manual import CheckAnswer
 from .core.tasks import TaskType
 from .manager import SoilMateManager
 
@@ -56,6 +57,13 @@ SNOOZE_SCHEMA = probatio.Schema(
     }
 )
 STATUS_SCHEMA = probatio.Schema({probatio.Optional(ATTR_PLANT): cv.string})
+ATTR_RESULT = "result"
+CHECK_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_PLANT): cv.string,
+        probatio.Required(ATTR_RESULT): probatio.In(["dry", "moist"]),
+    }
+)
 
 
 def _manager(hass: HomeAssistant) -> SoilMateManager:
@@ -150,7 +158,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                             "severity": t.severity.name.lower(),
                         }
                         for t in tasks
-                        if t.plant_id == plant_id
+                        if plant_id in ({m for m, _ in t.members} or {t.plant_id})
                     ],
                 }
             )
@@ -169,3 +177,15 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN, "get_status", get_status, STATUS_SCHEMA, SupportsResponse.ONLY
     )
+
+    async def record_check(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        plant_id = manager.plant_id_from_device(call.data[ATTR_PLANT])
+        manager.async_record_check(
+            plant_id,
+            CheckAnswer(call.data[ATTR_RESULT]),
+            source=EventSource.SERVICE,
+            user_id=call.context.user_id,
+        )
+
+    hass.services.async_register(DOMAIN, "record_check", record_check, CHECK_SCHEMA)

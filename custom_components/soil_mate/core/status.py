@@ -17,8 +17,9 @@ from typing import Final
 
 from .air import AirProblem, AirResult
 from .events import CareEvent
-from .forecast import Forecast
+from .forecast import Confidence, Forecast
 from .limits import FALLBACK_CHECK_SOIL, SAFETY_FLOOR
+from .manual import CONFIDENT_CYCLES, NextCheck
 from .profile import CareProfile
 from .tasks import Severity, TaskCandidate, TaskType, task_key
 
@@ -346,3 +347,37 @@ def add_care(
     else:
         status = min(statuses, key=lambda s: PRIORITY.index(s) if s in PRIORITY else 99)
     return replace(result, status=status, reasons=tuple(reasons), tasks=tuple(tasks)), since
+
+
+def manual_result(
+    plant_id: str, now: datetime, plan: NextCheck, *, archived: bool = False
+) -> PlantResult:
+    """Status of a plant without a soil sensor: "check the soil" once the estimate is due."""
+    learning = (
+        LearningStage.READY if plan.learned_cycles >= CONFIDENT_CYCLES else (LearningStage.LEARNING)
+    )
+    confidence = Confidence.MEDIUM if plan.learned_cycles >= CONFIDENT_CYCLES else Confidence.LOW
+    forecast = Forecast(plan.due, plan.earliest, plan.latest, confidence, "estimate", 0.0)
+    if archived:
+        return PlantResult(PlantStatus.ARCHIVED, (), None, learning, plan.learned_cycles)
+    if now < plan.due:
+        return PlantResult(
+            PlantStatus.OK, (), None, learning, plan.learned_cycles, forecast=forecast
+        )
+    task = TaskCandidate(
+        key=task_key(plant_id, TaskType.CHECK_SOIL, f"manual-{plan.occurrence}"),
+        plant_id=plant_id,
+        task_type=TaskType.CHECK_SOIL,
+        due=plan.due.date(),
+        severity=Severity.WARNING,
+        reasons=("estimated_check",),
+    )
+    return PlantResult(
+        PlantStatus.CHECK_SOIL,
+        ("estimated_check",),
+        None,
+        learning,
+        plan.learned_cycles,
+        (task,),
+        forecast=forecast,
+    )

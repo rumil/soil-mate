@@ -184,6 +184,10 @@ def task_advice(
     labels: dict[str, str], task: TaskCandidate, manager: SoilMateManager | None = None
 ) -> str | None:
     """Short concrete advice for tasks that carry values (air, temperature)."""
+    if task.reasons and task.reasons[0] == "estimated_check" and len(task.reasons) > 1:
+        return labels.get(
+            f"component.{DOMAIN}.selector.task_advice.options.estimated_check_{task.reasons[1]}"
+        )
     if not task.details or not task.reasons:
         return None
     room = bool(task.group and task.members and manager)

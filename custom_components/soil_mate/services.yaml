@@ -1,3 +1,16 @@
+record_check:
+  fields:
+    plant:
+      required: true
+      selector:
+        device:
+          integration: soil_mate
+    result:
+      required: true
+      selector:
+        select:
+          translation_key: check_result
+          options: [dry, moist]
 record_event:
   fields:
     plant:

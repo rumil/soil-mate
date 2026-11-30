@@ -14,6 +14,7 @@ from homeassistant.components.todo import TodoItemStatus
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
@@ -243,3 +244,99 @@ async def test_routines_step(
     assert plant.fertilizing_mode == "long_acting" and plant.rotate_days == 21
     assert plant.repot_months == 0 and plant.air_warnings is False
     assert DOMAIN == "soil_mate"
+
+
+async def test_plant_without_sensor_checks_and_learns(
+    hass: HomeAssistant,
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """D-047: estimated "check the soil", answered with buttons; never "water"."""
+    freezer.move_to("2026-06-01 08:00:00+00:00")  # growing season (no rest-period factor)
+    entry = make_entry(plant_subentry("Lily", subentry_id="p1"), options=OPTIONS)
+    await setup(hass, entry)
+    status_id = entity(hass, entry, "p1", "sensor:status")
+    assert hass.states.get(status_id).state == "ok"
+    assert (
+        hass.states.get(entity(hass, entry, "p1", "binary_sensor:needs_attention")).state == "off"
+    )
+    nxt = hass.states.get(entity(hass, entry, "p1", "sensor:next_watering"))
+    # Spathiphyllum: base 5 days, first check at half of it.
+    assert nxt.state == "2026-06-03T20:00:00+00:00"
+    assert nxt.attributes["target"] == "check_soil" and nxt.attributes["confidence"] == "low"
+    assert hass.states.get(entity(hass, entry, "p1", "sensor:learning_status")).state == "learning"
+
+    async def tick(hours: float) -> None:
+        freezer.tick(timedelta(hours=hours))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+
+    async def press(key: str) -> None:
+        await hass.services.async_call(
+            "button",
+            "press",
+            target={"entity_id": entity(hass, entry, "p1", f"button:{key}")},
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+
+    await tick(61)
+    assert hass.states.get(status_id).state == "check_soil"
+    (item,) = await todo_items(hass)
+    assert item["summary"] == "Check the soil with a finger: Lily"
+    assert "Water when the surface just starts to dry" in item["description"]
+
+    await press("soil_still_moist")
+    assert await todo_items(hass) == [] and hass.states.get(status_id).state == "ok"
+    await tick(25)
+    (again,) = await todo_items(hass)
+    assert again["uid"] != item["uid"]
+
+    await press("soil_dry_watered")
+    manager = entry.runtime_data.manager
+    assert ev.last(manager.events("p1"), ev.EventType.WATERING).at == dt_util.utcnow()  # type: ignore[union-attr]
+    assert [c.answer.value for c in manager.checks("p1")] == ["moist", "dry"]
+    assert hass.states.get(status_id).state == "ok" and await todo_items(hass) == []
+
+    # Checked off without an answer: a new cycle, nothing learned.
+    await tick(24 * 4)
+    (done,) = await todo_items(hass)
+    await _complete(hass, done["uid"])
+    assert manager.checks("p1")[-1].answer.value == "done"
+
+    # The record_check action works like the buttons (for notifications and Assist).
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, "p1"), entry.entry_id)
+    await hass.services.async_call(
+        DOMAIN,
+        "record_check",
+        {"plant": device.id, "result": "moist"},
+        blocking=True,  # type: ignore[union-attr]
+    )
+    assert manager.checks("p1")[-1].answer.value == "moist"
+
+
+async def test_pot_step_changes_the_estimate(
+    hass: HomeAssistant,
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to("2026-06-01 08:00:00+00:00")
+    entry = make_entry(plant_subentry("Lily", subentry_id="p1"), options=OPTIONS)
+    await setup(hass, entry)
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "plant"), context={"source": "reconfigure", "subentry_id": "p1"}
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"next_step_id": "pot"}
+    )
+    assert result["step_id"] == "pot"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"pot_material": "terracotta", "pot_light": "bright"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    await hass.async_block_till_done()
+    plant = entry.runtime_data.manager.plant("p1")
+    assert plant.pot.material == "terracotta" and plant.pot.diameter_cm is None
+    # 5 days x 0.75 (clay) x 0.8 (bright) = 3 days; first check at half: 1.5 days.
+    nxt = hass.states.get(entity(hass, entry, "p1", "sensor:next_watering"))
+    assert nxt.state == "2026-06-02T20:00:00+00:00"

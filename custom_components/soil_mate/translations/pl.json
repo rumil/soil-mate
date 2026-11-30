@@ -90,7 +90,8 @@
             "change_species": "Gatunek",
             "care": "Profil opieki i próg",
             "archive": "Archiwizacja",
-            "routines": "Zadania pielęgnacyjne"
+            "routines": "Zadania pielęgnacyjne",
+            "pot": "Doniczka"
           }
         },
         "change_species": {
@@ -142,6 +143,17 @@
           "data_description": {
             "fertilizing_days": "Puste: według gatunku (nawóz płynny) albo 90 dni (pałeczki lub granulat).",
             "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku."
+          }
+        },
+        "pot": {
+          "title": "Doniczka",
+          "description": "Opcjonalne. Pomaga oszacować, kiedy sprawdzić ziemię rośliny bez czujnika; każda odpowiedź po sprawdzeniu poprawia ten szacunek.",
+          "data": {
+            "pot_diameter_cm": "Średnica",
+            "pot_height_cm": "Wysokość",
+            "pot_material": "Materiał",
+            "pot_substrate": "Podłoże",
+            "pot_light": "Światło"
           }
         }
       },
@@ -236,6 +248,12 @@
       },
       "mark_fertilized": {
         "name": "Oznacz nawożenie"
+      },
+      "soil_dry_watered": {
+        "name": "Ziemia sucha, podlane"
+      },
+      "soil_still_moist": {
+        "name": "Ziemia jeszcze wilgotna"
       }
     },
     "todo": {
@@ -327,7 +345,39 @@
         "too_hot": "W ostatniej dobie temperatura wzrosła do {value} °C, ten gatunek znosi do {limit} °C. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca.",
         "air_too_dry_room": "Wilgotność powietrza od tygodnia ok. {value}%. Potrzebują więcej: {plants}. Pomoże nawilżacz albo zgrupowanie roślin; zraszanie działa tylko na krótko.",
         "too_cold_room": "W ostatniej dobie temperatura spadła do {value} °C. Za zimno dla: {plants}. Sprawdź, czy nie ciągnie od okna lub drzwi.",
-        "too_hot_room": "W ostatniej dobie temperatura wzrosła do {value} °C. Za gorąco dla: {plants}. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca."
+        "too_hot_room": "W ostatniej dobie temperatura wzrosła do {value} °C. Za gorąco dla: {plants}. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca.",
+        "estimated_check_keep_moist": "Szacunek z gatunku i doniczki. Podlej, gdy wierzch zaczyna przesychać. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
+        "estimated_check_top_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: wierzchnie 2-3 cm suche w dotyku. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
+        "estimated_check_mostly_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”."
+      }
+    },
+    "pot_material": {
+      "options": {
+        "plastic": "Plastik",
+        "glazed": "Ceramika szkliwiona",
+        "terracotta": "Terakota (glina nieszkliwiona)",
+        "self_watering": "Doniczka samonawadniająca"
+      }
+    },
+    "pot_substrate": {
+      "options": {
+        "standard": "Zwykła ziemia do kwiatów",
+        "airy": "Przepuszczalna (kora, perlit)",
+        "cactus": "Do kaktusów i sukulentów",
+        "peat": "Torfowa, trzyma wodę"
+      }
+    },
+    "pot_light": {
+      "options": {
+        "low": "Słabe (daleko od okna)",
+        "medium": "Średnie",
+        "bright": "Jasne (przy oknie)"
+      }
+    },
+    "check_result": {
+      "options": {
+        "dry": "Sucha, podlane",
+        "moist": "Jeszcze wilgotna"
       }
     }
   },
@@ -411,6 +461,20 @@
         "plant": {
           "name": "Roślina",
           "description": "Opcjonalnie; puste oznacza wszystkie."
+        }
+      }
+    },
+    "record_check": {
+      "name": "Zapisz sprawdzenie ziemi",
+      "description": "Odpowiedź na „sprawdź ziemię” dla rośliny bez czujnika: sucha (i podlana) albo jeszcze wilgotna. Każda odpowiedź poprawia termin następnego sprawdzenia.",
+      "fields": {
+        "plant": {
+          "name": "Roślina",
+          "description": "Urządzenie rośliny."
+        },
+        "result": {
+          "name": "Wynik",
+          "description": "Jaka była ziemia."
         }
       }
     }

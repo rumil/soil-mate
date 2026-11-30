@@ -8,7 +8,7 @@ forecast), stores new detected waterings and evaluates the status in the event l
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import partial
 
@@ -32,14 +32,15 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .core import events as ev
+from .core import manual as mn
 from .core import routines as rt
 from .core import tasks as tk
 from .core.air import AirProblem, AirResult, evaluate_air
 from .core.assignments import Role
 from .core.detection import HourStat
-from .core.pot import PotModel, analyze, detection_id
+from .core.pot import ForecastTarget, PotModel, analyze, detection_id
 from .core.profile import CareProfile
-from .core.status import PlantInputs, PlantResult, add_care, evaluate
+from .core.status import PlantInputs, PlantResult, add_care, evaluate, manual_result
 from .history import async_hourly
 from .manager import PlantConfig, SoilMateManager
 
@@ -256,6 +257,8 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 reported_at = max(self._hours) + timedelta(hours=1)
         stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
         record = manager.store.plant(self.plant_id)
+        if soil is None:
+            return self._compute_manual(now, plant, profile, events)
         result = evaluate(
             PlantInputs(
                 plant_id=self.plant_id,
@@ -279,6 +282,47 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             )
         )
         manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
+        return self._finish(now, plant, profile, events, result, moisture, reported_at)
+
+    def _compute_manual(
+        self, now: datetime, plant: PlantConfig, profile: CareProfile, events: list[ev.CareEvent]
+    ) -> PlantSnapshot:
+        """A plant without a soil sensor: "check the soil" on an estimate (D-047)."""
+        manager = self.manager
+        added = manager.async_plant_added(self.plant_id, now)
+        species = mn.Species(
+            float(profile["base_drying_days"]),
+            profile.watering_style,
+            frozenset(profile["dormancy_months"]),
+            bool(profile["dormancy_reduce_watering"]),
+        )
+        waterings = [e.at for e in events if e.event_type is ev.EventType.WATERING]
+        plan = mn.next_check(waterings, manager.checks(self.plant_id), added, species, plant.pot)
+        result = manual_result(self.plant_id, now, plan, archived=plant.archived)
+        if result.tasks:
+            style = profile.watering_style.value
+            result = replace(
+                result,
+                tasks=tuple(replace(t, reasons=(*t.reasons, style)) for t in result.tasks),
+            )
+        self.pot = PotModel(
+            cycles_since_reset=plan.learned_cycles,
+            forecast=result.forecast,
+            forecast_target=ForecastTarget.CHECK_SOIL,
+        )
+        return self._finish(now, plant, profile, events, result, None, None)
+
+    def _finish(  # noqa: PLR0917 (private continuation of compute)
+        self,
+        now: datetime,
+        plant: PlantConfig,
+        profile: CareProfile,
+        events: list[ev.CareEvent],
+        result: PlantResult,
+        moisture: float | None,
+        reported_at: datetime | None,
+    ) -> PlantSnapshot:
+        manager = self.manager
         today = dt_util.as_local(now).date()
         added = dt_util.as_local(manager.async_plant_added(self.plant_id, now)).date()
         scheduled: list[rt.RoutineDue] = []
@@ -324,7 +368,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             result=result,
             moisture=moisture,
             moisture_reported_at=reported_at,
-            last_watering=last_watering,
+            last_watering=ev.last(events, ev.EventType.WATERING),
             last_fertilizing=ev.last(events, ev.EventType.FERTILIZING),
             pot=self.pot,
             air=air,
