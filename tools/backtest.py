@@ -167,6 +167,63 @@ def run() -> dict[str, Any]:
     return {"plants": plants, "total": {name: s.summary() for name, s in totals.items()}}
 
 
+def thresholds() -> dict[str, Any]:
+    """Learned (anchor) threshold vs the absolute profile level, per pot (brief 6.2)."""
+    from custom_components.soil_mate.core.status import FALLBACK_CHECK_SOIL  # noqa: PLC0415
+
+    library = Library.load()
+    out: dict[str, Any] = {}
+    for path in sorted(REAL.glob("plant_*.json")):
+        data, hours = load_hours(path)
+        style = plant_profile(
+            library, species_id=SPECIES[data["species"]], scientific_name=None, overrides={}
+        ).watering_style
+        detection = detect(hours)
+        cycles = build_cycles(hours, detection, waterings=confirmed_waterings(data["label"]))
+        everything = [c for c in cycles if c.plateau is not None]
+        anchor = wet_anchor(everything)
+        learned = watering_threshold(anchor, style) if anchor else None
+        absolute = FALLBACK_CHECK_SOIL[style]
+        befores = sorted(c.before for c in cycles)
+        complete = [c for c in cycles if c.complete and c.points]
+
+        def reached(level: float | None, cs: list[Cycle] = complete) -> int:
+            if level is None:
+                return 0
+            return sum(first_below(list(c.points), level) is not None for c in cs)
+
+        out[data["label"]] = {
+            "species": data["species"],
+            "style": style.value,
+            "anchor": round(anchor, 1) if anchor else None,
+            "learned": round(learned, 1) if learned else None,
+            "learned_share_of_anchor": round(learned / anchor, 2) if anchor and learned else None,
+            "absolute": absolute,
+            "absolute_share_of_anchor": round(absolute / anchor, 2) if anchor else None,
+            "owner_median_level_before_watering": round(median(befores), 1) if befores else None,
+            "cycles": len(complete),
+            "cycles_reaching_learned": reached(learned),
+            "cycles_reaching_absolute": reached(absolute),
+        }
+    return out
+
+
+def _threshold_table(report: dict[str, Any]) -> str:
+    lines = [
+        "| Plant | Style | Wet anchor | Learned threshold | = anchor x | Absolute | = anchor x "
+        "| Owner waters at (median) | Cycles reaching learned / absolute |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for label, r in report.items():
+        lines.append(
+            f"| {label} ({r['species']}) | {r['style']} | {r['anchor']} | {r['learned']} "
+            f"| {r['learned_share_of_anchor']} | {r['absolute']} | {r['absolute_share_of_anchor']} "
+            f"| {r['owner_median_level_before_watering']} "
+            f"| {r['cycles_reaching_learned']} / {r['cycles_reaching_absolute']} of {r['cycles']} |"
+        )
+    return "\n".join(lines)
+
+
 def _table(report: dict[str, Any]) -> str:
     lines = [
         "| Plant | Model | Window | Forecasts | Median abs (h) | P90 abs (h) | Late > 24 h | Bias (h) | Passes |",
@@ -197,12 +254,16 @@ def _table(report: dict[str, Any]) -> str:
 
 def main(argv: list[str]) -> int:
     report = run()
+    levels = thresholds()
     if "--json" in argv:
-        print(json.dumps(report, indent=1))
+        print(json.dumps({"forecast": report, "thresholds": levels}, indent=1))
     else:
+        print("## Forecast\n")
         print(_table(report))
         print()
         print("Criteria: median <= 24 h, P90 <= 48 h, late > 24 h in <= 10 % of forecasts.")
+        print("\n## Thresholds\n")
+        print(_threshold_table(levels))
     return 0
 
 

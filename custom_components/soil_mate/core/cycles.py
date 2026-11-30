@@ -18,8 +18,8 @@ from statistics import median
 from typing import Final
 
 from .detection import DetectionResult, HourStat
+from .limits import CEILING, FACTOR, SAFETY_FLOOR
 from .profile import WateringStyle
-from .status import SAFETY_FLOOR
 
 PLATEAU_FROM: Final = timedelta(hours=4)  # drainage and levelling
 PLATEAU_TO: Final = timedelta(hours=12)
@@ -28,17 +28,6 @@ DRAINAGE: Final = timedelta(hours=12)  # skipped by the drying profile
 MIN_CYCLE: Final = timedelta(hours=24)  # shorter cycles are top-ups, not drying information
 CYCLES_NEEDED: Final = 2
 
-# Threshold = anchor x factor; see docs/decisions.md D-036 for the reasoning and backtest.
-FACTOR: Final = {
-    WateringStyle.KEEP_MOIST: 0.65,
-    WateringStyle.TOP_DRY: 0.5,
-    WateringStyle.MOSTLY_DRY: 0.3,
-}
-CEILING: Final = {
-    WateringStyle.KEEP_MOIST: 35.0,
-    WateringStyle.TOP_DRY: 30.0,
-    WateringStyle.MOSTLY_DRY: 20.0,
-}
 ANCHOR_PERCENTILE: Final = 0.75
 ANCHOR_CYCLES: Final = 6
 
