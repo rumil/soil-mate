@@ -48,6 +48,8 @@ def test_library_contains_required_species_with_sources(library: Library) -> Non
         ("Skrzydłokwiat", "spathiphyllum"),
         ("peace lily", "spathiphyllum"),
         ("fikus lirolistny", "ficus_lyrata"),
+        ("Sansevieria trifasciata", "dracaena_trifasciata"),
+        ("snake plant", "dracaena_trifasciata"),
         ("Chinese money", "pilea_peperomioides"),
         ("dracena", "dracaena_fragrans"),
         ("flamingo", "anthurium_andraeanum"),
