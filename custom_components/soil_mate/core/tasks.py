@@ -27,6 +27,8 @@ class TaskType(StrEnum):
     ROTATE = "rotate"
     CHECK_SENSOR = "check_sensor"
     CUSTOM = "custom"
+    AIR = "air"  # air too dry: advice in the description
+    TEMPERATURE = "temperature"  # too cold or too hot
 
 
 class Severity(IntEnum):
@@ -56,6 +58,8 @@ class TaskCandidate:
     due: date
     severity: Severity
     reasons: tuple[str, ...] = ()
+    # Values for the task's advice text, e.g. (("value", 34.0), ("limit", 60.0)).
+    details: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

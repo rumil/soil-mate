@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
+from custom_components.soil_mate.core.air import AirProblem, AirResult
 from custom_components.soil_mate.core.events import CareEvent, EventSource, EventType
 from custom_components.soil_mate.core.forecast import Confidence, Forecast
 from custom_components.soil_mate.core.profile import Layer, Origin, default_profile, resolve
@@ -10,9 +11,10 @@ from custom_components.soil_mate.core.status import (
     PlantInputs,
     PlantStatus,
     ThresholdKind,
+    add_care,
     evaluate,
 )
-from custom_components.soil_mate.core.tasks import TaskType
+from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
 
@@ -234,3 +236,63 @@ def test_missing_value_waits_before_reporting_the_sensor() -> None:
     assert waiting.tasks == () and waiting.learning is LearningStage.READY
     late = evaluate(inputs(missing_since=NOW - timedelta(hours=13), **base))
     assert late.status is PlantStatus.CHECK_SENSOR and late.learning is LearningStage.NO_DATA
+
+
+def test_add_care_merges_air_and_routines_by_priority() -> None:
+    limits = {"humidity_min": 60.0, "temperature_min": 18.0, "temperature_max": 30.0}
+    dry = AirResult(humidity_7d=37.0, humidity_24h=36.0, problems=(AirProblem.TOO_DRY,))
+    feed = TaskCandidate(
+        "plant:p1:fertilize:x", "p1", TaskType.FERTILIZE, NOW.date(), Severity.INFO
+    )
+    ok = evaluate(inputs())
+    combined, since = add_care(
+        ok, plant_id="p1", now=NOW, air=dry, air_since={}, routine_tasks=[feed], **limits
+    )
+    assert combined.status is PlantStatus.AIR_TOO_DRY
+    assert combined.reasons == ("air_too_dry", "fertilize_due")
+    air_task = next(t for t in combined.tasks if t.task_type is TaskType.AIR)
+    assert air_task.details == (("value", 37.0), ("limit", 60.0))
+    assert air_task.key == "plant:p1:air:air_too_dry-2026-11-30T12:00+00:00"
+    assert since == {"air_too_dry": NOW}
+    # Next day the episode continues: same key, so a checked-off task stays hidden.
+    later, _ = add_care(
+        ok,
+        plant_id="p1",
+        now=NOW + timedelta(days=1),
+        air=dry,
+        air_since=since,
+        routine_tasks=[],
+        **limits,
+    )
+    assert next(t for t in later.tasks if t.task_type is TaskType.AIR).key == air_task.key
+    # Watering needs outrank air; the air problem stays in the reasons.
+    thirsty = evaluate(
+        inputs(moisture=5.0, below_floor_since=NOW - timedelta(hours=2), dry_since=NOW)
+    )
+    urgent, _ = add_care(
+        thirsty, plant_id="p1", now=NOW, air=dry, air_since={}, routine_tasks=[feed], **limits
+    )
+    assert urgent.status is PlantStatus.WATER_NOW and "air_too_dry" in urgent.reasons
+    # Air fine again: the episode ends.
+    fine, ended = add_care(
+        ok,
+        plant_id="p1",
+        now=NOW,
+        air=AirResult(humidity_7d=65.0),
+        air_since=since,
+        routine_tasks=[],
+        **limits,
+    )
+    assert fine.status is PlantStatus.OK and ended == {}
+    cold = AirResult(temperature_low_24h=12.0, problems=(AirProblem.TOO_COLD, AirProblem.TOO_HOT))
+    both, _ = add_care(
+        ok, plant_id="p1", now=NOW, air=cold, air_since={}, routine_tasks=[], **limits
+    )
+    assert both.status is PlantStatus.TOO_COLD
+    archived = evaluate(inputs(archived=True))
+    assert (
+        add_care(
+            archived, plant_id="p1", now=NOW, air=dry, air_since={}, routine_tasks=[feed], **limits
+        )[0]
+        is archived
+    )

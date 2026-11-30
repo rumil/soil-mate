@@ -9,11 +9,13 @@ is still above the threshold). In both modes, soil below the absolute safety flo
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final
 
+from .air import AirProblem, AirResult
 from .events import CareEvent
 from .forecast import Forecast
 from .limits import FALLBACK_CHECK_SOIL, SAFETY_FLOOR
@@ -36,6 +38,8 @@ class PlantStatus(StrEnum):
     CHECK_SENSOR = "check_sensor"
     NO_SENSOR = "no_sensor"
     ARCHIVED = "archived"
+    TOO_COLD = "too_cold"
+    TOO_HOT = "too_hot"
 
 
 class LearningStage(StrEnum):
@@ -262,3 +266,80 @@ def _learning(inputs: PlantInputs) -> LearningStage:
     if inputs.moisture_reported_at is None and inputs.cycles == 0:
         return LearningStage.NO_DATA
     return LearningStage.READY if inputs.cycles >= CYCLES_NEEDED else LearningStage.LEARNING
+
+
+# Overall status: the most urgent need wins; everything else stays in the reasons.
+PRIORITY: Final = (
+    PlantStatus.CHECK_SENSOR,
+    PlantStatus.WATER_NOW,
+    PlantStatus.CHECK_SOIL,
+    PlantStatus.TOO_WET,
+    PlantStatus.WATER_SOON,
+    PlantStatus.TOO_COLD,
+    PlantStatus.TOO_HOT,
+    PlantStatus.AIR_TOO_DRY,
+    PlantStatus.FERTILIZE,
+)
+
+
+def add_care(
+    result: PlantResult,
+    *,
+    plant_id: str,
+    now: datetime,
+    air: AirResult | None,
+    air_since: Mapping[str, datetime],
+    routine_tasks: Sequence[TaskCandidate],
+    humidity_min: float,
+    temperature_min: float,
+    temperature_max: float,
+) -> tuple[PlantResult, dict[str, datetime]]:
+    """Add air problems and routine tasks to the soil result.
+
+    An air problem gives one task per episode (keyed by when it began, persisted in
+    ``air_since``): once checked off it stays hidden until the air was fine again. Returns the
+    combined result and the new ``air_since``.
+    """
+    if result.status is PlantStatus.ARCHIVED:
+        return result, {}
+    problems = air.problems if air else ()
+    since = {p.value: air_since.get(p.value, now) for p in problems}
+    tasks = list(result.tasks)
+    reasons = list(result.reasons)
+    statuses: list[PlantStatus] = [result.status]
+    for problem in problems:
+        reasons.append(problem.value)
+        statuses.append(PlantStatus(problem.value))
+        occurrence = f"{problem.value}-{since[problem.value].isoformat(timespec='minutes')}"
+        if problem is AirProblem.TOO_DRY:
+            task_type = TaskType.AIR
+            details = (("value", air.humidity_7d or 0.0), ("limit", humidity_min))  # type: ignore[union-attr]
+        elif problem is AirProblem.TOO_COLD:
+            task_type = TaskType.TEMPERATURE
+            details = (("value", air.temperature_low_24h or 0.0), ("limit", temperature_min))  # type: ignore[union-attr]
+        else:
+            task_type = TaskType.TEMPERATURE
+            details = (("value", air.temperature_high_24h or 0.0), ("limit", temperature_max))  # type: ignore[union-attr]
+        tasks.append(
+            TaskCandidate(
+                key=task_key(plant_id, task_type, occurrence),
+                plant_id=plant_id,
+                task_type=task_type,
+                due=since[problem.value].date(),
+                severity=Severity.INFO,
+                reasons=(problem.value,),
+                details=details,
+            )
+        )
+    for task in routine_tasks:
+        tasks.append(task)
+        if task.task_type is TaskType.FERTILIZE:
+            reasons.append("fertilize_due")
+            statuses.append(PlantStatus.FERTILIZE)
+    status: PlantStatus
+    if result.status in (PlantStatus.NO_SENSOR, PlantStatus.OK):
+        ranked = [s for s in PRIORITY if s in statuses]
+        status = ranked[0] if ranked else result.status
+    else:
+        status = min(statuses, key=lambda s: PRIORITY.index(s) if s in PRIORITY else 99)
+    return replace(result, status=status, reasons=tuple(reasons), tasks=tuple(tasks)), since
