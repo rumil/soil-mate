@@ -4,9 +4,10 @@ A Home Assistant integration that turns plant species knowledge and soil sensor 
 concrete care tasks: when to water (from a forecast of how fast the soil dries, not a fixed
 interval), when to fertilize, when the air is too dry, and when a sensor needs attention.
 
-> **Status: pre-release (v0.6).** All features of the plan work: watering detection, per-pot thresholds and
-> forecasts, plants without a sensor, routine care, air and anomaly warnings, Assist tools, AI summary,
-> notifications blueprint. It is being tried on real plants before v1.0; expect changes.
+> **Status: pre-release (v0.7).** All features of the plan work: watering detection, per-pot thresholds and
+> forecasts, plants without a sensor, routine care, air and anomaly warnings, Assist tools, a plant
+> summary, notifications blueprint. v0.7 reworks the everyday experience after a review on real
+> plants (see the release notes). It is being tried on real plants before v1.0; expect changes.
 
 ## Goals
 
@@ -37,17 +38,20 @@ stored events and tasks) and then remove it in HACS.
 On the Soil Mate entry choose **Add plant**:
 
 1. **Name and species.** Search by Latin, English or Polish name. Species from the built-in library
-   (six so far, more in M3) work right away. Other species are matched with GBIF and start with a
+   (40 common houseplants) work right away. Other species are matched with GBIF and start with a
    cautious default profile until you accept their data.
 2. **Sensor device.** Pick the soil sensor in the pot. Its entities are assigned by device class and
    unit, never by name, and you can correct them. Air sensors are suggested from the plant's area.
 3. A soil sensor already used by another plant needs an explicit confirmation and shows up in
    *Repairs* while shared. Soil sensors not assigned to any plant are also reported there (this
    check can be turned off in the options).
+4. **Pot** (only for a plant without a soil sensor, optional): size, material, substrate and light.
+   The estimate of when to check the soil depends on it.
 
-Each plant is a device with: `status`, `next watering`, `drying rate`, `last watered`,
-`last fertilized`, `needs attention`, `learning` and `watering threshold` (diagnostic), and
-buttons *mark watered* / *mark fertilized*. Use **Reconfigure** on the plant to change sensors,
+Each plant is a device with: `status`, `soil moisture` (the reading, on the plant's own device),
+`next watering`, `days to watering` (0 = today), `drying rate`, `last watered`, `last fertilized`,
+`needs attention`, `learning` and `watering threshold` (diagnostic), and buttons
+*mark watered* / *mark fertilized*. Use **Reconfigure** on the plant to change sensors,
 species, care profile overrides, the threshold, the safety floor, or to archive it.
 
 ## How watering advice works
@@ -92,6 +96,11 @@ a pot needs it.
 | Water now | Calibrated: reading below the threshold; any time: below the safety floor for an hour | Water |
 | Check the sensor | No reading for 12 h (configurable) | Check the sensor |
 
+Water and check tasks say the reading, the level it is compared with (learned from the pot, set
+by you, or the cautious level while learning), since when the soil is dry, and for watering, how:
+thoroughly until water runs out of the drainage hole, with the saucer emptied after 15 minutes.
+A task is due on the day its need began, so one that waited shows as overdue.
+
 A pot is *learning* until two watering cycles with a clear plateau were seen since the last
 reset; *ready* after that. The `calendar` shows forecast waterings for the next 14 days
 (configurable in the options) and today's open tasks; `tasks upcoming` counts forecast waterings
@@ -127,8 +136,18 @@ Besides watering, each plant can have routine tasks, set in **Reconfigure → Ro
 With an air humidity sensor (or a temperature sensor; the soil sensor's temperature is used as a
 fallback) the plant also warns when the **7-day average humidity** is below the species' minimum or
 when it was **too cold or too hot for a few hours** in the last day. Each problem gives one task with
-concrete advice; once checked off it does not return until the problem ends and starts again.
-Plants sharing one air sensor get one task for the room, listing what each plant needs.
+concrete advice; once checked off it does not return until the problem ends and starts again, and
+it no longer sets the plant's status (so a heated room in winter does not keep every plant
+orange). Plants sharing one air sensor get one task for the room, listing what each plant needs.
+
+**Dry air without a humidifier** (the default; tick *I use a humidifier* in the plant's routine
+tasks if you do): the advice is to keep the plants that need more humidity together and away from
+radiators; a tray of wet pebbles helps a little. Misting is not suggested: it raises humidity for
+minutes. While the air stays dry, each room also gets a **spider mite check** every week and a
+**leaf rinse** (shower or damp cloth) every two weeks; plants whose leaves must stay dry, such as
+African violets, get "brush the dust off" instead. Sources and reasoning:
+[docs/research/dry-air-care.md](docs/research/dry-air-care.md).
+
 Both features have a global switch in the options and a per-plant switch.
 
 ## Plants without a sensor
@@ -178,11 +197,16 @@ found by their name, by the aliases you gave their entities in HA, and by their 
 names. Answers mention only what needs doing; if nothing does, the assistant says so briefly.
 Recorded care keeps the user who spoke.
 
+**Summary.** The sensor *Summary* always holds a short text built from the tasks: one sentence
+per kind of action ("Water: Peace lily."), then waterings coming up in the next three days. It needs
+no AI and changes whenever the tasks do.
+
 **AI Task (optional).** Choose an AI Task entity in the options to get:
 
-- a short **summary** (sensor *Summary*; written daily at a time you choose, or with the action
-  `soil_mate.generate_summary`). The model only describes Soil Mate's computed data and is told not
-  to add facts or advice;
+- the summary **reworded** in natural language, if you also turn on *Let AI reword the summary*
+  (daily at a time you choose, or with the action `soil_mate.generate_summary`). The model rewords
+  each sentence separately; a sentence that names other plants than its line is not used, and the
+  plain text stays;
 - **profiles for species outside the library** (action `soil_mate.generate_profile`). Every value is
   checked by the same rules as any profile, values contradicting OpenPlantbook are left out, and the
   profile is used only after you accept it in the plant's *Care profile* step.
@@ -208,10 +232,14 @@ to notify lives in automations. The blueprint
 [`plant_care_notifications.yaml`](blueprints/automation/soil_mate/plant_care_notifications.yaml)
 covers the usual case:
 
-- today's tasks in one push when someone comes home and/or at a morning and an evening time, never
-  during quiet hours; plants can be left out;
+- today's tasks in one push to the person who comes home (their phone is found from the person's
+  device trackers), and at a morning and an evening time to everyone at home; never during quiet
+  hours; plants can be left out;
+- a push when a new task appears while someone is home (can be turned off); urgent tasks such as
+  "water now" are always sent;
 - buttons on the push: *Done* for each task, *Dry, watered* / *Still moist* for plants without a
-  sensor. Soil Mate handles the buttons itself, so the care is recorded with the person who tapped;
+  sensor, and optionally *Tomorrow*. Labels follow the language of task texts. Soil Mate handles the
+  buttons itself, so the care is recorded with the person who tapped;
 - anomalies once when they start; critical ones can go through your own alert script (called with
   `title`, `message`, `notification_id` and `targets`).
 
@@ -223,6 +251,12 @@ GitHub URL. An example dashboard is in [docs/dashboard.md](docs/dashboard.md).
 `soil_mate.record_event`, `update_event`, `delete_event`, `snooze_task`, `record_check` (answer
 to a soil check), `get_status` (all plants or one, for scripts and dashboards), `generate_summary`
 and `generate_profile` (with an AI Task entity).
+
+`get_status` also returns `tasks`: each task's text and description in the task language, since
+when it is needed, its severity, the plants, and ready notification buttons (`actions`, plus an
+optional `snooze_action`). Use these in your own automations instead of building button ids
+yourself. To find Soil Mate's entities in templates, prefer `integration_entities('soil_mate')` or
+the plant's device over fixed entity ids, which keep their old name when you rename a plant.
 
 ## Species profiles
 
