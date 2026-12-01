@@ -147,6 +147,10 @@ async def test_unknown_species_via_gbif_and_custom(
     )
     values = [o["value"] for o in result["data_schema"].schema["species"].config["options"]]
     assert values == ["custom"]
+    # The new plant reloads the entry in the background; unload it so no timer outlives the test
+    # (the calendar schedules its next update; this was flaky depending on the wall clock).
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def reconfigure(hass: HomeAssistant, entry: MockConfigEntry, option: str) -> dict:
