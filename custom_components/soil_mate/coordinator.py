@@ -303,6 +303,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 cycle_start=self.pot.cycle_start,
                 missing_since=lost,
                 estimated_moisture=estimate,
+                local_tz=dt_util.get_default_time_zone(),
             )
         )
         manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
@@ -322,7 +323,13 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         )
         waterings = [e.at for e in events if e.event_type is ev.EventType.WATERING]
         plan = mn.next_check(waterings, manager.checks(self.plant_id), added, species, plant.pot)
-        result = manual_result(self.plant_id, now, plan, archived=plant.archived)
+        result = manual_result(
+            self.plant_id,
+            now,
+            plan,
+            archived=plant.archived,
+            local_tz=dt_util.get_default_time_zone(),
+        )
         if result.tasks:
             style = profile.watering_style.value
             result = replace(
@@ -380,6 +387,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             humidity_min=profile["air_humidity_min"],
             temperature_min=profile["temperature_min"],
             temperature_max=profile["temperature_max"],
+            local_tz=dt_util.get_default_time_zone(),
         )
         manager.async_set_air_since(self.plant_id, air_since)
         anomalies = self._anomalies(now, plant, profile, result, reported_at)

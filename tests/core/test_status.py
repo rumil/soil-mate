@@ -1,6 +1,6 @@
 """Deterministic fallback status (M1)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 
 from custom_components.soil_mate.core.air import AirProblem, AirResult
 from custom_components.soil_mate.core.events import CareEvent, EventSource, EventType
@@ -307,3 +307,24 @@ def test_silent_sensor_keeps_the_plant_on_the_radar() -> None:
     assert all(t.task_type is not TaskType.WATER for t in dry.tasks)
     wet = evaluate(inputs(estimated_moisture=35.0, **silent))
     assert [t.task_type for t in wet.tasks] == [TaskType.CHECK_SENSOR]
+
+
+def test_overdue_task_keeps_the_day_it_appeared() -> None:
+    """A need that started two days ago is due two days ago, not "today" on every refresh."""
+    start = NOW - timedelta(days=2)
+    calibrated = {"learned_threshold": 20.0, "cycles": 3, "cycle_start": NOW - timedelta(days=9)}
+    water = evaluate(inputs(moisture=15.0, dry_since=start, **calibrated))
+    assert water.status is PlantStatus.WATER_NOW
+    assert water.tasks[0].due == start.date() and water.tasks[0].started == start
+    check = evaluate(inputs(moisture=12.0, dry_since=start))
+    assert check.tasks[0].due == start.date() and check.tasks[0].started == start
+    stale = evaluate(inputs(moisture_reported_at=NOW - timedelta(hours=40)))
+    assert stale.tasks[0].due == (NOW - timedelta(hours=28)).date()
+
+
+def test_due_dates_use_the_local_day() -> None:
+    """23:30 UTC is already the next day in Warsaw: the task is due on the local date."""
+    warsaw = timezone(timedelta(hours=1))
+    late = datetime(2026, 11, 30, 23, 30, tzinfo=UTC)
+    result = evaluate(inputs(now=late, moisture=12.0, moisture_reported_at=late, local_tz=warsaw))
+    assert result.tasks[0].due == date(2026, 12, 1)

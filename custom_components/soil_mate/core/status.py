@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from enum import StrEnum
 from typing import Final
 
@@ -94,6 +94,8 @@ class PlantInputs:
     missing_since: datetime | None = None
     # Moisture estimated from the last reading and the drying rate while the sensor is silent.
     estimated_moisture: float | None = None
+    # Home Assistant's time zone: task due dates are local days (passed in, never read).
+    local_tz: tzinfo = UTC
 
     @property
     def calibrated(self) -> bool:
@@ -154,7 +156,9 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
 
     level, kind = threshold(inputs)
     floor = safety_floor(inputs)
-    today = inputs.now.date()
+
+    def local_day(moment: datetime) -> date:
+        return moment.astimezone(inputs.local_tz).date()
 
     def result(
         status: PlantStatus,
@@ -178,15 +182,22 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
         )
 
     def task(
-        task_type: TaskType, occurrence: str, severity: Severity, reason: str
+        task_type: TaskType,
+        occurrence: str,
+        severity: Severity,
+        reason: str,
+        started: datetime | None = None,
     ) -> TaskCandidate:
+        """A task due on the local day its need began (an overdue task stays overdue)."""
+        begin = started or inputs.now
         return TaskCandidate(
             key=task_key(inputs.plant_id, task_type, occurrence),
             plant_id=inputs.plant_id,
             task_type=task_type,
-            due=today,
+            due=local_day(begin),
             severity=severity,
             reasons=(reason,),
+            started=begin,
         )
 
     stale = inputs.moisture_reported_at is None or (
@@ -208,13 +219,24 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
             if inputs.moisture_reported_at
             else "never"
         )
-        check = task(TaskType.CHECK_SENSOR, since, Severity.WARNING, "no_recent_data")
+        silent_from = (
+            inputs.moisture_reported_at + inputs.stale_after
+            if inputs.moisture_reported_at
+            else None
+        )
+        check = task(TaskType.CHECK_SENSOR, since, Severity.WARNING, "no_recent_data", silent_from)
         tasks: tuple[TaskCandidate, ...] = (check,)
         reasons: tuple[str, ...] = ("no_recent_data",)
         if inputs.estimated_moisture is not None and inputs.estimated_moisture < level:
             # The plant stays on the radar (brief 6.8): low confidence, so "check", never "water".
             tasks += (
-                task(TaskType.CHECK_SOIL, f"silent-{since}", Severity.WARNING, "estimated_dry"),
+                task(
+                    TaskType.CHECK_SOIL,
+                    f"silent-{since}",
+                    Severity.WARNING,
+                    "estimated_dry",
+                    silent_from,
+                ),
             )
             reasons += ("estimated_dry",)
         return result(
@@ -244,7 +266,7 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
         occurrence = (dry_since or inputs.now).isoformat(timespec="minutes")
 
     if moisture < level and confirmed:
-        water = task(TaskType.WATER, occurrence, Severity.CRITICAL, "below_safety_floor")
+        water = task(TaskType.WATER, occurrence, Severity.CRITICAL, "below_safety_floor", dry_since)
         return result(PlantStatus.WATER_NOW, ("below_safety_floor",), (water,), *spells)
     if moisture < level and kind is not ThresholdKind.FALLBACK and inputs.calibrated:
         watered_recently = (
@@ -252,12 +274,16 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
             and inputs.now - inputs.cycle_start < AFTER_WATERING_GRACE
         )
         if watered_recently:
-            check = task(TaskType.CHECK_SOIL, occurrence, Severity.WARNING, "low_after_watering")
+            check = task(
+                TaskType.CHECK_SOIL, occurrence, Severity.WARNING, "low_after_watering", dry_since
+            )
             return result(PlantStatus.CHECK_SOIL, ("low_after_watering",), (check,), *spells)
-        water = task(TaskType.WATER, occurrence, Severity.WARNING, "below_threshold")
+        water = task(TaskType.WATER, occurrence, Severity.WARNING, "below_threshold", dry_since)
         return result(PlantStatus.WATER_NOW, ("below_threshold",), (water,), *spells)
     if moisture < level:
-        check = task(TaskType.CHECK_SOIL, occurrence, Severity.WARNING, "below_fallback_level")
+        check = task(
+            TaskType.CHECK_SOIL, occurrence, Severity.WARNING, "below_fallback_level", dry_since
+        )
         return result(PlantStatus.CHECK_SOIL, ("below_fallback_level",), (check,), *spells)
     if (
         inputs.calibrated
@@ -302,6 +328,7 @@ def add_care(
     humidity_min: float,
     temperature_min: float,
     temperature_max: float,
+    local_tz: tzinfo = UTC,
 ) -> tuple[PlantResult, dict[str, datetime]]:
     """Add air problems and routine tasks to the soil result.
 
@@ -334,7 +361,7 @@ def add_care(
                 key=task_key(plant_id, task_type, occurrence),
                 plant_id=plant_id,
                 task_type=task_type,
-                due=since[problem.value].date(),
+                due=since[problem.value].astimezone(local_tz).date(),
                 severity=Severity.INFO,
                 reasons=(problem.value,),
                 details=details,
@@ -357,7 +384,12 @@ def add_care(
 
 
 def manual_result(
-    plant_id: str, now: datetime, plan: NextCheck, *, archived: bool = False
+    plant_id: str,
+    now: datetime,
+    plan: NextCheck,
+    *,
+    archived: bool = False,
+    local_tz: tzinfo = UTC,
 ) -> PlantResult:
     """Status of a plant without a soil sensor: "check the soil" once the estimate is due."""
     learning = (
@@ -375,9 +407,10 @@ def manual_result(
         key=task_key(plant_id, TaskType.CHECK_SOIL, f"manual-{plan.occurrence}"),
         plant_id=plant_id,
         task_type=TaskType.CHECK_SOIL,
-        due=plan.due.date(),
+        due=plan.due.astimezone(local_tz).date(),
         severity=Severity.WARNING,
         reasons=("estimated_check",),
+        started=plan.due,
     )
     return PlantResult(
         PlantStatus.CHECK_SOIL,
