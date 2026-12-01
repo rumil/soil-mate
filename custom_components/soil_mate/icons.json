@@ -30,6 +30,12 @@
       },
       "summary": {
         "default": "mdi:text-box-outline"
+      },
+      "soil_moisture": {
+        "default": "mdi:water-percent"
+      },
+      "days_to_watering": {
+        "default": "mdi:timer-sand"
       }
     },
     "binary_sensor": {

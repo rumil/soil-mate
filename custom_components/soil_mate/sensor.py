@@ -18,7 +18,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 from . import SoilMateConfigEntry
 from .const import UPCOMING_DAYS
 from .coordinator import PlantCoordinator, PlantSnapshot
+from .core.assignments import Role
 from .core.events import CareEvent
 from .core.forecast import Forecast
 from .core.status import CYCLES_NEEDED, LearningStage, PlantStatus
@@ -125,9 +126,15 @@ async def async_setup_entry(
             [PlantSensor(coordinator, d) for d in PLANT_SENSORS], config_subentry_id=plant_id
         )
         async_add_entities(
-            [NextWateringSensor(coordinator), DryingRateSensor(coordinator)],
+            [
+                NextWateringSensor(coordinator),
+                DryingRateSensor(coordinator),
+                DaysToWateringSensor(coordinator),
+            ],
             config_subentry_id=plant_id,
         )
+        if Role.SOIL_MOISTURE in manager.plant(plant_id).sensors:
+            async_add_entities([SoilMoistureSensor(coordinator)], config_subentry_id=plant_id)
     async_add_entities(
         [
             TasksTodaySensor(entry.entry_id, manager),
@@ -272,6 +279,84 @@ class DryingRateSensor(PlantEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         return self._value
+
+
+MOISTURE_STEP = 1.5  # pp; MiFlora readings flicker by fractions and single points
+DUE_STEP = timedelta(hours=12)  # days to watering follows the forecast only if it moved this much
+
+
+class SoilMoistureSensor(PlantEntity, SensorEntity):
+    """The pot's soil reading on the plant's own device (D-061).
+
+    No state class: the soil sensor's own entity already keeps the statistics. A new state only
+    when the reading moved by more than a point, so a flickering sensor stays cheap to record.
+    """
+
+    _attr_device_class = SensorDeviceClass.MOISTURE
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: PlantCoordinator) -> None:
+        super().__init__(coordinator, "soil_moisture")
+        self._value: float | None = None
+        self._publish()
+
+    def _publish(self) -> None:
+        data = self.coordinator.data
+        value = data.moisture if data else None
+        if value is None or self._value is None or abs(value - self._value) >= MOISTURE_STEP:
+            self._value = value
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._publish()
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> float | None:
+        return self._value
+
+
+class DaysToWateringSensor(PlantEntity, SensorEntity):
+    """Calendar days until the next watering (or soil check): 0 today, also when overdue."""
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: PlantCoordinator) -> None:
+        super().__init__(coordinator, "days_to_watering")
+        self._due: datetime | None = None
+        self._publish()
+
+    def _publish(self) -> None:
+        data = self.coordinator.data
+        forecast = data.result.forecast if data else None
+        if forecast is None:
+            self._due = None
+        elif self._due is None or abs(forecast.due - self._due) >= DUE_STEP:
+            self._due = forecast.due  # a forecast wobbling around midnight does not flip the day
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._publish()
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> int | None:
+        data = self.coordinator.data
+        if data is None or data.plant.archived:
+            return None
+        if data.result.status is PlantStatus.WATER_NOW:
+            return 0
+        if self._due is None:
+            return None
+        return max((dt_util.as_local(self._due).date() - dt_util.now().date()).days, 0)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        target = self.coordinator.data.pot.forecast_target if self.coordinator.data else None
+        return {"target": target.value if target else None}
 
 
 class TasksUpcomingSensor(SensorEntity):

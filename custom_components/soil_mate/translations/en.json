@@ -246,6 +246,12 @@
       },
       "summary": {
         "name": "Summary"
+      },
+      "soil_moisture": {
+        "name": "Soil moisture"
+      },
+      "days_to_watering": {
+        "name": "Days to watering"
       }
     },
     "binary_sensor": {

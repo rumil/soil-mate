@@ -246,6 +246,12 @@
       },
       "summary": {
         "name": "Podsumowanie"
+      },
+      "soil_moisture": {
+        "name": "Wilgotność gleby"
+      },
+      "days_to_watering": {
+        "name": "Dni do podlewania"
       }
     },
     "binary_sensor": {
