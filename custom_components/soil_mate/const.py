@@ -67,6 +67,9 @@ HISTORY_OVERLAP: Final = timedelta(hours=6)  # re-read on refresh (late statisti
 AIR_HISTORY: Final = timedelta(days=8)  # 7-day averages plus a margin
 UPDATE_INTERVAL: Final = timedelta(minutes=30)
 REFRESH_COOLDOWN_S: Final = 90
+# After a start, sensors restore their values a moment later: an old hourly level standing in
+# for a sensor that has not reported yet is not silence until this has passed (D-058).
+STARTUP_GRACE: Final = timedelta(minutes=10)
 SAVE_DELAY_S: Final = 1
 KNOWLEDGE_MAX_AGE: Final = timedelta(days=90)
 

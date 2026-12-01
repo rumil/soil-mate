@@ -31,6 +31,7 @@ from .const import (
     DOMAIN,
     HISTORY_OVERLAP,
     REFRESH_COOLDOWN_S,
+    STARTUP_GRACE,
     UPDATE_INTERVAL,
 )
 from .core import events as ev
@@ -273,6 +274,9 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 # Last hourly level from history until the sensor reports again (restart).
                 moisture = self.pot.level
                 reported_at = max(self._hours) + timedelta(hours=1)
+                if self._last_report is None and now - self._started < STARTUP_GRACE:
+                    # Not reported since the start: the sensor may still be restoring (D-058).
+                    reported_at = max(reported_at, self._started)
         stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
         record = manager.store.plant(self.plant_id)
         estimate = None
