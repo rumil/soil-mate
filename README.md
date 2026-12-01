@@ -176,7 +176,7 @@ plant in its routine tasks step) and is announced once per episode:
 
 | Anomaly | When | What happens |
 |---|---|---|
-| Sensor silent | no reading for 12 h (configurable); critical after 3 x | status *check the sensor*; moisture is estimated from the last reading and drying rate, and if the estimate is below the threshold you also get *check the soil* (never *water*) |
+| Sensor silent | no report from the soil sensor's device for 12 h (configurable; a steady reading is fine while the device still reports its other values); critical after 3 x | status *check the sensor*; moisture is estimated from the last reading and drying rate, and if the estimate is below the threshold you also get *check the soil* (never *water*) |
 | Sensor moved | sudden sustained drop | reported for 48 h; calibration restarts |
 | Wet too long | soil barely dried for 7 / 10 / 14 days (high / medium / low sensitivity to overwatering) | status *too wet*, task to check for standing water and drainage |
 | Weak watering | a watering raised moisture less than half as much as usual | reported |
@@ -275,7 +275,11 @@ outside the library.
 
 Download the diagnostics from the integration's page (secrets, user ids and notes are removed): it
 shows what Soil Mate learned about each pot (history hours, cycles, wet anchor, threshold,
-forecast) and its settings. Please attach it to issues.
+forecast) and its settings. The status attribute `freshness` says why a reading counts as current:
+`moisture` (it reported recently), `device` (the value has not changed for a while, but other
+entities of the same sensor device and integration still report, as with MiFlora sensors that only
+write a changed value) or `history` (right after a restart). The times behind it are in the
+diagnostics and in `soil_mate.get_status` (`moisture_last_reported`, `device_last_seen`). Please attach it to issues.
 
 ## Development
 

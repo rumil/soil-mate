@@ -144,6 +144,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     "status": snap.result.status.value,
                     "reasons": list(snap.result.reasons),
                     "soil_moisture": snap.moisture,
+                    "freshness": snap.freshness,
+                    "moisture_last_reported": _iso(snap.moisture_last_reported),
+                    "device_last_seen": _iso(snap.device_last_seen),
                     "check_soil_below": snap.result.check_soil_below,
                     "last_watered": snap.last_watering.at.isoformat()
                     if snap.last_watering
@@ -223,6 +226,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         probatio.Schema({probatio.Required(ATTR_PLANT): cv.string}),
         SupportsResponse.OPTIONAL,
     )
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
 
 
 def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any]:

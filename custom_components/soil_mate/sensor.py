@@ -69,6 +69,7 @@ PLANT_SENSORS: tuple[PlantSensorDescription, ...] = (
             "water_now_below": s.result.water_now_below,
             "species": s.profile.scientific_name,
             "profile_verified": s.profile.verified,
+            "freshness": s.freshness,
         },
     ),
     PlantSensorDescription(
