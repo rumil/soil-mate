@@ -484,16 +484,10 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     return self.async_update_and_abort(
                         self._get_entry(), self._get_reconfigure_subentry(), data_updates=self._data
                     )
-                return self.async_create_entry(
-                    title=self._name,
-                    data={
-                        CONF_ARCHIVED: False,
-                        CONF_OVERRIDES: {},
-                        CONF_MANUAL_THRESHOLD: None,
-                        CONF_EXTERNAL_ACCEPTED: False,
-                    }
-                    | self._data,
-                )
+                if not sensors.get(Role.SOIL_MOISTURE.value):
+                    # Without a sensor the pot drives the estimate: ask now, not later (D-064).
+                    return await self.async_step_pot()
+                return self._create_plant()
         if user_input is None:
             if self.source == SOURCE_RECONFIGURE:
                 data = self._get_reconfigure_subentry().data
@@ -717,10 +711,22 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             },
         )
 
+    def _create_plant(self) -> SubentryFlowResult:
+        return self.async_create_entry(
+            title=self._name,
+            data={
+                CONF_ARCHIVED: False,
+                CONF_OVERRIDES: {},
+                CONF_MANUAL_THRESHOLD: None,
+                CONF_EXTERNAL_ACCEPTED: False,
+            }
+            | self._data,
+        )
+
     async def async_step_pot(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Optional pot data: refines the estimate for plants without a sensor (D-047)."""
-        subentry = self._get_reconfigure_subentry()
-        data = subentry.data
+        adding = self.source != SOURCE_RECONFIGURE
+        data = self._data if adding else self._get_reconfigure_subentry().data
         keys = (
             CONF_POT_DIAMETER,
             CONF_POT_HEIGHT,
@@ -730,7 +736,12 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         )
         if user_input is not None:
             updates = {key: user_input.get(key) or None for key in keys}
-            return self.async_update_and_abort(self._get_entry(), subentry, data_updates=updates)
+            if adding:
+                self._data |= updates
+                return self._create_plant()
+            return self.async_update_and_abort(
+                self._get_entry(), self._get_reconfigure_subentry(), data_updates=updates
+            )
 
         def choice(key: str, options: list[str]) -> selector.SelectSelector:
             return selector.SelectSelector(

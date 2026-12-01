@@ -135,9 +135,15 @@ async def test_unknown_species_via_gbif_and_custom(
     )
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
+    # No soil sensor: the pot step comes right away, since the estimate depends on it (D-064).
+    assert result["step_id"] == "pot"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"pot_diameter_cm": 14, "pot_material": "terracotta"}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     data = entry.get_subentries_of_type(SUBENTRY_PLANT)[0].data
     assert data["species_id"] is None and data["scientific_name"] == "Alocasia amazonica"
+    assert data["pot_diameter_cm"] == 14 and data["pot_material"] == "terracotta"
 
     aioclient_mock.clear_requests()
     aioclient_mock.get("https://api.gbif.org/v2/species/match", status=500)
