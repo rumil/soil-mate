@@ -40,7 +40,8 @@ PROFILE_INSTRUCTIONS = (
     "mostly_dry (let most of the soil dry); overwatering_sensitivity low/medium/high; "
     "air_humidity_min in %; temperature_min/max in °C for healthy growth; dormancy_months are the "
     "months of slow growth (numbers 1-12, may be empty); fertilizing_months when to feed; "
-    "fertilizing_interval_days; repot_interval_months; toxic_to_pets true/false; base_drying_days "
+    "fertilizing_interval_days; repot_interval_months; toxic_to_pets true/false; wet_leaves_ok "
+    "(false when water on the leaves causes spots or rot, e.g. hairy leaves); base_drying_days "
     "from watering until the soil is 'dry' for the watering style in a 15 cm pot. Be cautious when "
     "unsure. In 'rationale' explain the main choices in two sentences.{reference}"
 )
@@ -74,6 +75,7 @@ PROFILE_STRUCTURE = probatio.Schema(
         probatio.Required("fertilizing_interval_days"): _number(7, 180),
         probatio.Required("repot_interval_months"): _number(6, 120),
         probatio.Required("toxic_to_pets"): selector.BooleanSelector(),
+        probatio.Required("wet_leaves_ok"): selector.BooleanSelector(),
         probatio.Required("base_drying_days"): _number(2, 60),
         probatio.Required("rationale"): selector.TextSelector(),
     }
