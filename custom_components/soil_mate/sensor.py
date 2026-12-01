@@ -32,6 +32,8 @@ from .core.forecast import Forecast
 from .core.status import CYCLES_NEEDED, LearningStage, PlantStatus
 from .entity import PlantEntity, entry_device_info
 from .manager import SoilMateManager
+from .overview import async_labels
+from .summary import summary_lines, summary_text
 
 PARALLEL_UPDATES = 0
 
@@ -420,7 +422,11 @@ class TasksUpcomingSensor(SensorEntity):
 
 
 class SummarySensor(SensorEntity):
-    """AI-written summary of the computed state (state: when it was written; text unrecorded)."""
+    """What the plants need, in a few sentences (state: when the text last changed).
+
+    The text is built from the computed tasks whenever they change (D-062). An AI rewording is
+    shown only while it was written from the current text; otherwise the plain text is shown.
+    """
 
     _attr_has_entity_name = True
     _attr_translation_key = "summary"
@@ -432,15 +438,33 @@ class SummarySensor(SensorEntity):
         self._manager = manager
         self._attr_unique_id = f"{entry_id}_summary"
         self._attr_device_info = entry_device_info(entry_id)
+        self._labels: dict[str, str] = {}
+        self._text: str | None = None
+        self._changed: datetime | None = None
+
+    def _refresh(self) -> None:
+        language = self._manager.task_language
+        basis = summary_text(summary_lines(self.hass, self._manager, self._labels, language))
+        stored = self._manager.store.summary
+        text = stored["text"] if stored.get("basis") == basis and stored.get("text") else basis
+        if text != self._text:
+            self._text, self._changed = text, dt_util.utcnow()
 
     @property
     def native_value(self) -> datetime | None:
-        at = self._manager.store.summary.get("at")
-        return dt_util.parse_datetime(at) if at else None
+        return self._changed
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"text": self._manager.store.summary.get("text")}
+        return {"text": self._text}
 
     async def async_added_to_hass(self) -> None:
-        self.async_on_remove(self._manager.async_add_task_listener(self.async_write_ha_state))
+        self._labels = await async_labels(self.hass, self._manager.task_language)
+        self._refresh()
+
+        @callback
+        def _changed() -> None:
+            self._refresh()
+            self.async_write_ha_state()
+
+        self.async_on_remove(self._manager.async_add_task_listener(_changed))

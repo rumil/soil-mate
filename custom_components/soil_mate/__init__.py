@@ -18,7 +18,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AI_TASK, CONF_AREA_ID, CONF_SUMMARY_TIME, DOMAIN
+from .const import CONF_AI_TASK, CONF_AREA_ID, CONF_SUMMARY_AI, CONF_SUMMARY_TIME, DOMAIN
 from .coordinator import PlantCoordinator
 from .core.events import EventSource
 from .core.manual import CheckAnswer
@@ -119,9 +119,10 @@ def _async_notification_action(manager: SoilMateManager, event: Event[dict[str, 
 
 
 def _async_schedule_summary(hass: HomeAssistant, entry: SoilMateConfigEntry) -> None:
-    """Write the AI summary daily at the configured time (only with an AI Task entity)."""
+    """Reword the summary with AI daily at the configured time (when chosen, D-062)."""
     when = entry.options.get(CONF_SUMMARY_TIME)
-    if not when or not entry.options.get(CONF_AI_TASK):
+    options = entry.options
+    if not when or not options.get(CONF_AI_TASK) or not options.get(CONF_SUMMARY_AI):
         return
     hour, minute, *_ = (int(part) for part in str(when).split(":"))
 

@@ -47,6 +47,7 @@ CONF_ROUTINE_TASKS: Final = "routine_tasks"  # global switch; CONF_AIR_WARNINGS 
 CONF_ANOMALIES: Final = "anomalies"  # enabled anomaly types (global)
 CONF_AI_TASK: Final = "ai_task_entity"  # optional AI Task entity (summary, profiles)
 CONF_SUMMARY_TIME: Final = "summary_time"  # optional daily summary time "HH:MM:SS"
+CONF_SUMMARY_AI: Final = "summary_ai"  # let AI reword the summary line by line (D-062)
 CONF_BATTERY_LOW: Final = "battery_low"
 CONF_ANOMALY_WARNINGS: Final = "anomaly_warnings"  # per plant
 CONF_HUMIDIFIER: Final = "humidifier"  # per plant: dry-air advice uses a humidifier (D-060)

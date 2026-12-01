@@ -26,13 +26,15 @@
           "anomalies": "Anomalies to report",
           "battery_low": "Low battery below",
           "ai_task_entity": "AI Task entity (optional)",
-          "summary_time": "Daily summary at (optional)"
+          "summary_time": "Daily AI rewording at (optional)",
+          "summary_ai": "Let AI reword the summary (optional)"
         },
         "data_description": {
           "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io.",
           "calendar_days": "How many days ahead the calendar shows forecast waterings.",
           "task_language": "To-do items and calendar events are shared by everyone in the household, so their language is set here, not per user.",
-          "ai_task_entity": "Writes the plant summary and profiles for species outside the library. Leave empty to turn AI features off."
+          "ai_task_entity": "Writes the plant summary and profiles for species outside the library. Leave empty to turn AI features off.",
+          "summary_ai": "Off: the summary is plain text built from the tasks, always current. On: the AI Task entity rewords it at the time below; a sentence that changes which plants it is about is not used."
         }
       }
     },
@@ -441,6 +443,12 @@
         "forecast_off": "Forecast far from reality",
         "low_battery": "Low sensor battery"
       }
+    },
+    "summary_text": {
+      "options": {
+        "nothing_today": "Nothing to do for the plants today",
+        "coming_up": "Coming up"
+      }
     }
   },
   "services": {
@@ -542,7 +550,7 @@
     },
     "generate_summary": {
       "name": "Generate plant summary",
-      "description": "Asks the configured AI Task entity to describe today's state of the plants, using only Soil Mate's computed data."
+      "description": "Writes today's plant summary from the computed tasks; with AI rewording chosen in the options, asks the AI Task entity to reword it line by line and keeps only sentences that name the same plants."
     },
     "generate_profile": {
       "name": "Generate species profile",

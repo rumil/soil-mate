@@ -413,8 +413,9 @@ class SoilMateManager:
         return list(self.store.plant(plant_id).checks)
 
     @callback
-    def async_set_summary(self, at: datetime, text: str) -> None:
-        self.store.summary = {"at": at.isoformat(), "text": text}
+    def async_set_summary(self, at: datetime, text: str, basis: str | None = None) -> None:
+        """Store a summary; ``basis`` is the deterministic text it was written from."""
+        self.store.summary = {"at": at.isoformat(), "text": text, "basis": basis or text}
         self.store.async_schedule_save()
         self._async_tasks_changed()
 

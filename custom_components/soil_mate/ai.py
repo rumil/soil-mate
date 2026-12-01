@@ -8,7 +8,7 @@ accepts it in the plant's care profile step (and acceptance is reset when it is 
 
 from __future__ import annotations
 
-import json
+import logging
 from typing import Any
 
 import probatio
@@ -17,20 +17,29 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import selector
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AI_TASK, CONF_EXTERNAL_ACCEPTED, DOMAIN
+from .const import CONF_AI_TASK, CONF_EXTERNAL_ACCEPTED, CONF_SUMMARY_AI, DOMAIN
 from .core.profile import FIELDS, ProfileError, Sensitivity, WateringStyle, normalize
 from .manager import SoilMateManager
-from .overview import async_labels, overview
+from .overview import async_labels
+from .summary import checked_sentences, summary_lines, summary_text
+
+_LOGGER = logging.getLogger(__name__)
 
 # Generated temperatures further than this from OpenPlantbook's range are flagged (°C).
 CONSISTENCY_MARGIN = 5
 
 SUMMARY_INSTRUCTIONS = (
-    "Write a short summary, in the language with code '{language}', of the state of the house "
-    "plants below for the household. Use ONLY the data given: do not add facts, plants, dates, "
-    "numbers or care advice that are not in it. Start with what needs doing now (the 'actions'), "
-    "then what comes up in the next days ('upcoming'). If nothing needs doing, say so in one "
-    "sentence. At most five sentences, plain text.\n\nData:\n{data}"
+    "Reword each numbered line below as one short, natural sentence for the household, in the "
+    "language with code '{language}'. Keep every plant and room name of the line and add no "
+    "other name. Do not add facts, dates, numbers or advice, and do not merge lines: one "
+    "sentence per line, in the same order.\n\n{lines}"
+)
+SUMMARY_STRUCTURE = probatio.Schema(
+    {
+        probatio.Required("sentences"): selector.TextSelector(
+            selector.TextSelectorConfig(multiple=True)
+        )
+    }
 )
 
 PROFILE_INSTRUCTIONS = (
@@ -90,24 +99,36 @@ def _ai_entity(manager: SoilMateManager) -> str:
 
 
 async def async_generate_summary(hass: HomeAssistant, manager: SoilMateManager) -> dict[str, Any]:
-    """Ask the configured AI Task entity to describe today's computed state."""
+    """Today's summary: the deterministic text, reworded by AI when chosen and checked (D-062)."""
     from homeassistant.components.ai_task import async_generate_data  # noqa: PLC0415
 
-    entity_id = _ai_entity(manager)
     language = manager.task_language
     labels = await async_labels(hass, language)
-    data = overview(hass, manager, labels, days=3)
-    result = await async_generate_data(
-        hass,
-        task_name="Soil Mate summary",
-        entity_id=entity_id,
-        instructions=SUMMARY_INSTRUCTIONS.format(
-            language=language, data=json.dumps(data, ensure_ascii=False)
-        ),
-    )
-    text = str(result.data).strip()
-    manager.async_set_summary(dt_util.utcnow(), text)
-    return {"generated_at": dt_util.utcnow().isoformat(), "text": text}
+    lines = summary_lines(hass, manager, labels, language)
+    basis = summary_text(lines)
+    text, reworded = basis, False
+    if manager.entry.options.get(CONF_SUMMARY_AI):
+        entity_id = _ai_entity(manager)
+        numbered = "\n".join(f"{n}. {line.text}" for n, line in enumerate(lines, start=1))
+        result = await async_generate_data(
+            hass,
+            task_name="Soil Mate summary",
+            entity_id=entity_id,
+            instructions=SUMMARY_INSTRUCTIONS.format(language=language, lines=numbered),
+            structure=SUMMARY_STRUCTURE,
+        )
+        raw = result.data.get("sentences") if isinstance(result.data, dict) else None
+        sentences = [str(s) for s in raw] if isinstance(raw, list) else []
+        known = [p.name for p in manager.plants().values()] + [
+            n for line in lines for n in line.names
+        ]
+        checked = checked_sentences(sentences, lines, known)
+        if checked is None:
+            _LOGGER.info("AI summary left out: a sentence changed the plants of its line")
+        else:
+            text, reworded = checked, True
+    manager.async_set_summary(dt_util.utcnow(), text, basis)
+    return {"generated_at": dt_util.utcnow().isoformat(), "text": text, "reworded": reworded}
 
 
 def check_generated(

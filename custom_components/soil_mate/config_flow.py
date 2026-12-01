@@ -61,6 +61,7 @@ from .const import (
     CONF_SENSORS,
     CONF_SPECIES_ID,
     CONF_STALE_HOURS,
+    CONF_SUMMARY_AI,
     CONF_SUMMARY_TIME,
     CONF_TASK_LANGUAGE,
     DEFAULT_CALENDAR_DAYS,
@@ -282,6 +283,7 @@ class SoilMateOptionsFlow(OptionsFlow):
                 probatio.Optional(CONF_AI_TASK): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="ai_task")
                 ),
+                probatio.Optional(CONF_SUMMARY_AI): selector.BooleanSelector(),
                 probatio.Optional(CONF_SUMMARY_TIME): selector.TimeSelector(),
                 probatio.Optional(CONF_TASK_LANGUAGE): selector.SelectSelector(
                     selector.SelectSelectorConfig(
