@@ -49,6 +49,7 @@ CONF_AI_TASK: Final = "ai_task_entity"  # optional AI Task entity (summary, prof
 CONF_SUMMARY_TIME: Final = "summary_time"  # optional daily summary time "HH:MM:SS"
 CONF_BATTERY_LOW: Final = "battery_low"
 CONF_ANOMALY_WARNINGS: Final = "anomaly_warnings"  # per plant
+CONF_HUMIDIFIER: Final = "humidifier"  # per plant: dry-air advice uses a humidifier (D-060)
 EVENT_ANOMALY: Final = "soil_mate_anomaly"
 EVENT_TASK_DUE: Final = "soil_mate_task_due"
 ANNOUNCE_RETENTION_DAYS: Final = 60

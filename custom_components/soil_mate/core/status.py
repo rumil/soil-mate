@@ -332,23 +332,31 @@ def add_care(
     temperature_min: float,
     temperature_max: float,
     local_tz: tzinfo = UTC,
+    acknowledged: Mapping[str, datetime] | None = None,
+    humidifier: bool = False,
+    wet_leaves_ok: bool = True,
+    own_leaf_cleaning: bool = False,
 ) -> tuple[PlantResult, dict[str, datetime]]:
     """Add air problems and routine tasks to the soil result.
 
     An air problem gives one task per episode (keyed by when it began, persisted in
-    ``air_since``): once checked off it stays hidden until the air was fine again. Returns the
-    combined result and the new ``air_since``.
+    ``air_since``): once checked off it stays hidden until the air was fine again, and the
+    acknowledged episode (``acknowledged``: problem -> episode start) no longer sets the status.
+    Dry air also brings a spider mite check every week and a leaf rinse every two weeks for as
+    long as it lasts (D-060). Returns the combined result and the new ``air_since``.
     """
     if result.status is PlantStatus.ARCHIVED:
         return result, {}
     problems = air.problems if air else ()
     since = {p.value: air_since.get(p.value, now) for p in problems}
+    done = acknowledged or {}
     tasks = list(result.tasks)
     reasons = list(result.reasons)
     statuses: list[PlantStatus] = [result.status]
     for problem in problems:
         reasons.append(problem.value)
-        statuses.append(PlantStatus(problem.value))
+        if done.get(problem.value) != since[problem.value]:
+            statuses.append(PlantStatus(problem.value))
         occurrence = f"{problem.value}-{since[problem.value].isoformat(timespec='minutes')}"
         if problem is AirProblem.TOO_DRY:
             task_type = TaskType.AIR
@@ -366,12 +374,24 @@ def add_care(
                 task_type=task_type,
                 due=since[problem.value].astimezone(local_tz).date(),
                 severity=Severity.INFO,
-                reasons=(problem.value,),
+                reasons=(problem.value,)
+                if humidifier or problem is not AirProblem.TOO_DRY
+                else (problem.value, "no_humidifier"),
                 details=details,
                 group=(air_sensors or {}).get(problem),
                 started=since[problem.value],
             )
         )
+        if problem is AirProblem.TOO_DRY:
+            tasks += _dry_air_care(
+                plant_id,
+                now,
+                since[problem.value],
+                (air_sensors or {}).get(problem),
+                humidity_min,
+                local_tz,
+                rinse=None if own_leaf_cleaning else wet_leaves_ok,
+            )
     for task in routine_tasks:
         tasks.append(task)
         if task.task_type is TaskType.FERTILIZE:
@@ -384,6 +404,54 @@ def add_care(
     else:
         status = min(statuses, key=lambda s: PRIORITY.index(s) if s in PRIORITY else 99)
     return replace(result, status=status, reasons=tuple(reasons), tasks=tuple(tasks)), since
+
+
+# Dry-air care while an episode lasts (D-060; intervals are assumptions, sources say "regularly").
+MITE_CHECK_EVERY: Final = timedelta(days=7)
+LEAF_RINSE_EVERY: Final = timedelta(days=14)
+
+
+def _dry_air_care(  # noqa: PLR0917 (private helper of add_care)
+    plant_id: str,
+    now: datetime,
+    since: datetime,
+    group: str | None,
+    humidity_min: float,
+    local_tz: tzinfo,
+    *,
+    rinse: bool | None,
+) -> list[TaskCandidate]:
+    """The latest spider mite check and leaf rinse that dry air since ``since`` calls for.
+
+    ``rinse``: True rinse or wipe the leaves, False brush them dry (leaves that must stay dry),
+    None no rinse (the plant has its own leaf-cleaning routine).
+    """
+    stamp = since.isoformat(timespec="minutes")
+    plans = [(TaskType.CHECK_PESTS, "spider_mites", MITE_CHECK_EVERY)]
+    if rinse is not None:
+        plans.append(
+            (TaskType.CLEAN, "rinse_leaves" if rinse else "brush_leaves", LEAF_RINSE_EVERY)
+        )
+    tasks: list[TaskCandidate] = []
+    for task_type, reason, every in plans:
+        count = int((now - since) / every)
+        if count < 1:
+            continue
+        start = since + count * every
+        tasks.append(
+            TaskCandidate(
+                key=task_key(plant_id, task_type, f"{reason}-{stamp}-{count}"),
+                plant_id=plant_id,
+                task_type=task_type,
+                due=start.astimezone(local_tz).date(),
+                severity=Severity.INFO,
+                reasons=(reason,),
+                details=(("limit", humidity_min),),
+                group=group,
+                started=start,
+            )
+        )
+    return tasks
 
 
 def manual_result(

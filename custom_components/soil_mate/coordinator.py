@@ -392,6 +392,11 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             temperature_min=profile["temperature_min"],
             temperature_max=profile["temperature_max"],
             local_tz=dt_util.get_default_time_zone(),
+            acknowledged=manager.store.plant(self.plant_id).air_acknowledged,
+            humidifier=plant.humidifier,
+            wet_leaves_ok=bool(profile["wet_leaves_ok"]),
+            own_leaf_cleaning=plant.clean_days > 0
+            and bool(manager.entry.options.get(CONF_ROUTINE_TASKS, True)),
         )
         manager.async_set_air_since(self.plant_id, air_since)
         anomalies = self._anomalies(now, plant, profile, result, reported_at)

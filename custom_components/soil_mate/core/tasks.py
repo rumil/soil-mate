@@ -28,6 +28,7 @@ class TaskType(StrEnum):
     CHECK_SENSOR = "check_sensor"
     CUSTOM = "custom"
     AIR = "air"  # air too dry: advice in the description
+    CHECK_PESTS = "check_pests"  # spider mites while the air is dry (D-060)
     TEMPERATURE = "temperature"  # too cold or too hot
 
 

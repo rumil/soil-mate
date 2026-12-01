@@ -144,11 +144,13 @@
             "custom_task_days": "Własne zadanie: co (dni)",
             "pause_in_rest": "Wstrzymaj obracanie, czyszczenie i własne zadanie w okresie spoczynku",
             "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
-            "anomaly_warnings": "Ostrzeżenia o anomaliach (mokra ziemia, słabe podlanie, problemy z czujnikiem)"
+            "anomaly_warnings": "Ostrzeżenia o anomaliach (mokra ziemia, słabe podlanie, problemy z czujnikiem)",
+            "humidifier": "Używam nawilżacza dla tej rośliny"
           },
           "data_description": {
             "fertilizing_days": "Puste: według gatunku (nawóz płynny) albo 90 dni (pałeczki lub granulat).",
-            "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku."
+            "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku.",
+            "humidifier": "Wyłączone: porady przy suchym powietrzu dotyczą ustawienia roślin, a dopóki powietrze jest suche, dochodzą kontrola przędziorków i płukanie liści."
           }
         },
         "pot": {
@@ -304,7 +306,8 @@
         "check_sensor": "Sprawdź czujnik",
         "custom": "Zadanie",
         "air": "Za suche powietrze",
-        "temperature": "Sprawdź temperaturę"
+        "temperature": "Sprawdź temperaturę",
+        "check_pests": "Sprawdź przędziorki"
       }
     },
     "event_type": {
@@ -383,7 +386,15 @@
         "below_threshold_learned": "Wilgotność ziemi {moisture}%, poniżej progu podlewania tej doniczki {threshold}% (nauczonego z jej historii); sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
         "below_threshold_manual": "Wilgotność ziemi {moisture}%, poniżej ustawionego przez Ciebie progu podlewania {threshold}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
         "below_fallback_level": "Wilgotność ziemi {moisture}%, poniżej ostrożnego poziomu {threshold}% od {since}. Soil Mate wciąż uczy się tej doniczki, więc prosi o sprawdzenie, a nie o podlanie: podlej, jeśli ziemia jest sucha dla tej rośliny.",
-        "low_after_watering": "Podlana mniej niż dobę temu, a czujnik wciąż pokazuje {moisture}% (próg podlewania {threshold}%). Sprawdź, czy woda wsiąkła przy czujniku, czy spłynęła po ściance doniczki."
+        "low_after_watering": "Podlana mniej niż dobę temu, a czujnik wciąż pokazuje {moisture}% (próg podlewania {threshold}%). Sprawdź, czy woda wsiąkła przy czujniku, czy spłynęła po ściance doniczki.",
+        "air_too_dry_no_humidifier": "Wilgotność powietrza od tygodnia ok. {value}%; ten gatunek potrzebuje co najmniej {limit}%. Bez nawilżacza: odsuń roślinę od kaloryfera i postaw blisko innych roślin; tacka z mokrym keramzytem pod doniczką (doniczka nad wodą) trochę pomaga. Zraszanie nie pomaga: działa kilka minut.",
+        "air_too_dry_no_humidifier_room": "Wilgotność powietrza od tygodnia ok. {value}%. Potrzebują więcej: {plants}. Bez nawilżacza: odsuń je od kaloryfera i ustaw razem; tacka z mokrym keramzytem pod doniczką (doniczka nad wodą) trochę pomaga. Zraszanie nie pomaga: działa kilka minut.",
+        "spider_mites": "Suche powietrze sprzyja przędziorkom. Obejrzyj spód liści: szukaj delikatnej pajęczynki i drobnych jasnych plamek. Jeśli je znajdziesz, opłucz roślinę pod prysznicem i odstaw ją od innych.",
+        "spider_mites_room": "Suche powietrze sprzyja przędziorkom. Obejrzyj spód liści: {plants}. Szukaj delikatnej pajęczynki i drobnych jasnych plamek. Jeśli je znajdziesz, opłucz tę roślinę pod prysznicem i odstaw ją od innych.",
+        "rinse_leaves": "Opłucz liście letnią wodą pod prysznicem albo przetrzyj je wilgotną ściereczką, także od spodu: usuwa to kurz i przędziorki.",
+        "rinse_leaves_room": "Opłucz liście letnią wodą pod prysznicem albo przetrzyj je wilgotną ściereczką, także od spodu: {plants}. Usuwa to kurz i przędziorki.",
+        "brush_leaves": "Liście tej rośliny muszą pozostać suche: zmieć kurz miękkim, suchym pędzelkiem.",
+        "brush_leaves_room": "Liście tych roślin muszą pozostać suche: {plants}. Zmieć kurz miękkim, suchym pędzelkiem."
       }
     },
     "pot_material": {

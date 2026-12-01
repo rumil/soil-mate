@@ -344,3 +344,54 @@ def test_water_and_check_tasks_carry_the_numbers_for_their_text() -> None:
     assert floor.reasons[0] == "below_safety_floor" and dict(floor.details)["moisture"] == 8.0
     check = evaluate(inputs(moisture=12.0, dry_since=start)).tasks[0]
     assert check.reasons[0] == "below_fallback_level" and dict(check.details)["threshold"] == 20.0
+
+
+def test_dry_air_without_humidifier_gives_care_that_helps() -> None:
+    """D-060: placement advice once, then mite checks and leaf rinses while the air stays dry;
+    once the advice is checked off, dry air no longer drives the plant's status."""
+    limits = {"humidity_min": 60.0, "temperature_min": 18.0, "temperature_max": 30.0}
+    dry = AirResult(humidity_7d=36.0, humidity_24h=35.0, problems=(AirProblem.TOO_DRY,))
+    ok = evaluate(inputs())
+    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
+
+    def care(days: float, **kw: object) -> tuple[PlantStatus, list[TaskCandidate]]:
+        result, _ = add_care(
+            ok,
+            plant_id="p1",
+            now=NOW + timedelta(days=days),
+            air=dry,
+            air_since={"air_too_dry": NOW},
+            routine_tasks=[],
+            air_sensors=room,
+            **(limits | kw),  # type: ignore[arg-type]
+        )
+        return result.status, list(result.tasks)
+
+    status, tasks = care(0)
+    assert status is PlantStatus.AIR_TOO_DRY
+    [advice] = tasks
+    assert advice.reasons == ("air_too_dry", "no_humidifier")
+    assert care(0, humidifier=True)[1][0].reasons == ("air_too_dry",)
+
+    # Checked off: the episode is acknowledged, the status follows the soil again.
+    status, tasks = care(0, acknowledged={"air_too_dry": NOW})
+    assert status is PlantStatus.OK and [t.task_type for t in tasks] == [TaskType.AIR]
+
+    # A week in: a spider mite check for the room; two weeks: also a leaf rinse.
+    _, week = care(7.5, acknowledged={"air_too_dry": NOW})
+    mites = next(t for t in week if t.task_type is TaskType.CHECK_PESTS)
+    assert mites.reasons == ("spider_mites",) and mites.group == "sensor.room_humidity"
+    assert mites.due == (NOW + timedelta(days=7)).date() and mites.severity is Severity.INFO
+    assert not any(t.task_type is TaskType.CLEAN for t in week)
+    _, fortnight = care(14.5, acknowledged={"air_too_dry": NOW})
+    rinse = next(t for t in fortnight if t.task_type is TaskType.CLEAN)
+    assert rinse.reasons == ("rinse_leaves",)
+    assert {t.key for t in fortnight if t.task_type is TaskType.CHECK_PESTS} != {mites.key}
+    brush = care(14.5, wet_leaves_ok=False)[1]
+    assert next(t for t in brush if t.task_type is TaskType.CLEAN).reasons == ("brush_leaves",)
+    # A plant with its own leaf-cleaning routine gets no extra rinse.
+    assert not any(t.task_type is TaskType.CLEAN for t in care(14.5, own_leaf_cleaning=True)[1])
+    # An old acknowledgement (earlier episode) does not count for a new one.
+    assert care(0, acknowledged={"air_too_dry": NOW - timedelta(days=30)})[0] is (
+        PlantStatus.AIR_TOO_DRY
+    )

@@ -163,7 +163,7 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
         ),
         [
             StatisticData(start=start + timedelta(hours=k), mean=36, min=35, max=37)
-            for k in range(8 * 24)
+            for k in range(16 * 24)  # also covers the week the test moves forward
         ],
     )
     await async_wait_recording_done(hass)
@@ -191,8 +191,10 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
     assert item["summary"] == "Air too dry: Living room"
     assert item["description"].startswith("Air humidity has averaged about 36% for a week.")
     assert "Anthurium (60%); Lily (40%)" in item["description"]
+    assert "Without a humidifier" in item["description"]  # D-060: no humidifier by default
 
-    # Acknowledged once: it does not come back while the air stays dry.
+    # Acknowledged once: it does not come back while the air stays dry, and the episode no
+    # longer drives the status of the plants in the room (D-060).
     await _complete(hass, item["uid"])
     freezer.tick(timedelta(days=1))
     _report(hass, probe)
@@ -200,7 +202,22 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert await todo_items(hass) == []
-    assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "air_too_dry"
+    status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
+    assert status.state == "ok" and "air_too_dry" in status.attributes["reasons"]
+    assert hass.states.get(entity(hass, entry, "p2", "sensor:status")).state == "ok"
+    assert (
+        hass.states.get(entity(hass, entry, "p1", "binary_sensor:needs_attention")).state == "off"
+    )
+
+    # A week into the dry spell: one spider mite check for the room.
+    freezer.tick(timedelta(days=6, hours=1))
+    _report(hass, probe)
+    _report(hass, other)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    (mites,) = await todo_items(hass)
+    assert mites["summary"] == "Check for spider mites: Living room"
+    assert "Anthurium, Lily" in mites["description"]
 
 
 async def test_routines_step(
@@ -236,6 +253,7 @@ async def test_routines_step(
             "rotate_days": 21,
             "repot_months": 0,
             "air_warnings": False,
+            "humidifier": True,
         },
     )
     assert result["type"] is FlowResultType.ABORT
@@ -243,6 +261,7 @@ async def test_routines_step(
     plant = entry.runtime_data.manager.plant("p1")
     assert plant.fertilizing_mode == "long_acting" and plant.rotate_days == 21
     assert plant.repot_months == 0 and plant.air_warnings is False
+    assert plant.humidifier is True
     assert DOMAIN == "soil_mate"
 
 

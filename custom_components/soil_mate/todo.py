@@ -204,7 +204,12 @@ def task_advice(
     if task.started is not None:
         language = manager.task_language if manager is not None else "en"
         values["since"] = since_text(task.started, language)
-    if room and manager is not None:
+    if room and manager is not None and task.reasons[0] in NAMES_ONLY:
+        names = manager.plants()
+        values["plants"] = ", ".join(
+            sorted(names[m].name if m in names else m for m, _ in task.members)
+        )
+    elif room and manager is not None:
         unit = "%" if task.task_type is TaskType.AIR else " °C"
         names = manager.plants()
         by_limit: dict[float, list[str]] = {}
@@ -219,6 +224,10 @@ def task_advice(
         return template.format(**values)
     except KeyError, IndexError, ValueError:
         return None
+
+
+# Room tasks that list plant names without each plant's limit (D-060).
+NAMES_ONLY = frozenset({"spider_mites", "rinse_leaves", "brush_leaves"})
 
 
 def since_text(moment: datetime, language: str) -> str:

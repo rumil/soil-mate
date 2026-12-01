@@ -42,6 +42,7 @@ from .const import (
     CONF_FERTILIZING_DAYS,
     CONF_FERTILIZING_MODE,
     CONF_GBIF_KEY,
+    CONF_HUMIDIFIER,
     CONF_MANUAL_THRESHOLD,
     CONF_OPB_CLIENT_ID,
     CONF_OPB_CLIENT_SECRET,
@@ -644,6 +645,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     CONF_PAUSE_IN_REST: bool(user_input.get(CONF_PAUSE_IN_REST, False)),
                     CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
                     CONF_ANOMALY_WARNINGS: bool(user_input.get(CONF_ANOMALY_WARNINGS, True)),
+                    CONF_HUMIDIFIER: bool(user_input.get(CONF_HUMIDIFIER, False)),
                 }
                 return self.async_update_and_abort(
                     self._get_entry(), subentry, data_updates=updates
@@ -683,6 +685,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 probatio.Optional(CONF_PAUSE_IN_REST): selector.BooleanSelector(),
                 probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
                 probatio.Optional(CONF_ANOMALY_WARNINGS): selector.BooleanSelector(),
+                probatio.Optional(CONF_HUMIDIFIER): selector.BooleanSelector(),
             }
         )
         current = {
@@ -696,6 +699,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             CONF_PAUSE_IN_REST: data.get(CONF_PAUSE_IN_REST, False),
             CONF_AIR_WARNINGS: data.get(CONF_AIR_WARNINGS, True),
             CONF_ANOMALY_WARNINGS: data.get(CONF_ANOMALY_WARNINGS, True),
+            CONF_HUMIDIFIER: data.get(CONF_HUMIDIFIER, False),
         }
         months = ", ".join(str(m) for m in profile["fertilizing_months"])
         rest = ", ".join(str(m) for m in profile["dormancy_months"]) or "-"

@@ -21,7 +21,7 @@ from .core.manual import Check, CheckAnswer
 from .core.tasks import TaskState
 
 STORAGE_VERSION: Final = 1
-STORAGE_MINOR: Final = 1
+STORAGE_MINOR: Final = 2  # 1.2: air_acknowledged (D-060)
 KNOWLEDGE_VERSION: Final = 1
 
 
@@ -33,7 +33,7 @@ class _VersionedStore(Store[dict[str, Any]]):
     async def _async_migrate_func(
         self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
     ) -> dict[str, Any]:
-        # No migrations yet: version 1.1 is the first format. Future changes add steps here.
+        # 1.1 -> 1.2 only adds the optional ``air_acknowledged`` (empty when missing).
         return old_data
 
 
@@ -47,6 +47,8 @@ class PlantRecord:
     rejected: list[str] = field(default_factory=list)
     added: datetime | None = None  # first seen; routines never done count from here
     air_since: dict[str, datetime] = field(default_factory=dict)  # start of air problems
+    # Air problem -> start of the episode whose task was checked off (D-060).
+    air_acknowledged: dict[str, datetime] = field(default_factory=dict)
     checks: list[Check] = field(default_factory=list)  # answers for plants without a sensor
     forecast_log: list[LoggedForecast] = field(default_factory=list)  # running cycle
     log_cycle: datetime | None = None  # the cycle the log belongs to
@@ -108,6 +110,11 @@ class SoilMateStore:
                 air_since={
                     k: v for k, raw in (rec.get("air_since") or {}).items() if (v := _dt(raw))
                 },
+                air_acknowledged={
+                    k: v
+                    for k, raw in (rec.get("air_acknowledged") or {}).items()
+                    if (v := _dt(raw))
+                },
             )
             for plant_id, rec in data.get("plants", {}).items()
         }
@@ -131,6 +138,7 @@ class SoilMateStore:
                     "rejected": rec.rejected,
                     "added": rec.added.isoformat() if rec.added else None,
                     "air_since": {k: v.isoformat() for k, v in rec.air_since.items()},
+                    "air_acknowledged": {k: v.isoformat() for k, v in rec.air_acknowledged.items()},
                     "checks": [
                         {"at": c.at.isoformat(), "answer": c.answer.value} for c in rec.checks
                     ],

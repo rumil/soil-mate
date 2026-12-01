@@ -27,6 +27,7 @@ from .const import (
     CONF_EXTERNAL_ACCEPTED,
     CONF_FERTILIZING_DAYS,
     CONF_FERTILIZING_MODE,
+    CONF_HUMIDIFIER,
     CONF_MANUAL_THRESHOLD,
     CONF_OVERRIDES,
     CONF_PAUSE_IN_REST,
@@ -104,6 +105,7 @@ class PlantConfig:
     pause_in_rest: bool = False
     air_warnings: bool = True
     anomaly_warnings: bool = True
+    humidifier: bool = False
     pot: Pot = field(default_factory=Pot)
 
     @classmethod
@@ -131,6 +133,7 @@ class PlantConfig:
             pause_in_rest=bool(data.get(CONF_PAUSE_IN_REST, False)),
             air_warnings=bool(data.get(CONF_AIR_WARNINGS, True)),
             anomaly_warnings=bool(data.get(CONF_ANOMALY_WARNINGS, True)),
+            humidifier=bool(data.get(CONF_HUMIDIFIER, False)),
             pot=Pot(
                 diameter_cm=_float_or_none(data.get(CONF_POT_DIAMETER)),
                 height_cm=_float_or_none(data.get(CONF_POT_HEIGHT)),
@@ -429,6 +432,10 @@ class SoilMateManager:
         record = self.store.plant(plant_id)
         if record.air_since != value:
             record.air_since = value
+            # Acknowledgements of episodes that ended are dropped.
+            record.air_acknowledged = {
+                k: v for k, v in record.air_acknowledged.items() if value.get(k) == v
+            }
             self.store.async_schedule_save()
 
     @callback
@@ -488,11 +495,26 @@ class SoilMateManager:
                 note=self.plant(candidate.plant_id).custom_name,
             )
         elif (event_type := TASK_EVENTS.get(candidate.task_type)) is not None:
-            self.async_record_event(
-                candidate.plant_id, event_type, source=source, at=now, user_id=user_id
-            )
+            # A room task (e.g. rinse the leaves) records the care for every plant it lists.
+            for plant_id in [m for m, _ in candidate.members] or [candidate.plant_id]:
+                self.async_record_event(
+                    plant_id, event_type, source=source, at=now, user_id=user_id
+                )
         else:
+            if candidate.task_type in (tk.TaskType.AIR, tk.TaskType.TEMPERATURE):
+                self._async_acknowledge_air(candidate)
             self._async_plant_changed(candidate.plant_id)
+
+    @callback
+    def _async_acknowledge_air(self, candidate: tk.TaskCandidate) -> None:
+        """The air episode was dealt with: it no longer sets the plants' status (D-060)."""
+        problem = candidate.reasons[0] if candidate.reasons else None
+        for plant_id in [m for m, _ in candidate.members] or [candidate.plant_id]:
+            record = self.store.plant(plant_id)
+            if problem and (start := record.air_since.get(problem)) is not None:
+                record.air_acknowledged = {**record.air_acknowledged, problem: start}
+                self._async_plant_changed(plant_id)
+        self.store.async_schedule_save()
 
     @callback
     def async_dismiss_task(self, key: str) -> None:
