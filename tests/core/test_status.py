@@ -14,7 +14,7 @@ from custom_components.soil_mate.core.status import (
     add_care,
     evaluate,
 )
-from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType
+from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType, merge_groups
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
 
@@ -395,3 +395,56 @@ def test_dry_air_without_humidifier_gives_care_that_helps() -> None:
     assert care(0, acknowledged={"air_too_dry": NOW - timedelta(days=30)})[0] is (
         PlantStatus.AIR_TOO_DRY
     )
+
+
+def test_room_care_tasks_are_one_occurrence_per_period_for_all_plants() -> None:
+    """Review: plants whose dry spells began on different days must share one room task per
+    period, or the merged key changes at every plant's boundary and the task keeps returning."""
+    limits = {"humidity_min": 50.0, "temperature_min": 18.0, "temperature_max": 30.0}
+    dry = AirResult(humidity_7d=36.0, problems=(AirProblem.TOO_DRY,))
+    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
+
+    def tasks(plant: str, since: datetime, now: datetime) -> list[TaskCandidate]:
+        result, _ = add_care(
+            evaluate(inputs(plant_id=plant, now=now)),
+            plant_id=plant,
+            now=now,
+            air=dry,
+            air_since={"air_too_dry": since},
+            routine_tasks=[],
+            air_sensors=room,
+            **limits,  # type: ignore[arg-type]
+        )
+        return [t for t in result.tasks if t.task_type is TaskType.CHECK_PESTS]
+
+    a_since, b_since = NOW - timedelta(days=30), NOW - timedelta(days=25)
+    keys = set()
+    for hours in range(0, 24 * 21, 6):
+        now = NOW + timedelta(hours=hours)
+        merged = merge_groups(tasks("a", a_since, now) + tasks("b", b_since, now))
+        assert len(merged) == 1
+        keys.add(merged[0].key)
+    assert len(keys) in (3, 4)  # one per week over three weeks, never every few days
+
+
+def test_room_advice_splits_by_humidifier_choice() -> None:
+    limits = {"humidity_min": 50.0, "temperature_min": 18.0, "temperature_max": 30.0}
+    dry = AirResult(humidity_7d=36.0, problems=(AirProblem.TOO_DRY,))
+    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
+    found = []
+    for plant, humidifier in (("a", True), ("b", False)):
+        result, _ = add_care(
+            evaluate(inputs(plant_id=plant)),
+            plant_id=plant,
+            now=NOW,
+            air=dry,
+            air_since={},
+            routine_tasks=[],
+            air_sensors=room,
+            humidifier=humidifier,
+            **limits,  # type: ignore[arg-type]
+        )
+        found += [t for t in result.tasks if t.task_type is TaskType.AIR]
+    merged = merge_groups(found)
+    assert sorted(t.reasons for t in merged) == [("air_too_dry",), ("air_too_dry", "no_humidifier")]
+    assert len({t.key for t in merged}) == 2

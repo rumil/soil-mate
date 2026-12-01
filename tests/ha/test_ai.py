@@ -92,29 +92,54 @@ async def test_ai_rewords_each_line_and_is_checked(
     assert (await generate("Lily needs a check."))["reworded"] is False
 
 
-def test_the_owners_merged_sentence_is_rejected() -> None:
-    """The AI summary of 1 Dec 2026 (v0.6.0) told the owner to water plants that did not need it."""
+def test_a_merged_sentence_is_rejected() -> None:
+    """An AI summary seen in a trial of v0.6.0 put two actions into one sentence and so told the
+    household to water plants that only had dry air (names replaced)."""
     lines = [
-        Line("Podlej", ("Skrzydłokwiat",), ("Skrzydłokwiat",)),
+        Line("Podlej", ("Monstera",), ("Monstera",)),
         Line(
             "Za suche powietrze",
-            ("Living room (Anturium, Dracena, Kapusta, Skrzydłokwiat)",),
-            ("Living room", "Anturium", "Dracena", "Kapusta", "Skrzydłokwiat"),
+            ("Pokój A (Grubosz, Monstera, Paprotka, Zamiokulkas)",),
+            ("Pokój A", "Grubosz", "Monstera", "Paprotka", "Zamiokulkas"),
         ),
     ]
-    known = ["Skrzydłokwiat", "Anturium", "Dracena", "Kapusta", "Filodendron Brasil", "Living room"]
+    known = ["Monstera", "Grubosz", "Paprotka", "Zamiokulkas", "Fikus", "Pokój A"]
     bad = [
-        "Dracenę, Kapustę, Anturium i Skrzydłokwiat należy podlać lub zapewnić im wyższą "
+        "Zamiokulkasa, Grubosza, Paprotkę i Monsterę należy podlać lub zapewnić im wyższą "
         "wilgotność powietrza.",
-        "Skrzydłokwiat dodatkowo wymaga natychmiastowego podlania.",
+        "Monsterę dodatkowo trzeba natychmiast podlać.",
     ]
     assert checked_sentences(bad, lines, known) is None
     good = [
-        "Skrzydłokwiat trzeba podlać.",
-        "W salonie (Living room) powietrze jest za suche dla Anturium, Draceny, Kapusty "
-        "i Skrzydłokwiatu.",
+        "Monsterę trzeba podlać.",
+        "W pokoju A powietrze jest za suche dla Grubosza, Monstery, Paprotki i Zamiokulkasa.",
     ]
     assert checked_sentences(good, lines, known) == " ".join(good)
+
+
+def test_a_changed_date_is_rejected() -> None:
+    lines = [Line("Coming up", ("Fig (Dec 3)",), ("Fig",), ("Dec 3",))]
+    assert checked_sentences(["Fig will need water on Dec 5."], lines, ["Fig"]) is None
+    assert checked_sentences(["Fig will need water on Dec 3."], lines, ["Fig"]) is not None
+
+
+async def test_summary_time_survives_a_reload(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """Review: a restart is not a new summary when the text is the same."""
+    probe = make_sensor("a1", moisture="12")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    await setup(hass, entry)
+    before = hass.states.get("sensor.soil_mate_summary").state
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.soil_mate_summary").state == before
 
 
 async def test_no_ai_entity_is_a_clear_error(

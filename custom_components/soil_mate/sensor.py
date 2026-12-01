@@ -447,8 +447,17 @@ class SummarySensor(SensorEntity):
         basis = summary_text(summary_lines(self.hass, self._manager, self._labels, language))
         stored = self._manager.store.summary
         text = stored["text"] if stored.get("basis") == basis and stored.get("text") else basis
-        if text != self._text:
-            self._text, self._changed = text, dt_util.utcnow()
+        if text == self._text:
+            return
+        self._text = text
+        # The time it last changed survives restarts, so a restart is not a "new" summary.
+        if text == stored.get("shown") and (
+            at := dt_util.parse_datetime(stored.get("shown_at", ""))
+        ):
+            self._changed = at
+        else:
+            self._changed = dt_util.utcnow()
+            self._manager.async_set_summary_shown(text, self._changed)
 
     @property
     def native_value(self) -> datetime | None:

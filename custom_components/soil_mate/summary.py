@@ -31,6 +31,7 @@ class Line:
     label: str
     items: tuple[str, ...] = ()
     names: tuple[str, ...] = ()  # names a reworded sentence must keep
+    dates: tuple[str, ...] = ()  # dates a reworded sentence must keep as written
 
     @property
     def text(self) -> str:
@@ -113,6 +114,7 @@ def _upcoming(
         _label(labels, "selector.summary_text.options.coming_up", "Coming up"),
         tuple(f"{name} ({_day(day, language)})" for day, name in upcoming),
         tuple(name for _, name in upcoming),
+        tuple(dict.fromkeys(_day(day, language) for day, _ in upcoming)),
     )
 
 
@@ -121,7 +123,7 @@ def summary_text(lines: Sequence[Line]) -> str:
 
 
 def _stem(name: str) -> str:
-    """Enough of a name to find it in inflected forms (Polish: "Kapusta" -> "Kapustę")."""
+    """Enough of a name to find it in inflected forms (Polish: "Monstera" -> "Monsterę")."""
     folded = fold(name)
     return folded if len(folded) <= 4 else folded[: max(4, len(folded) - 2)]
 
@@ -133,7 +135,8 @@ def mentions(text: str, name: str) -> bool:
 def checked_sentences(
     sentences: Sequence[str], lines: Sequence[Line], known_names: Sequence[str]
 ) -> str | None:
-    """The reworded summary, or None when a sentence lost or added a plant or room."""
+    """The reworded summary, or None when a sentence lost or added a plant or room, or lost a
+    date. Only names and dates can be checked; the wording of the action is the model's."""
     if len(sentences) != len(lines):
         return None
     for sentence, line in zip(sentences, lines, strict=True):
@@ -141,6 +144,8 @@ def checked_sentences(
             return None
         own = {fold(n) for n in line.names}
         if not all(mentions(sentence, n) for n in line.names):
+            return None
+        if not all(day in sentence for day in line.dates):
             return None
         others = [n for n in known_names if fold(n) not in own]
         if any(mentions(sentence, n) for n in others):

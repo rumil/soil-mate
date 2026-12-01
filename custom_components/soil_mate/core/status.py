@@ -421,12 +421,14 @@ def _dry_air_care(  # noqa: PLR0917 (private helper of add_care)
     *,
     rinse: bool | None,
 ) -> list[TaskCandidate]:
-    """The latest spider mite check and leaf rinse that dry air since ``since`` calls for.
+    """The spider mite check and leaf rinse that dry air since ``since`` calls for now.
 
-    ``rinse``: True rinse or wipe the leaves, False brush them dry (leaves that must stay dry),
-    None no rinse (the plant has its own leaf-cleaning routine).
+    Periods follow a fixed calendar (weeks from a Monday), not each plant's own start, so plants
+    in one room share one task per period. The first one comes once the air has been dry for a
+    full period. ``rinse``: True rinse or wipe the leaves, False brush them dry (leaves that must
+    stay dry), None no rinse (the plant has its own leaf-cleaning routine).
     """
-    stamp = since.isoformat(timespec="minutes")
+    epoch = datetime(2024, 1, 1, tzinfo=local_tz)  # a Monday
     plans = [(TaskType.CHECK_PESTS, "spider_mites", MITE_CHECK_EVERY)]
     if rinse is not None:
         plans.append(
@@ -434,13 +436,13 @@ def _dry_air_care(  # noqa: PLR0917 (private helper of add_care)
         )
     tasks: list[TaskCandidate] = []
     for task_type, reason, every in plans:
-        count = int((now - since) / every)
-        if count < 1:
+        if now - since < every:
             continue
-        start = since + count * every
+        period = int((now - epoch) / every)
+        start = max(epoch + period * every, since + every)
         tasks.append(
             TaskCandidate(
-                key=task_key(plant_id, task_type, f"{reason}-{stamp}-{count}"),
+                key=task_key(plant_id, task_type, f"{reason}-p{period}"),
                 plant_id=plant_id,
                 task_type=task_type,
                 due=start.astimezone(local_tz).date(),

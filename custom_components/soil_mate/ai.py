@@ -31,7 +31,8 @@ CONSISTENCY_MARGIN = 5
 SUMMARY_INSTRUCTIONS = (
     "Reword each numbered line below as one short, natural sentence for the household, in the "
     "language with code '{language}'. Keep every plant and room name of the line and add no "
-    "other name. Do not add facts, dates, numbers or advice, and do not merge lines: one "
+    "other name. Keep dates exactly as written. Do not add facts, dates, numbers or advice, and "
+    "do not merge lines: one "
     "sentence per line, in the same order.\n\n{lines}"
 )
 SUMMARY_STRUCTURE = probatio.Schema(

@@ -152,7 +152,7 @@
           "data_description": {
             "fertilizing_days": "Empty: from the species (liquid) or 90 days (sticks or granules).",
             "repot_months": "Empty: from the species. Repotting is never suggested in the rest period.",
-            "humidifier": "Off: dry-air advice is about placement, with spider mite checks and leaf rinsing while the air stays dry."
+            "humidifier": "On: the dry-air advice suggests the humidifier. Off: it suggests placing the plants well. Either way, while the air stays dry, spider mite checks and leaf rinsing come up."
           }
         },
         "pot": {

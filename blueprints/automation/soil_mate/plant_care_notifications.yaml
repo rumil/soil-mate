@@ -4,7 +4,7 @@ blueprint:
     One push with today's plant tasks to the person who comes home, and at set times to everyone
     at home, outside quiet hours, with buttons to mark them done ("dry, watered" / "still moist"
     for plants without a sensor, optionally "tomorrow"). A new task while someone is home can send
-    it again; urgent tasks (water now) always do. Soil Mate handles the buttons itself and records
+    it again; a new watering task always does (outside quiet hours). Soil Mate handles the buttons itself and records
     who tapped. Anomalies are sent once when they start; critical ones can go through your own
     alert script. Texts and button labels are in the language chosen in Soil Mate's options.
   domain: automation
@@ -37,7 +37,9 @@ blueprint:
             boolean: {}
         new_tasks:
           name: Also when a new task appears while someone is home
-          description: Urgent tasks (water now) are always sent when they appear.
+          description: >-
+            Watering tasks and other urgent ones are always sent when they appear (outside quiet
+            hours).
           default: true
           selector:
             boolean: {}
@@ -231,7 +233,8 @@ actions:
           - condition: template
             value_template: >-
               {% set urgent = trigger.id == 'new_task'
-                 and trigger.event.data.severity == 'critical' %}
+                 and (trigger.event.data.severity == 'critical'
+                      or trigger.event.data.task_type == 'water') %}
               {% set fresh = trigger.id == 'new_task' and (new_tasks or urgent)
                  and trigger.event.data.plants | reject('in', excluded_names) | list | count > 0
                  and (people | count == 0 or people_home | count > 0) %}

@@ -574,7 +574,7 @@ async def test_water_task_says_reading_level_and_since_when(
     probe = make_sensor("a1", moisture="12")
     entry = make_entry(
         plant_subentry(
-            "Skrzydłokwiat",
+            "Monstera",
             sensors={"soil_moisture": probe.entities["moisture"]},
             subentry_id="p1",
         ),
@@ -588,7 +588,7 @@ async def test_water_task_says_reading_level_and_since_when(
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
     [item] = await todo_items(hass)
-    assert item["summary"] == "Podlej: Skrzydłokwiat"
+    assert item["summary"] == "Podlej: Monstera"
     assert item["due"] == "2026-11-30"
     assert item["description"].startswith(
         "Wilgotność ziemi 12%, poniżej minimum bezpieczeństwa 15%; sucho od 30.11, 11:24."

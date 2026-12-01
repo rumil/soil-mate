@@ -201,6 +201,7 @@ async def test_blueprint_sends_tasks_to_the_right_phones(
                             "devices": list(devices.values()),
                             "people": ["person.anna", "person.bob"],
                             "snooze_button": True,
+                            "new_tasks": False,
                         },
                     },
                 }
@@ -220,9 +221,15 @@ async def test_blueprint_sends_tasks_to_the_right_phones(
         "Tomorrow: Check the soil with a finger: Lily",
     ]
 
-    # A new urgent task while both are home: both phones.
+    # With "new tasks" off, an ordinary new task sends nothing...
     hass.bus.async_fire(
-        "soil_mate_task_due", {"severity": "critical", "plants": ["Lily"], "task_type": "water"}
+        "soil_mate_task_due", {"severity": "warning", "plants": ["Lily"], "task_type": "rotate"}
+    )
+    await hass.async_block_till_done()
+    assert len(sent["anna"]) == 1 and sent["bob"] == []
+    # ...but a new watering task while both are home goes to both phones.
+    hass.bus.async_fire(
+        "soil_mate_task_due", {"severity": "warning", "plants": ["Lily"], "task_type": "water"}
     )
     await hass.async_block_till_done()
     assert len(sent["anna"]) == 2 and len(sent["bob"]) == 1

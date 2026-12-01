@@ -241,9 +241,10 @@ async def test_no_false_sensor_alarm_while_sensors_restore_after_restart(
     make_entry: Callable[..., MockConfigEntry],
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Observed on 30 Nov (v0.6.0): right after a restart five plants showed "check the sensor"
-    for 84 s, until the debounced refresh after the MiFlora entities restored their values.
-    Before a sensor reports after a start, an old hourly level must not count as silence."""
+    """Observed with v0.6.0: right after a restart plants showed "check the sensor" for about
+    90 s, until the debounced refresh after the MiFlora entities restored their values. Before a
+    sensor reports after a start, an old hourly level must count neither as silence nor as a
+    current reading: Soil Mate waits for data (D-058)."""
     freezer.move_to("2026-10-11 00:30:00+00:00")
     probe = make_sensor("a1")
     await import_curve(hass, probe.entities["moisture"], Scenario(seed=1, days=40))
@@ -258,11 +259,13 @@ async def test_no_false_sensor_alarm_while_sensors_restore_after_restart(
     await hass.async_block_till_done(wait_background_tasks=True)
     status = hass.states.get(entity(hass, entry, "sensor:status"))
     assert status.state != "check_sensor", status.attributes["reasons"]
+    # Review: days-old history must not count as a current reading either (no water task).
+    assert status.attributes["reasons"] == ["waiting_for_data"]
     todo_id = next(s.entity_id for s in hass.states.async_all("todo"))
     items = await hass.services.async_call(
         "todo", "get_items", {}, target={"entity_id": todo_id}, blocking=True, return_response=True
     )
-    assert not [i for i in items[todo_id]["items"] if "sensor" in i["uid"]]  # type: ignore[index]
+    assert items[todo_id]["items"] == []  # type: ignore[index]
 
     # A sensor that never reports after the start is a real problem once the grace has passed.
     freezer.tick(timedelta(minutes=31))

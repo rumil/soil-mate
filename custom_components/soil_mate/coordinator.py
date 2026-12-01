@@ -274,9 +274,17 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 # Last hourly level from history until the sensor reports again (restart).
                 moisture = self.pot.level
                 reported_at = max(self._hours) + timedelta(hours=1)
-                if self._last_report is None and now - self._started < STARTUP_GRACE:
-                    # Not reported since the start: the sensor may still be restoring (D-058).
-                    reported_at = max(reported_at, self._started)
+                stale_history = now - reported_at > timedelta(
+                    hours=manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
+                )
+                if (
+                    stale_history
+                    and self._last_report is None
+                    and now - self._started < STARTUP_GRACE
+                ):
+                    # Not reported since the start and the history is old: the sensor may still
+                    # be restoring. Neither silence nor a current reading: wait (D-058).
+                    moisture, reported_at, lost = None, None, self._started
         stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
         record = manager.store.plant(self.plant_id)
         estimate = None

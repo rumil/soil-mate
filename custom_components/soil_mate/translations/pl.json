@@ -152,7 +152,7 @@
           "data_description": {
             "fertilizing_days": "Puste: według gatunku (nawóz płynny) albo 90 dni (pałeczki lub granulat).",
             "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku.",
-            "humidifier": "Wyłączone: porady przy suchym powietrzu dotyczą ustawienia roślin, a dopóki powietrze jest suche, dochodzą kontrola przędziorków i płukanie liści."
+            "humidifier": "Włączone: porada przy suchym powietrzu wskazuje nawilżacz. Wyłączone: wskazuje dobre ustawienie roślin. W obu przypadkach, dopóki powietrze jest suche, pojawia się kontrola przędziorków i płukanie liści."
           }
         },
         "pot": {
