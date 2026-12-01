@@ -378,7 +378,12 @@
         "sensor_silent": "Brak odczytu od {hours} h. Sprawdź czujnik i jego baterię.",
         "sensor_moved": "Odczyt nagle spadł i nie wrócił; czujnik pewnie został przesunięty. Kalibracja zaczyna się od nowa.",
         "weak_watering": "Ostatnie podlanie podniosło odczyt o {rise} pkt, zwykle o {usual}: za mało wody albo spłynęła bokiem przesuszonej bryły.",
-        "forecast_off": "Prognoza podlania pomyliła się o {hours} h; Soil Mate dalej uczy się tej doniczki."
+        "forecast_off": "Prognoza podlania pomyliła się o {hours} h; Soil Mate dalej uczy się tej doniczki.",
+        "below_safety_floor": "Wilgotność ziemi {moisture}%, poniżej minimum bezpieczeństwa {floor}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
+        "below_threshold_learned": "Wilgotność ziemi {moisture}%, poniżej progu podlewania tej doniczki {threshold}% (nauczonego z jej historii); sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
+        "below_threshold_manual": "Wilgotność ziemi {moisture}%, poniżej ustawionego przez Ciebie progu podlewania {threshold}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
+        "below_fallback_level": "Wilgotność ziemi {moisture}%, poniżej ostrożnego poziomu {threshold}% od {since}. Soil Mate wciąż uczy się tej doniczki, więc prosi o sprawdzenie, a nie o podlanie: podlej, jeśli ziemia jest sucha dla tej rośliny.",
+        "low_after_watering": "Podlana mniej niż dobę temu, a czujnik wciąż pokazuje {moisture}% (próg podlewania {threshold}%). Sprawdź, czy woda wsiąkła przy czujniku, czy spłynęła po ściance doniczki."
       }
     },
     "pot_material": {

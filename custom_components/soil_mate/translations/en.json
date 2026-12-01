@@ -378,7 +378,12 @@
         "sensor_silent": "No reading for {hours} h. Check the sensor and its battery.",
         "sensor_moved": "The reading dropped suddenly and stayed low; the sensor was probably moved. Calibration starts again.",
         "weak_watering": "The last watering raised the reading by {rise} points, usually {usual}: too little water, or it ran down the side of dry soil.",
-        "forecast_off": "The watering forecast was off by {hours} h; Soil Mate keeps learning this pot."
+        "forecast_off": "The watering forecast was off by {hours} h; Soil Mate keeps learning this pot.",
+        "below_safety_floor": "Soil moisture {moisture}%, below the safety minimum of {floor}%; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
+        "below_threshold_learned": "Soil moisture {moisture}%, below this pot's watering level of {threshold}% (learned from its history); dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
+        "below_threshold_manual": "Soil moisture {moisture}%, below the watering level of {threshold}% you set; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
+        "below_fallback_level": "Soil moisture {moisture}%, below the cautious level of {threshold}% since {since}. Soil Mate is still learning this pot, so it asks for a check, not for water: water if the soil is dry for this plant.",
+        "low_after_watering": "Watered less than a day ago, but the sensor still reads {moisture}% (watering level {threshold}%). Check whether the water soaked in around the probe or ran down the side of the pot."
       }
     },
     "pot_material": {

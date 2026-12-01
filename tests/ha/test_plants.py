@@ -560,3 +560,36 @@ async def test_events_survive_immediate_restart(
         "unavailable",
     )
     assert len(entry.runtime_data.manager.events("p1")) == 1
+
+
+async def test_water_task_says_reading_level_and_since_when(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """UX review of v0.6.0: "Water: Peace lily" had no description at all."""
+    await hass.config.async_update(time_zone="Europe/Warsaw")
+    freezer.move_to("2026-11-30 10:24:00+00:00")
+    probe = make_sensor("a1", moisture="12")
+    entry = make_entry(
+        plant_subentry(
+            "Skrzydłokwiat",
+            sensors={"soil_moisture": probe.entities["moisture"]},
+            subentry_id="p1",
+        ),
+        options={"stale_hours": 12, "check_unassigned_sensors": False, "task_language": "pl"},
+    )
+    await setup(hass, entry)
+    attrs = {"device_class": "moisture", "unit_of_measurement": "%"}
+    for _ in range(3):  # below the 15 % floor of a keep-moist plant for more than an hour
+        freezer.tick(timedelta(minutes=35))
+        hass.states.async_set(probe.entities["moisture"], "12", attrs, force_update=True)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    [item] = await todo_items(hass)
+    assert item["summary"] == "Podlej: Skrzydłokwiat"
+    assert item["due"] == "2026-11-30"
+    assert item["description"].startswith(
+        "Wilgotność ziemi 12%, poniżej minimum bezpieczeństwa 15%; sucho od 30.11, 11:24."
+    )

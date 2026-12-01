@@ -144,7 +144,7 @@ def check_soil_level(inputs: PlantInputs) -> float:
     return threshold(inputs)[0]
 
 
-def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one branch per status)
+def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912, PLR0915 (one branch per status)
     """Status, reasons and task candidates for one plant."""
     learning = _learning(inputs)
     if inputs.archived:
@@ -265,8 +265,15 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
     else:
         occurrence = (dry_since or inputs.now).isoformat(timespec="minutes")
 
+    def soil_task(task_type: TaskType, severity: Severity, reason: str) -> TaskCandidate:
+        """Water or check task with the numbers its text shows (reading, level, floor)."""
+        base = task(task_type, occurrence, severity, reason, dry_since)
+        reasons = (reason, kind.value) if reason == "below_threshold" else (reason,)
+        details = (("moisture", moisture), ("threshold", level), ("floor", floor))
+        return replace(base, reasons=reasons, details=details)
+
     if moisture < level and confirmed:
-        water = task(TaskType.WATER, occurrence, Severity.CRITICAL, "below_safety_floor", dry_since)
+        water = soil_task(TaskType.WATER, Severity.CRITICAL, "below_safety_floor")
         return result(PlantStatus.WATER_NOW, ("below_safety_floor",), (water,), *spells)
     if moisture < level and kind is not ThresholdKind.FALLBACK and inputs.calibrated:
         watered_recently = (
@@ -274,16 +281,12 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
             and inputs.now - inputs.cycle_start < AFTER_WATERING_GRACE
         )
         if watered_recently:
-            check = task(
-                TaskType.CHECK_SOIL, occurrence, Severity.WARNING, "low_after_watering", dry_since
-            )
+            check = soil_task(TaskType.CHECK_SOIL, Severity.WARNING, "low_after_watering")
             return result(PlantStatus.CHECK_SOIL, ("low_after_watering",), (check,), *spells)
-        water = task(TaskType.WATER, occurrence, Severity.WARNING, "below_threshold", dry_since)
+        water = soil_task(TaskType.WATER, Severity.WARNING, "below_threshold")
         return result(PlantStatus.WATER_NOW, ("below_threshold",), (water,), *spells)
     if moisture < level:
-        check = task(
-            TaskType.CHECK_SOIL, occurrence, Severity.WARNING, "below_fallback_level", dry_since
-        )
+        check = soil_task(TaskType.CHECK_SOIL, Severity.WARNING, "below_fallback_level")
         return result(PlantStatus.CHECK_SOIL, ("below_fallback_level",), (check,), *spells)
     if (
         inputs.calibrated

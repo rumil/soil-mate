@@ -328,3 +328,19 @@ def test_due_dates_use_the_local_day() -> None:
     late = datetime(2026, 11, 30, 23, 30, tzinfo=UTC)
     result = evaluate(inputs(now=late, moisture=12.0, moisture_reported_at=late, local_tz=warsaw))
     assert result.tasks[0].due == date(2026, 12, 1)
+
+
+def test_water_and_check_tasks_carry_the_numbers_for_their_text() -> None:
+    start = NOW - timedelta(hours=20)
+    calibrated = {"learned_threshold": 24.3, "cycles": 3, "cycle_start": NOW - timedelta(days=9)}
+    water = evaluate(inputs(moisture=19.0, dry_since=start, **calibrated)).tasks[0]
+    assert water.reasons == ("below_threshold", "learned")
+    assert dict(water.details) == {"moisture": 19.0, "threshold": 24.3, "floor": 10.0}
+    manual = evaluate(inputs(moisture=19.0, dry_since=start, manual_threshold=22.0, **calibrated))
+    assert manual.tasks[0].reasons == ("below_threshold", "manual")
+    floor = evaluate(
+        inputs(moisture=8.0, dry_since=start, below_floor_since=NOW - timedelta(hours=2))
+    ).tasks[0]
+    assert floor.reasons[0] == "below_safety_floor" and dict(floor.details)["moisture"] == 8.0
+    check = evaluate(inputs(moisture=12.0, dry_since=start)).tasks[0]
+    assert check.reasons[0] == "below_fallback_level" and dict(check.details)["threshold"] == 20.0

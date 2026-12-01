@@ -78,6 +78,17 @@ def match_plants(hass: HomeAssistant, manager: SoilMateManager, query: str) -> l
     return [p for p in plants if any(wanted in n or n in wanted for n in names[p] if len(n) > 2)]
 
 
+SOIL_REASONS = {
+    (reason,)
+    for reason in (
+        "below_safety_floor",
+        "below_threshold",
+        "below_fallback_level",
+        "low_after_watering",
+    )
+}
+
+
 def overview(  # noqa: PLR0912 (one loop that gathers several kinds of items)
     hass: HomeAssistant,
     manager: SoilMateManager,
@@ -104,7 +115,10 @@ def overview(  # noqa: PLR0912 (one loop that gathers several kinds of items)
             label = _label(labels, f"selector.task_type.options.{task.task_type.value}", "")
             if task.task_type.value == "custom" and snap.plant.custom_name:
                 label = snap.plant.custom_name
-            advice = task_advice(labels, task, manager)
+            # Soil tasks stay short for Assist: the reading is in ``soil_moisture_pct``.
+            advice = (
+                None if task.reasons[:1] in SOIL_REASONS else task_advice(labels, task, manager)
+            )
             actions.append(f"{label}: {advice}" if advice else label)
         status = snap.result.status
         if status in STATUS_ACTIONS:
