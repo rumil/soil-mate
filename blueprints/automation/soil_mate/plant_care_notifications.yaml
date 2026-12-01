@@ -1,11 +1,12 @@
 blueprint:
   name: Soil Mate - plant care notifications
   description: >-
-    One push with today's plant tasks when someone comes home and/or at set times, outside quiet
-    hours, with buttons to mark them done ("dry, watered" / "still moist" for plants without a
-    sensor). Soil Mate handles the buttons itself and records who tapped. Anomalies are sent once
-    when they start; critical ones can go through your own alert script. Task and anomaly texts are
-    already in the language chosen in Soil Mate's options.
+    One push with today's plant tasks to the person who comes home, and at set times to everyone
+    at home, outside quiet hours, with buttons to mark them done ("dry, watered" / "still moist"
+    for plants without a sensor, optionally "tomorrow"). A new task while someone is home can send
+    it again; urgent tasks (water now) always do. Soil Mate handles the buttons itself and records
+    who tapped. Anomalies are sent once when they start; critical ones can go through your own
+    alert script. Texts and button labels are in the language chosen in Soil Mate's options.
   domain: automation
   author: Soil Mate
   source_url: https://github.com/rumil/soil-mate/blob/main/blueprints/automation/soil_mate/plant_care_notifications.yaml
@@ -16,14 +17,30 @@ blueprint:
       name: When
       input:
         people:
-          name: People coming home
-          description: Send today's tasks when one of them arrives home. Leave empty to use only the times below.
+          name: People
+          description: >-
+            Today's tasks are sent when one of them arrives home, and the timed reminders go to
+            those at home. Leave empty to send only at the times below, to every phone.
           default: []
           selector:
             entity:
               filter:
                 domain: person
               multiple: true
+        only_arriving:
+          name: Arrival push only to the person who came home
+          description: >-
+            Their phone is found from the person's device trackers; if none matches, all phones
+            get it.
+          default: true
+          selector:
+            boolean: {}
+        new_tasks:
+          name: Also when a new task appears while someone is home
+          description: Urgent tasks (water now) are always sent when they appear.
+          default: true
+          selector:
+            boolean: {}
         morning:
           name: Morning reminder
           default: "09:00:00"
@@ -68,13 +85,6 @@ blueprint:
     what:
       name: What
       input:
-        todo_entity:
-          name: Soil Mate task list
-          selector:
-            entity:
-              filter:
-                domain: todo
-                integration: soil_mate
         excluded_plants:
           name: Plants to leave out
           default: []
@@ -93,21 +103,12 @@ blueprint:
           default: true
           selector:
             boolean: {}
-        done_label:
-          name: Button "done"
-          default: Done
+        snooze_button:
+          name: Add a "tomorrow" button for each task
+          description: Phones show a limited number of buttons (Android 3, iOS 10).
+          default: false
           selector:
-            text: {}
-        dry_label:
-          name: Button "dry, watered"
-          default: Dry, watered
-          selector:
-            text: {}
-        moist_label:
-          name: Button "still moist"
-          default: Still moist
-          selector:
-            text: {}
+            boolean: {}
         open_url:
           name: Open when tapped
           description: Dashboard path, e.g. /lovelace/plants. Leave empty to open the app.
@@ -138,13 +139,13 @@ max_exceeded: silent
 
 variables:
   devices: !input devices
-  todo_entity: !input todo_entity
   excluded_plants: !input excluded_plants
   title: !input title
   buttons: !input buttons
-  done_label: !input done_label
-  dry_label: !input dry_label
-  moist_label: !input moist_label
+  snooze_button: !input snooze_button
+  people: !input people
+  only_arriving: !input only_arriving
+  new_tasks: !input new_tasks
   open_url: !input open_url
   use_morning: !input use_morning
   use_evening: !input use_evening
@@ -155,10 +156,12 @@ variables:
   services: >-
     {{ devices | map('device_attr', 'name') | map('slugify')
        | map('regex_replace', '^', 'mobile_app_') | list }}
+  # Phones of the given people (from their device trackers), limited to the chosen devices.
+  people_home: "{{ people | select('is_state', 'home') | list }}"
   notify_entities: >-
     {% set ns = namespace(e=[]) %}
     {% for d in devices %}
-      {% set ns.e = ns.e + (device_entities(d) | select('match', 'notify\.') | list) %}
+      {% set ns.e = ns.e + (device_entities(d) | select('match', 'notify[.]') | list) %}
     {% endfor %}
     {{ ns.e }}
   excluded_names: "{{ excluded_plants | map('device_attr', 'name') | list }}"
@@ -181,6 +184,9 @@ triggers:
   - trigger: event
     event_type: soil_mate_anomaly
     id: anomaly
+  - trigger: event
+    event_type: soil_mate_task_due
+    id: new_task
 
 actions:
   - choose:
@@ -224,46 +230,58 @@ actions:
         conditions:
           - condition: template
             value_template: >-
-              {{ not quiet and (trigger.id == 'home'
-                 or (trigger.id == 'morning' and use_morning)
-                 or (trigger.id == 'evening' and use_evening)) }}
+              {% set urgent = trigger.id == 'new_task'
+                 and trigger.event.data.severity == 'critical' %}
+              {% set fresh = trigger.id == 'new_task' and (new_tasks or urgent)
+                 and trigger.event.data.plants | reject('in', excluded_names) | list | count > 0
+                 and (people | count == 0 or people_home | count > 0) %}
+              {% set timed = trigger.id in ('morning', 'evening')
+                 and (use_morning if trigger.id == 'morning' else use_evening)
+                 and (people | count == 0 or people_home | count > 0) %}
+              {{ not quiet and (trigger.id == 'home' or timed or fresh) }}
         sequence:
-          - action: todo.get_items
-            target:
-              entity_id: "{{ todo_entity }}"
-            data:
-              status: needs_action
-            response_variable: listed
+          - action: soil_mate.get_status
+            response_variable: status
           - variables:
               today: "{{ now().date().isoformat() }}"
               tasks: >-
                 {% set ns = namespace(t=[]) %}
-                {% for item in listed[todo_entity]['items'] %}
-                  {% set plant = item.summary.split(': ')[-1] %}
-                  {% if item.uid is string and (item.uid.startswith('plant:') or item.uid.startswith('room:'))
-                        and (item.due | default(today)) <= today and plant not in excluded_names %}
-                    {% set ns.t = ns.t + [item] %}
+                {% for task in status.tasks %}
+                  {% if task.due <= today and task.plants | reject('in', excluded_names) | list | count > 0 %}
+                    {% set ns.t = ns.t + [task] %}
                   {% endif %}
                 {% endfor %}
                 {{ ns.t }}
               actions: >-
                 {% set ns = namespace(a=[]) %}
                 {% if buttons %}
-                  {% for item in tasks %}
-                    {% set plant = item.summary.split(': ')[-1] %}
-                    {% if ':check_soil:manual-' in item.uid %}
-                      {% set ns.a = ns.a + [{'action': 'SOIL_MATE_DRY::' ~ item.uid, 'title': dry_label ~ ': ' ~ plant},
-                                            {'action': 'SOIL_MATE_MOIST::' ~ item.uid, 'title': moist_label ~ ': ' ~ plant}] %}
-                    {% else %}
-                      {% set ns.a = ns.a + [{'action': 'SOIL_MATE_DONE::' ~ item.uid, 'title': done_label ~ ': ' ~ item.summary}] %}
-                    {% endif %}
+                  {% for task in tasks %}
+                    {% set ns.a = ns.a + task.actions %}
+                    {% if snooze_button %}{% set ns.a = ns.a + [task.snooze_action] %}{% endif %}
                   {% endfor %}
                 {% endif %}
                 {{ ns.a[:10] }}
+              # Who gets it: the person who arrived, or everyone at home (timed and new tasks).
+              wanted: >-
+                {% if trigger.id == 'home' %}{{ [trigger.entity_id] if only_arriving else [] }}
+                {% elif people | count > 0 %}{{ people_home }}
+                {% else %}{{ [] }}{% endif %}
+              phones: >-
+                {% set ns = namespace(d=[]) %}
+                {% for person in wanted %}
+                  {% for tracker in state_attr(person, 'device_trackers') or [] %}
+                    {% set d = device_id(tracker) %}
+                    {% if d in devices and d not in ns.d %}{% set ns.d = ns.d + [d] %}{% endif %}
+                  {% endfor %}
+                {% endfor %}
+                {{ ns.d if ns.d else devices }}
+              targets: >-
+                {{ phones | map('device_attr', 'name') | map('slugify')
+                   | map('regex_replace', '^', 'mobile_app_') | list }}
           - condition: template
             value_template: "{{ tasks | count > 0 }}"
           - repeat:
-              for_each: "{{ services }}"
+              for_each: "{{ targets }}"
               sequence:
                 - action: "notify.{{ repeat.item }}"
                   continue_on_error: true

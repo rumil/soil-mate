@@ -449,6 +449,14 @@
         "nothing_today": "Nothing to do for the plants today",
         "coming_up": "Coming up"
       }
+    },
+    "push_action": {
+      "options": {
+        "done": "Done",
+        "dry": "Dry, watered",
+        "moist": "Still moist",
+        "snooze": "Tomorrow"
+      }
     }
   },
   "services": {

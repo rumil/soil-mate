@@ -449,6 +449,14 @@
         "nothing_today": "Rośliny nie potrzebują dziś niczego",
         "coming_up": "Wkrótce"
       }
+    },
+    "push_action": {
+      "options": {
+        "done": "Zrobione",
+        "dry": "Sucha, podlana",
+        "moist": "Wciąż wilgotna",
+        "snooze": "Jutro"
+      }
     }
   },
   "services": {

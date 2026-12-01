@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .core.events import CareEvent, EventSource, EventType
 from .core.manual import CheckAnswer
-from .core.tasks import TaskType
+from .core.tasks import TaskCandidate, TaskType
 from .manager import SoilMateManager
 
 ATTR_PLANT = "plant"
@@ -153,6 +153,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     else None,
                     "tasks": [
                         {
+                            "key": t.key,
                             "type": t.task_type.value,
                             "due": t.due.isoformat(),
                             "severity": t.severity.name.lower(),
@@ -162,7 +163,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     ],
                 }
             )
-        return cast(ServiceResponse, {"checked_at": dt_util.now().isoformat(), "plants": plants})
+        shown = [
+            t for t in tasks if only is None or only in ({m for m, _ in t.members} or {t.plant_id})
+        ]
+        return cast(
+            ServiceResponse,
+            {
+                "checked_at": dt_util.now().isoformat(),
+                "plants": plants,
+                "tasks": [task_details(manager, t) for t in shown],
+            },
+        )
 
     hass.services.async_register(
         DOMAIN, "record_event", record_event, RECORD_SCHEMA, SupportsResponse.OPTIONAL
@@ -212,3 +223,53 @@ def async_setup_services(hass: HomeAssistant) -> None:
         probatio.Schema({probatio.Required(ATTR_PLANT): cv.string}),
         SupportsResponse.OPTIONAL,
     )
+
+
+def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any]:
+    """A task as automations need it: texts in the task language and ready push buttons (D-063).
+
+    ``actions`` are the buttons for a mobile app notification (Soil Mate handles them and records
+    who tapped); ``snooze_action`` is an optional "tomorrow" button.
+    """
+    from .todo import task_advice, task_summary  # noqa: PLC0415 (todo imports the package)
+
+    labels = manager.labels
+    names = manager.plants()
+    members = [m for m, _ in task.members] or [task.plant_id]
+    summary = task_summary(labels, manager, task)
+
+    def label(key: str, fallback: str) -> str:
+        return labels.get(f"component.{DOMAIN}.selector.push_action.options.{key}", fallback)
+
+    if "estimated_check" in task.reasons:
+        plant = names[task.plant_id].name if task.plant_id in names else task.plant_id
+        actions = [
+            {"action": f"SOIL_MATE_DRY::{task.key}", "title": f"{label('dry', 'Dry')}: {plant}"},
+            {
+                "action": f"SOIL_MATE_MOIST::{task.key}",
+                "title": f"{label('moist', 'Still moist')}: {plant}",
+            },
+        ]
+    else:
+        actions = [
+            {
+                "action": f"SOIL_MATE_DONE::{task.key}",
+                "title": f"{label('done', 'Done')}: {summary}",
+            }
+        ]
+    return {
+        "key": task.key,
+        "summary": summary,
+        "description": task_advice(labels, task, manager),
+        "type": task.task_type.value,
+        "severity": task.severity.name.lower(),
+        "due": task.due.isoformat(),
+        "since": task.started.isoformat() if task.started else None,
+        "plant_ids": members,
+        "plants": [names[m].name for m in members if m in names],
+        "actions": actions,
+        "snooze_action": {
+            "action": f"SOIL_MATE_SNOOZE::{task.key}",
+            "title": f"{label('snooze', 'Tomorrow')}: {summary}",
+        },
+    }
