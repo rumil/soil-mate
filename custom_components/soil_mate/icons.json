@@ -92,6 +92,9 @@
     },
     "generate_profile": {
       "service": "mdi:robot-outline"
+    },
+    "press_task_button": {
+      "service": "mdi:gesture-tap-button"
     }
   }
 }

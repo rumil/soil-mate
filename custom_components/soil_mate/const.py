@@ -14,6 +14,8 @@ CONF_SCIENTIFIC_NAME: Final = "scientific_name"
 CONF_GBIF_KEY: Final = "gbif_key"
 CONF_SENSORS: Final = "sensors"
 CONF_AREA_ID: Final = "area_id"  # removed in 1.4 (D-091); kept for the migration
+# The area given to a new plant's device when it is created; Soil Mate itself never uses it (D-097).
+CONF_DEVICE_AREA: Final = "device_area"
 CONF_ARCHIVED: Final = "archived"
 CONF_OVERRIDES: Final = "overrides"
 CONF_MANUAL_THRESHOLD: Final = "manual_threshold"

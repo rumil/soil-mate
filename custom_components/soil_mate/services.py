@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, cast
 
@@ -51,6 +52,26 @@ UPDATE_SCHEMA = probatio.Schema(
 DELETE_SCHEMA = probatio.Schema({probatio.Required(ATTR_EVENT_ID): cv.string})
 STATUS_SCHEMA = probatio.Schema({probatio.Optional(ATTR_PLANT): cv.string})
 ATTR_RESULT = "result"
+ATTR_TASK = "task"
+ATTR_BUTTON = "button"
+ATTR_TASK_KEY = "task_key"
+ATTR_TASK_TYPE = "task_type"
+PRESS_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            probatio.Optional(ATTR_PLANT): cv.string,
+            probatio.Optional(ATTR_TASK, default=1): probatio.All(
+                probatio.Coerce(int), probatio.Range(min=1, max=20)
+            ),
+            probatio.Optional(ATTR_BUTTON, default=1): probatio.All(
+                probatio.Coerce(int), probatio.Range(min=1, max=2)
+            ),
+            probatio.Optional(ATTR_TASK_KEY): cv.string,
+            probatio.Optional(ATTR_TASK_TYPE): cv.string,
+        }
+    ),
+    cv.has_at_least_one_key(ATTR_PLANT, ATTR_TASK_KEY),
+)
 CHECK_SCHEMA = probatio.Schema(
     {
         probatio.Required(ATTR_PLANT): cv.string,
@@ -186,6 +207,30 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     hass.services.async_register(DOMAIN, "record_check", record_check, CHECK_SCHEMA)
 
+    async def press_task_button(call: ServiceCall) -> ServiceResponse:
+        """A task's button from any dashboard or script (D-096): the plant's n-th open task
+        (as in the ``needs_attention`` attributes) or a task key, and its first or second
+        button. Recorded with the user who pressed it."""
+        manager = _manager(hass)
+        task = _pressed_task(manager, call.data)
+        buttons = task_buttons(manager.labels, task)
+        if call.data[ATTR_BUTTON] > len(buttons):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_button")
+        button = buttons[call.data[ATTR_BUTTON] - 1]
+        if not manager.async_task_action(
+            task.key, button["action"], call.context.user_id, EventSource.SERVICE
+        ):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_task")
+        return {
+            "task": task_action(manager.labels, manager, task),
+            "plant": task_target(manager, task),
+            "button": button["label"],
+        }
+
+    hass.services.async_register(
+        DOMAIN, "press_task_button", press_task_button, PRESS_SCHEMA, SupportsResponse.OPTIONAL
+    )
+
     async def generate_summary(call: ServiceCall) -> ServiceResponse:
         from .ai import async_generate_summary  # noqa: PLC0415
 
@@ -208,6 +253,26 @@ def async_setup_services(hass: HomeAssistant) -> None:
         probatio.Schema({probatio.Required(ATTR_PLANT): cv.string}),
         SupportsResponse.OPTIONAL,
     )
+
+
+def _pressed_task(manager: SoilMateManager, data: Mapping[str, Any]) -> TaskCandidate:
+    tasks = manager.visible_tasks()
+    if key := data.get(ATTR_TASK_KEY):
+        found = next((t for t in tasks if t.key == key), None)
+    else:
+        plant_id = manager.plant_id_from_device(data[ATTR_PLANT])
+        own = [t for t in tasks if t.plant_id == plant_id]
+        found = own[data[ATTR_TASK] - 1] if data[ATTR_TASK] <= len(own) else None
+    if found is None:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_task")
+    # The task on the dashboard may have changed since it was drawn: refuse a different one.
+    if (expected := data.get(ATTR_TASK_TYPE)) and found.task_type.value != expected:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="task_changed",
+            translation_placeholders={"task": task_action(manager.labels, manager, found)},
+        )
+    return found
 
 
 def _iso(value: datetime | None) -> str | None:

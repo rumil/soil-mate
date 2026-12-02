@@ -43,6 +43,9 @@ On the Soil Mate entry choose **Add plant**:
    cautious default profile until you accept their data.
 2. **Sensor device.** Pick the soil sensor in the pot. Its entities are assigned by device class and
    unit, never by name, and you can correct them. Air sensors near the soil sensor are suggested.
+   **Area** is the room of the plant's device in Home Assistant, as for any new device (the soil
+   sensor's area is suggested). Home Assistant puts it into the new plant's entity IDs, so all of
+   them follow one pattern. Soil Mate itself does not use it.
 3. A soil sensor already used by another plant needs an explicit confirmation and shows up in
    *Repairs* while shared.
 4. **Pot** (only for a plant without a soil sensor, optional): size, material, substrate and light.
@@ -282,7 +285,7 @@ appear in the card picker as *Soil Mate: …*; each has a settings form. Put the
 | `custom:soil-mate-tasks-card` | What to do for the plants, most urgent first, with buttons | title, plants, short reason on/off, most tasks shown |
 | `custom:soil-mate-upcoming-card` | Care coming up, grouped by day (no buttons) | title, plants, days ahead (1-14, default 7) |
 | `custom:soil-mate-plants-card` | A tile per plant: photo, status, soil moisture with the threshold, next watering | title, plants, columns, photo on/off, what a click does |
-| `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture, air (with the species' range) and fertilizer in soil, last care, its tasks | plant (required), full or compact, bars, facts, tasks, photo, species |
+| `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture, air (with the species' range) and fertilizer in soil, last care, its tasks | plant (required: the plant's device, or any entity of the plant), full or compact, bars, facts, tasks, photo, species |
 
 Each task shows a short action, the plant, one short reason and buttons named by what
 they record: *Watered*, *Fertilized*, *Checked*, or *Dry, watered* / *Still moist* for a plant
@@ -299,6 +302,33 @@ Clicking a plant on the plants card does what its *Click on a plant* setting say
 
 Task texts use the language of task texts (below); the cards' own words follow your profile's
 language. Example layout: [docs/dashboard.md](docs/dashboard.md).
+
+The plant card's `plant` can also be any entity of the plant, for example `this.entity_id` from
+auto-entities, so a card for every plant can be generated (example in the dashboard doc).
+
+### Tasks on other dashboards
+
+Each plant's *Needs attention* entity is on exactly while the plant has an open task. Its
+attributes list those tasks in the task language, with the same buttons as the cards:
+
+- `task_count`, and `tasks`: a list of `key`, `type`, `action`, `why` and `buttons` (`action`,
+  `label`).
+- For cards that cannot read a list or use templates (Bubble Card, auto-entities): `task_1_action`,
+  `task_1_why`, `task_1_button_1` and `task_1_button_2`, and the same for tasks 2 and 3 (empty when
+  there is none).
+
+The action `soil_mate.press_task_button` presses such a button and records the person who pressed
+it, like a card does. Its fields are:
+
+- `plant`: the plant's device or any of its entities;
+- `task`: 1 = the most urgent, as in the attributes;
+- `button`: 1 or 2;
+- optional `task_type`: refuse if the task has meanwhile become another kind;
+- `task_key`: instead of plant and task.
+
+It works for users without admin rights. For example, the first button of the first task gives
+*Watered with fertilizer* for a *Water with fertilizer* task, *Checked* for a soil check and *Done*
+for dry air. The device's *Mark watered* button always records a plain watering.
 
 ## Tasks
 
@@ -365,13 +395,28 @@ repository; an imported copy keeps working.
 ## Actions
 
 `soil_mate.record_event`, `update_event`, `delete_event`, `record_check` (answer
-to a soil check), `get_status` (all plants or one, for scripts and dashboards), `generate_summary`
-and `generate_profile` (with an AI Task entity).
+to a soil check), `press_task_button` (a task's button from any dashboard or script, see *Tasks on
+other dashboards*), `get_status` (all plants or one, for scripts and dashboards), `generate_summary`
+and `generate_profile` (with an AI Task entity). Where an action asks for a plant, any entity of
+the plant works as well as its device.
 
 `get_status` also returns `tasks`: each task's text and description in the task language, since
 when it is needed, its severity, the plants, and ready notification buttons (`actions`). Use these in your own automations instead of building button ids
 yourself. To find Soil Mate's entities in templates, prefer `integration_entities('soil_mate')` or
 the plant's device over fixed entity ids, which keep their old name when you rename a plant.
+
+### Entity IDs
+
+Home Assistant names an entity once, when it is created, from the device's area, the device name
+and the entity's name; it never changes it later. Plants added before 0.14 (when Soil Mate did not
+ask for an area) can therefore have mixed IDs. Examples: some with the area and some without, if
+the area was set after the plant was added; or the old plant name in older entities after a rename.
+Soil Mate leaves existing IDs alone, because changing them breaks automations and dashboards that
+use them.
+
+To make one plant consistent, open its device page and rename each entity's ID by hand (the
+entity's settings), then update the automations, scripts and dashboards that use the old IDs.
+Automations that find a plant's entities by its device keep working.
 
 ## Species profiles
 

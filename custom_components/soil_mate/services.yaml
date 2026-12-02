@@ -67,3 +67,32 @@ get_status:
       selector:
         device:
           integration: soil_mate
+press_task_button:
+  fields:
+    plant:
+      selector:
+        device:
+          integration: soil_mate
+    task:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 20
+          mode: box
+    button:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 2
+          mode: box
+    task_key:
+      selector:
+        text:
+    task_type:
+      selector:
+        select:
+          translation_key: task_type
+          options:
+            [water, check_soil, fertilize, mist, clean, repot, prune, rotate, custom, air, check_pests, temperature]
