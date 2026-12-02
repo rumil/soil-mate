@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soil Mate cards mockup</title>
+<style>
+  /* Static mockup of the Soil Mate cards (M7). Plant and room names are neutral examples. */
+  :root {
+    --bg: #f2f3f5; --card: #ffffff; --text: #1c1c1e; --muted: #6b6f76; --line: #e3e5e8;
+    --chip: #eef0f2; --accent: #03a9f4; --accent-text: #ffffff;
+    --red: #db4437; --orange: #e08a00; --green: #2e9e5b; --blue: #3b82c4; --grey: #9aa0a6;
+    --red-bg: #fdecea; --orange-bg: #fff4e0; --green-bg: #e7f5ec; --blue-bg: #e7f0fa; --grey-bg: #f0f1f2;
+    --photo-a: #6f9f6a; --photo-b: #3f7a57; --photo-c: #8fae5b; --photo-d: #5f8f7c;
+  }
+  :root[data-theme="dark"] {
+    --bg: #111214; --card: #1c1d20; --text: #e8e9eb; --muted: #9ba0a7; --line: #2c2e33;
+    --chip: #2a2c30; --accent: #03a9f4; --accent-text: #0b1a22;
+    --red-bg: #3a1f1c; --orange-bg: #3a2c14; --green-bg: #17301f; --blue-bg: #172636; --grey-bg: #26282b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 Roboto, "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .page { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .toolbar h1 { font-size: 18px; margin: 0 auto 0 0; font-weight: 500; }
+  .toolbar button { border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 18px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .toolbar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+  .slot-label { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); margin: 0 0 6px 4px; }
+
+  /* Cards */
+  .card { background: var(--card); border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.12); overflow: hidden; }
+  .card-header { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 16px 6px; }
+  .card-header h2 { margin: 0; font-size: 18px; font-weight: 400; }
+  .card-header .count { color: var(--muted); font-size: 13px; }
+
+  .task { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 16px; border-top: 1px solid var(--line); align-items: center; }
+  .card-header + .task, .tasks-start + .task { border-top: 0; }
+  .icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; }
+  .icon svg { width: 20px; height: 20px; }
+  .sev-critical .icon { background: var(--red-bg); color: var(--red); }
+  .sev-warning .icon { background: var(--orange-bg); color: var(--orange); }
+  .sev-info .icon { background: var(--blue-bg); color: var(--blue); }
+  .what { min-width: 0; }
+  .action { font-weight: 500; font-size: 15px; }
+  .meta { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .more { border: 0; background: none; color: var(--muted); cursor: pointer; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
+  .more:hover { background: var(--chip); }
+  .more svg { width: 20px; height: 20px; transition: transform .15s; }
+  .more[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .buttons { grid-column: 2 / 4; display: flex; gap: 8px; flex-wrap: wrap; padding-top: 6px; }
+  .btn { border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text); border-radius: 18px;
+    padding: 5px 14px; font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .btn.secondary { background: transparent; color: var(--accent); }
+  .btn svg { width: 16px; height: 16px; }
+  .details { grid-column: 2 / 4; background: var(--chip); border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 6px; }
+  .details p { margin: 0 0 6px; } .details p:last-child { margin: 0; }
+  .details .muted { color: var(--muted); }
+  .done-row { grid-column: 1 / 4; display: flex; gap: 8px; align-items: center; color: var(--green); font-weight: 500; padding: 6px 0; }
+  .done-row svg { width: 20px; height: 20px; }
+  .empty { padding: 4px 16px 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .empty svg { width: 20px; height: 20px; color: var(--green); }
+
+  .soon { padding: 0 16px 10px; }
+  .soon-day { font-size: 12px; color: var(--muted); font-weight: 500; padding: 8px 0 2px; }
+  .soon-row { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
+  .soon-row .dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); color: var(--muted); flex: none; }
+  .soon-row .dot svg { width: 15px; height: 15px; }
+  .soon-row .room { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; padding: 4px 16px 14px; }
+  .tile { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); cursor: pointer; text-align: left; padding: 0; color: inherit; font: inherit; }
+  .tile:hover { border-color: var(--muted); }
+  .photo { position: relative; display: grid; place-items: center; color: rgba(255,255,255,.9);
+    background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.09) 0 8px, transparent 8px 16px); }
+  .tile .photo { aspect-ratio: 4 / 3; }
+  .photo .hint { position: absolute; left: 6px; bottom: 3px; font-size: 10px; opacity: .85; }
+  .photo svg { width: 30px; height: 30px; }
+  .photo.fallback { background: var(--grey-bg); color: var(--grey); background-image: none; }
+  .tile-body { padding: 8px 10px 10px; }
+  .tile-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { display: inline-block; border-radius: 10px; padding: 1px 8px; font-size: 12px; font-weight: 500; }
+  .chip.critical { background: var(--red-bg); color: var(--red); }
+  .chip.warning { background: var(--orange-bg); color: var(--orange); }
+  .chip.ok { background: var(--green-bg); color: var(--green); }
+  .tile .chip { margin: 4px 0 2px; }
+  .mini-bar { height: 5px; border-radius: 3px; background: var(--chip); position: relative; margin: 5px 0 3px; }
+  .mini-bar span { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--blue); }
+  .mini-bar i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .45; }
+  .tile-line { color: var(--muted); font-size: 12px; }
+  .footer { color: var(--muted); font-size: 11px; padding: 0 16px 12px; }
+
+  /* Plant card (layout in the spirit of a flower card, own design) */
+  .plant-head { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 14px; padding: 16px 16px 8px; align-items: center; }
+  .plant-head .photo { width: 88px; height: 88px; border-radius: 12px; }
+  .plant-name { font-size: 18px; }
+  .species { color: var(--muted); font-style: italic; font-size: 13px; }
+  .plant-head .chip { margin-top: 6px; }
+  .bars { display: grid; gap: 10px; padding: 8px 16px 6px; }
+  .bar-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 72px; gap: 10px; align-items: center; cursor: pointer; }
+  .bar-row svg { width: 20px; height: 20px; color: var(--muted); }
+  .bar { height: 8px; border-radius: 4px; background: var(--chip); position: relative; }
+  .bar .fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+  .bar .range { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--green-bg); }
+  .bar .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); opacity: .55; }
+  .bar .dot { position: absolute; top: -3px; width: 14px; height: 14px; border-radius: 50%; margin-left: -7px; border: 2px solid var(--card); }
+  .bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-value small { color: var(--muted); }
+  .bar-note { grid-column: 2 / 4; color: var(--muted); font-size: 12px; margin-top: -6px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 16px 12px; color: var(--muted); font-size: 13px; }
+  .facts b { color: var(--text); font-weight: 500; }
+  .plant-tasks { border-top: 1px solid var(--line); }
+
+  /* Notes */
+  .notes { background: var(--card); border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-top: 24px; }
+  .notes h3 { margin: 18px 0 6px; font-size: 15px; }
+  .notes h3:first-child { margin-top: 0; }
+  .notes ul { margin: 0; padding-left: 18px; }
+  .notes li { margin: 3px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.new { color: var(--blue); }
+  code { font-size: 12px; background: var(--chip); padding: 1px 4px; border-radius: 4px; }
+  .table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="toolbar">
+    <h1 data-t="mockup_title"></h1>
+    <button type="button" data-lang="pl" aria-pressed="true">PL</button>
+    <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    <button type="button" data-theme-btn="light" aria-pressed="true" data-t="light"></button>
+    <button type="button" data-theme-btn="dark" aria-pressed="false" data-t="dark"></button>
+    <button type="button" data-state-btn="normal" aria-pressed="true" data-t="state_normal"></button>
+    <button type="button" data-state-btn="empty" aria-pressed="false" data-t="state_empty"></button>
+    <button type="button" data-compact-btn aria-pressed="false" data-t="compact"></button>
+  </div>
+  <div class="dash" id="dash"></div>
+  <div class="notes" id="notes"></div>
+</div>
+
+<script>
+// Simple stroke icons standing in for the mdi icons the real cards use.
+const ICON = {
+  water: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/></svg>',
+  check_soil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v6"/><path d="M12 9.5a1.5 1.5 0 0 1 3 0V12"/><path d="M3 16h18M5 20h14"/></svg>',
+  fertilize: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5l-4 9a2 2 0 0 0 2 3h8a2 2 0 0 0 2-3l-4-9V3"/><path d="M7.5 14h9"/></svg>',
+  air: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 15h15a3 3 0 1 1-3 3"/></svg>',
+  temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg>',
+  humidity: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/><path d="M9.5 16.5l5-5M10 12h.01M14 16h.01"/></svg>',
+  repot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 10h14l-2 10H7z"/><path d="M12 10V5M12 7c-2-2-4-2-5-1M12 6c2-2 4-2 5-1"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  sprout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-8"/><path d="M12 12C12 8 9 5 5 5c0 4 3 7 7 7z"/><path d="M12 14c0-3 2.5-6 7-6 0 3.5-3 6-7 6z"/></svg>',
+  leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z"/><path d="M5 19l8-8"/></svg>',
+};
+
+const T = {
+  pl: {
+    mockup_title: "Makieta kart Soil Mate", light: "Jasny", dark: "Ciemny",
+    state_normal: "Z zadaniami", state_empty: "Bez zadań", compact: "Roślina: kompaktowa",
+    tasks_title: "Do zrobienia", soon_title: "Wkrótce", plants_title: "Rośliny",
+    count: n => n === 0 ? "" : n === 1 ? "1 zadanie" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? `${n} zadania` : `${n} zadań`,
+    nothing: "Nic do zrobienia. Rośliny mają się dobrze.",
+    details: "Szczegóły", saved: (b, p) => `Zapisano: ${b}, ${p}`, photo_hint: "zdjęcie gatunku",
+    footer: "Zdjęcia: Wikimedia Commons. Autor i licencja w szczegółach rośliny.",
+  },
+  en: {
+    mockup_title: "Soil Mate cards mockup", light: "Light", dark: "Dark",
+    state_normal: "With tasks", state_empty: "No tasks", compact: "Plant: compact",
+    tasks_title: "To do", soon_title: "Coming up", plants_title: "Plants",
+    count: n => n === 0 ? "" : n === 1 ? "1 task" : `${n} tasks`,
+    nothing: "Nothing to do. The plants are fine.",
+    details: "Details", saved: (b, p) => `Saved: ${b}, ${p}`, photo_hint: "species photo",
+    footer: "Photos: Wikimedia Commons. Author and licence in the plant's details.",
+  },
+};
+
+const L = {
+  pl: {
+    action: { water: "Podlej", check_soil: "Sprawdź ziemię palcem", fertilize: "Podaj nawóz", air: "Za suche powietrze", repot: "Przesadź" },
+    button: { watered: "Podlane", dry: "Sucha, podlana", moist: "Wciąż wilgotna", fertilized: "Nawóz podany", done: "Zrobione" },
+    why: { below_threshold: "Ziemia 18%, próg 24%", estimated_check: "Szacunek, brak czujnika", air_too_dry: "Powietrze ok. 34%, potrzeba 50%", routine_fertilize: "Raz na 4 tygodnie w sezonie" },
+    status: { water_now: "Podlej teraz", water_soon: "Podlej wkrótce", ok: "OK", check_soil: "Sprawdź ziemię", fertilize: "Pora na nawóz" },
+    next: { today: "Podlewanie dziś", tomorrow: "Podlewanie jutro", days: n => `Podlewanie za ${n} dni`, check_today: "Sprawdzenie dziś" },
+    days: { tomorrow: "Jutro", fri: "Piątek, 4 grudnia", mon: "Poniedziałek, 7 grudnia" },
+    rooms: { a: "Pokój A", b: "Pokój B" },
+    names: { monstera: "Monstera", fig: "Fikus lirolistny", lily: "Skrzydłokwiat", zz: "Zamiokulkas", jade: "Grubosz" },
+    plant: {
+      soil: "Wilgotność ziemi", temp: "Temperatura", humidity: "Wilgotność powietrza",
+      soil_note: "Podlej poniżej 24% (nauczony próg tej doniczki)",
+      temp_note: "Dobrze: 16–29 °C", humidity_note: "Dobrze: od 50%",
+      last_watered: "Ostatnio podlana", last_watered_v: "9 dni temu",
+      fertilize: "Nawóz", fertilize_v: "dziś",
+      repot: "Przesadzanie", repot_v: "za 14 miesięcy",
+    },
+    detail: {
+      water: ["Wilgotność ziemi 18%, poniżej progu podlewania tej doniczki 24% (nauczonego z jej historii); sucho od wczoraj. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki."],
+      check_soil: ["Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki.", "Ostatnio podlana 21 dni temu"],
+    },
+  },
+  en: {
+    action: { water: "Water", check_soil: "Check the soil with a finger", fertilize: "Fertilize", air: "Air too dry", repot: "Repot" },
+    button: { watered: "Watered", dry: "Dry, watered", moist: "Still moist", fertilized: "Fertilized", done: "Done" },
+    why: { below_threshold: "Soil 18%, threshold 24%", estimated_check: "Estimate, no sensor", air_too_dry: "Air about 34%, needs 50%", routine_fertilize: "Every 4 weeks in season" },
+    status: { water_now: "Water now", water_soon: "Water soon", ok: "OK", check_soil: "Check the soil", fertilize: "Fertilize" },
+    next: { today: "Water today", tomorrow: "Water tomorrow", days: n => `Water in ${n} days`, check_today: "Check today" },
+    days: { tomorrow: "Tomorrow", fri: "Friday, 4 December", mon: "Monday, 7 December" },
+    rooms: { a: "Room A", b: "Room B" },
+    names: { monstera: "Monstera", fig: "Fiddle-leaf fig", lily: "Peace lily", zz: "ZZ plant", jade: "Jade plant" },
+    plant: {
+      soil: "Soil moisture", temp: "Temperature", humidity: "Air humidity",
+      soil_note: "Water below 24% (this pot's learned threshold)",
+      temp_note: "Good: 16–29 °C", humidity_note: "Good: from 50%",
+      last_watered: "Last watered", last_watered_v: "9 days ago",
+      fertilize: "Fertilizer", fertilize_v: "today",
+      repot: "Repotting", repot_v: "in 14 months",
+    },
+    detail: {
+      water: ["Soil moisture 18%, below this pot's watering threshold of 24% (learned from its history); dry since yesterday. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes."],
+      check_soil: ["Estimated from the species and the pot. Dry means: almost the whole root ball is dry; check deep with a wooden stick or by the pot's weight.", "Last watered 21 days ago"],
+    },
+  },
+};
+
+const state = { lang: "pl", theme: "light", view: "normal", compact: false, open: new Set(["water"]), done: null, hidden: new Set() };
+
+function allTasks(l) {
+  return [
+    { id: "water", plantKey: "monstera", sev: "critical", icon: "water", action: l.action.water, plant: l.names.monstera, room: l.rooms.a,
+      why: l.why.below_threshold, buttons: [["watered", true]], detail: l.detail.water },
+    { id: "check_soil", plantKey: "zz", sev: "warning", icon: "check_soil", action: l.action.check_soil, plant: l.names.zz, room: l.rooms.b,
+      why: l.why.estimated_check, buttons: [["dry", true], ["moist", false]], detail: l.detail.check_soil },
+    { id: "air", plantKey: null, sev: "warning", icon: "air", action: l.action.air, plant: l.rooms.b, room: `${l.names.lily}, ${l.names.zz}`,
+      why: l.why.air_too_dry, buttons: [["done", true]] },
+    { id: "fertilize", plantKey: "monstera", sev: "info", icon: "fertilize", action: l.action.fertilize, plant: l.names.monstera, room: l.rooms.a,
+      why: l.why.routine_fertilize, buttons: [["fertilized", true]] },
+  ];
+}
+
+function visibleTasks(l, filter) {
+  if (state.view === "empty") return [];
+  return allTasks(l).filter(x => !state.hidden.has(x.id) && (!filter || x.plantKey === filter));
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+function taskRows(t, l, list, withPlant = true) {
+  let html = "";
+  for (const task of list) {
+    if (state.done === task.id) {
+      html += `<div class="task"><div class="done-row">${ICON.check}${esc(t.saved(l.button[task.buttons[0][0]], task.plant))}</div></div>`;
+      continue;
+    }
+    const open = state.open.has(task.id) && task.detail;
+    html += `<div class="task sev-${task.sev}">
+      <div class="icon">${ICON[task.icon]}</div>
+      <div class="what">
+        <div class="action">${esc(withPlant ? `${task.action}: ${task.plant}` : task.action)}</div>
+        <div class="meta">${esc(withPlant ? `${task.why} · ${task.room}` : task.why)}</div>
+      </div>
+      ${task.detail ? `<button class="more" type="button" aria-expanded="${open ? "true" : "false"}" aria-label="${t.details}" title="${t.details}" data-toggle="${task.id}">${ICON.chevron}</button>` : "<span></span>"}
+      ${open ? `<div class="details">${task.detail.map((p, i) => `<p class="${i ? "muted" : ""}">${esc(p)}</p>`).join("")}</div>` : ""}
+      <div class="buttons">${task.buttons.map(([key, primary]) =>
+        `<button type="button" class="btn ${primary ? "" : "secondary"}" data-done="${task.id}">${primary ? ICON.check : ""}${esc(l.button[key])}</button>`).join("")}</div>
+    </div>`;
+  }
+  return html;
+}
+
+function plantCard(t, l) {
+  const p = l.plant;
+  const list = visibleTasks(l, "monstera");
+  const bar = (icon, label, value, unit, fill, color, range, mark, note, pos) => `
+    <div class="bar-row" title="${esc(label)}">${ICON[icon]}
+      <div class="bar">${range ? `<span class="range" style="left:${range[0]}%;width:${range[1] - range[0]}%"></span>` : ""}
+        ${fill != null ? `<span class="fill" style="width:${fill}%;background:var(${color})"></span>` : ""}
+        ${mark != null ? `<span class="mark" style="left:${mark}%"></span>` : ""}
+        ${fill == null && value != null ? `<span class="dot" style="left:${pos ?? value}%;background:var(${color})"></span>` : ""}
+      </div>
+      <span class="bar-value">${value}<small> ${unit}</small></span>
+      ${state.compact ? "" : `<span class="bar-note">${esc(note)}</span>`}
+    </div>`;
+  return `<div class="card">
+    <div class="plant-head" style="${state.compact ? "grid-template-columns:56px minmax(0,1fr);padding-bottom:4px" : ""}">
+      <div class="photo" style="background-color:var(--photo-b);${state.compact ? "width:56px;height:56px" : ""}">${ICON.leaf}</div>
+      <div>
+        <div class="plant-name">${esc(l.names.monstera)}</div>
+        ${state.compact ? "" : `<div class="species">Monstera deliciosa</div>`}
+        <span class="chip critical">${esc(l.status.water_now)}</span>
+      </div>
+    </div>
+    <div class="bars">
+      ${bar("water", p.soil, 18, "%", 18, "--red", null, 24, p.soil_note)}
+      ${state.compact ? "" : bar("temp", p.temp, 21, "°C", null, "--green", [40, 72.5], null, p.temp_note, 52.5)}
+      ${state.compact ? "" : bar("humidity", p.humidity, 38, "%", 38, "--orange", [50, 100], null, p.humidity_note)}
+    </div>
+    ${state.compact ? "" : `<div class="facts">
+      <span>${p.last_watered}: <b>${p.last_watered_v}</b></span>
+      <span>${p.fertilize}: <b>${p.fertilize_v}</b></span>
+      <span>${p.repot}: <b>${p.repot_v}</b></span>
+    </div>`}
+    ${list.length ? `<div class="plant-tasks"><div class="tasks-start"></div>${taskRows(t, l, list, false)}</div>` : ""}
+  </div>`;
+}
+
+function tasksCard(t, l) {
+  const list = visibleTasks(l);
+  return `<div class="card">
+    <div class="card-header"><h2>${t.tasks_title}</h2><span class="count">${t.count(list.length)}</span></div>
+    ${list.length ? taskRows(t, l, list) : `<div class="empty">${ICON.check}<span>${t.nothing}</span></div>`}
+  </div>`;
+}
+
+function soonCard(t, l) {
+  const groups = [
+    [l.days.tomorrow, [["water", `${l.action.water}: ${l.names.lily}`, l.rooms.b]]],
+    [l.days.fri, [["check_soil", `${l.action.check_soil}: ${l.names.jade}`, l.rooms.b], ["fertilize", `${l.action.fertilize}: ${l.names.lily}`, l.rooms.b]]],
+    [l.days.mon, [["water", `${l.action.water}: ${l.names.fig}`, l.rooms.a]]],
+  ];
+  return `<div class="card">
+    <div class="card-header"><h2>${t.soon_title}</h2></div>
+    <div class="soon">${groups.map(([day, rows]) => `<div class="soon-day">${esc(day)}</div>${rows.map(([icon, text, room]) =>
+      `<div class="soon-row"><span class="dot">${ICON[icon]}</span><span>${esc(text)}</span><span class="room">${esc(room)}</span></div>`).join("")}`).join("")}</div>
+  </div>`;
+}
+
+function plantsCard(t, l) {
+  const plants = [
+    { name: l.names.monstera, chip: ["critical", l.status.water_now], moisture: 18, threshold: 24, next: l.next.today, photo: "--photo-b" },
+    { name: l.names.lily, chip: ["warning", l.status.water_soon], moisture: 27, threshold: 25, next: l.next.tomorrow, photo: "--photo-a" },
+    { name: l.names.fig, chip: ["ok", l.status.ok], moisture: 41, threshold: 22, next: l.next.days(4), photo: "--photo-d" },
+    { name: l.names.zz, chip: ["warning", l.status.check_soil], moisture: null, next: l.next.check_today, photo: "--photo-c" },
+    { name: l.names.jade, chip: ["ok", l.status.ok], moisture: 15, threshold: 8, next: l.next.days(9), photo: null },
+  ];
+  return `<div class="card">
+    <div class="card-header"><h2>${t.plants_title}</h2></div>
+    <div class="tiles">${plants.map(p => `
+      <button type="button" class="tile">
+        ${p.photo ? `<div class="photo" style="background-color: var(${p.photo})">${ICON.leaf}<span class="hint">${t.photo_hint}</span></div>`
+                  : `<div class="photo fallback">${ICON.sprout}</div>`}
+        <div class="tile-body">
+          <div class="tile-name">${esc(p.name)}</div>
+          <span class="chip ${p.chip[0]}">${esc(p.chip[1])}</span>
+          ${p.moisture != null ? `<div class="mini-bar"><span style="width:${p.moisture}%"></span><i style="left:${p.threshold}%"></i></div>` : `<div style="height:13px"></div>`}
+          <div class="tile-line">${p.moisture != null ? `${p.moisture}% · ` : ""}${esc(p.next)}</div>
+        </div>
+      </button>`).join("")}</div>
+    <div class="footer">${t.footer}</div>
+  </div>`;
+}
+
+function renderDash() {
+  const t = T[state.lang], l = L[state.lang];
+  const slot = (type, html) => `<div><p class="slot-label">custom:${type}</p>${html}</div>`;
+  document.getElementById("dash").innerHTML =
+    slot("soil-mate-plant-card", plantCard(t, l)) +
+    slot("soil-mate-tasks-card", tasksCard(t, l)) +
+    slot("soil-mate-upcoming-card", soonCard(t, l)) +
+    slot("soil-mate-plants-card", plantsCard(t, l));
+}
+
+function renderNotes() {
+  const pl = state.lang === "pl";
+  const cards = pl ? [
+    ["soil-mate-plant-card", "Jedna roślina, układ w duchu flower-card: zdjęcie, nazwa, gatunek, status; paski wilgotności ziemi (z kreską progu), temperatury i wilgotności powietrza (z zakresem gatunku), tylko dla przypisanych czujników; ostatnie podlanie, nawóz, przesadzanie; zadania tej rośliny z przyciskami.", "plant (wymagane), display: full | compact, show_bars, show_facts, show_tasks (true), hide_photo, hide_species, name"],
+    ["soil-mate-tasks-card", "Zadania do zrobienia ze wszystkich roślin, z przyciskami i rozwijanymi szczegółami.", "title, area, plants, show_why (true), max_items"],
+    ["soil-mate-upcoming-card", "Co czeka w najbliższych dniach, pogrupowane po dniach, bez przycisków.", "title, area, plants, days (7)"],
+    ["soil-mate-plants-card", "Siatka kafli: zdjęcie, status, wilgotność z progiem, kiedy podlewanie. Kliknięcie otwiera szczegóły rośliny.", "title, area, plants, columns, hide_photo"],
+  ] : [
+    ["soil-mate-plant-card", "One plant, laid out in the spirit of the flower card: photo, name, species, status; bars for soil moisture (with the threshold mark), temperature and air humidity (with the species' range), only for assigned sensors; last watering, fertilizer, repotting; the plant's tasks with buttons.", "plant (required), display: full | compact, show_bars, show_facts, show_tasks (true), hide_photo, hide_species, name"],
+    ["soil-mate-tasks-card", "Tasks to do for all plants, with buttons and expandable details.", "title, area, plants, show_why (true), max_items"],
+    ["soil-mate-upcoming-card", "What comes up in the next days, grouped by day, without buttons.", "title, area, plants, days (7)"],
+    ["soil-mate-plants-card", "Grid of tiles: photo, status, moisture with threshold, when to water. A click opens the plant's details.", "title, area, plants, columns, hide_photo"],
+  ];
+  const rows = [
+    ["Podaj nawóz", "Fertilize", pl ? "zadanie nawożenia (dziś: Nawieź); też powiadomienia, kalendarz, Assist" : "fertilizing task (today: Nawieź); also notifications, calendar, Assist", true],
+    ["Nawóz podany", "Fertilized", pl ? "przycisk zadania nawożenia" : "button of the fertilizing task", true],
+    ["Pora na nawóz", "Fertilize", pl ? "status rośliny (dziś: Nawieź)" : "plant status (today: Nawieź)", true],
+    ["Podlane", "Watered", pl ? "przycisk: Podlej" : "button: Water", true],
+    ["Sucha, podlana / Wciąż wilgotna", "Dry, watered / Still moist", pl ? "przyciski: Sprawdź ziemię bez czujnika" : "buttons: Check the soil without a sensor", false],
+    ["Sprawdzone", "Checked", pl ? "przycisk: Sprawdź ziemię z czujnikiem, przędziorki, temperatura, odpływ" : "button: Check the soil with a sensor, spider mites, temperature, drainage", true],
+    ["Zroszone / Wyczyszczone / Przesadzone / Przycięte / Obrócone", "Misted / Cleaned / Repotted / Pruned / Rotated", pl ? "przyciski pozostałych rutyn" : "buttons of the other routines", true],
+    ["Zrobione", "Done", pl ? "przycisk: Za suche powietrze, zadanie własne" : "button: Air too dry, custom task", false],
+    ["Sprawdź odpływ", "Check the drainage", pl ? "zadanie „za długo mokro”" : "wet-too-long task", true],
+    ["Do zrobienia / Wkrótce / Rośliny", "To do / Coming up / Plants", pl ? "domyślne tytuły kart" : "default card titles", true],
+    ["Nic do zrobienia. Rośliny mają się dobrze.", "Nothing to do. The plants are fine.", pl ? "pusta karta zadań" : "empty tasks card", true],
+    ["Szczegóły", "Details", pl ? "przycisk rozwijania" : "expand button", true],
+    ["Zapisano: Podlane, Monstera", "Saved: Watered, Monstera", pl ? "potwierdzenie w wierszu, 2 s" : "confirmation in the row, 2 s", true],
+    ["Podlewanie dziś / jutro / za N dni", "Water today / tomorrow / in N days", pl ? "kafel i karta rośliny" : "tile and plant card", true],
+    ["Sprawdzenie dziś / za N dni", "Check today / in N days", pl ? "roślina bez czujnika" : "plant without a sensor", true],
+    ["Wilgotność ziemi / Temperatura / Wilgotność powietrza", "Soil moisture / Temperature / Air humidity", pl ? "paski karty rośliny" : "plant card bars", true],
+    ["Podlej poniżej 24% (nauczony próg tej doniczki)", "Water below 24% (this pot's learned threshold)", pl ? "opis paska wilgotności (też: ustawiony, ostrożny)" : "moisture bar note (also: set by you, cautious)", true],
+    ["Dobrze: 16–29 °C / Dobrze: od 50%", "Good: 16–29 °C / Good: from 50%", pl ? "opisy pasków powietrza" : "air bar notes", true],
+    ["Ostatnio podlana / Nawóz / Przesadzanie", "Last watered / Fertilizer / Repotting", pl ? "fakty na karcie rośliny" : "facts on the plant card", true],
+    ["Ziemia 18%, próg 24%", "Soil 18%, threshold 24%", pl ? "krótkie „dlaczego”: poniżej progu" : "short why: below threshold", true],
+    ["Ziemia 7%, poniżej minimum", "Soil 7%, below the minimum", pl ? "krótkie „dlaczego”: minimum bezpieczeństwa" : "short why: safety floor", true],
+    ["Ziemia 21%, doniczka jeszcze się uczy", "Soil 21%, still learning this pot", pl ? "krótkie „dlaczego”: poziom ostrożny" : "short why: fallback level", true],
+    ["Po podlaniu wciąż 15%", "Still 15% after watering", pl ? "krótkie „dlaczego”: mało po podlaniu" : "short why: low after watering", true],
+    ["Szacunek, brak czujnika", "Estimate, no sensor", pl ? "krótkie „dlaczego”: bez czujnika" : "short why: no sensor", true],
+    ["Mokro od 12 dni", "Wet for 12 days", pl ? "krótkie „dlaczego”: za długo mokro" : "short why: wet too long", true],
+    ["Powietrze ok. 34%, potrzeba 50%", "Air about 34%, needs 50%", pl ? "krótkie „dlaczego”: suche powietrze" : "short why: dry air", true],
+    ["Spadło do 12 °C / Doszło do 31 °C", "Dropped to 12 °C / Reached 31 °C", pl ? "krótkie „dlaczego”: temperatura" : "short why: temperature", true],
+    ["Suche powietrze sprzyja przędziorkom", "Dry air favours spider mites", pl ? "krótkie „dlaczego”: przędziorki" : "short why: spider mites", true],
+    ["Raz na 4 tygodnie w sezonie / Raz na N dni", "Every 4 weeks in season / Every N days", pl ? "krótkie „dlaczego”: rutyny" : "short why: routines", true],
+  ];
+  const intro = pl ? `
+    <h3>Cztery osobne karty</h3>
+    <ul>
+      <li>Jeden plik JS w integracji, rejestrowany automatycznie. Każda karta jest w wyborze kart, ma edytor w interfejsie i podgląd.</li>
+      <li>Układ dowolny: karty kładziesz obok siebie, w sekcjach albo w kolumnach, jak chcesz.</li>
+      <li>Te same przyciski i ich skutki co w powiadomieniach i w Assist. Bez ukrytych gestów i bez odkładania.</li>
+      <li>Karta rośliny jest wzorowana układem na flower-card, ale to własny kod: flower-card jest na licencji GPL-3.0, Soil Mate na MIT, więc nie kopiuję ani linijki.</li>
+    </ul>` : `
+    <h3>Four separate cards</h3>
+    <ul>
+      <li>One JS file in the integration, registered automatically. Each card is in the card picker, with a UI editor and a preview.</li>
+      <li>Any layout: put the cards side by side, in sections or columns, as you like.</li>
+      <li>The same buttons and effects as in notifications and Assist. No hidden gestures and no snooze.</li>
+      <li>The plant card follows the flower card's layout, but the code is our own: the flower card is GPL-3.0, Soil Mate is MIT, so no line is copied.</li>
+    </ul>`;
+  document.getElementById("notes").innerHTML = intro +
+    `<div class="table-wrap"><table><thead><tr><th>${pl ? "Karta" : "Card"}</th><th>${pl ? "Co pokazuje" : "What it shows"}</th><th>${pl ? "Opcje" : "Options"}</th></tr></thead><tbody>${
+      cards.map(([c, w, o]) => `<tr><td><code>${c}</code></td><td>${esc(w)}</td><td><code>${esc(o)}</code></td></tr>`).join("")}</tbody></table></div>
+    <h3>${pl ? "Etykiety do zatwierdzenia" : "Labels for approval"}</h3>
+    <div class="table-wrap"><table><thead><tr><th>PL</th><th>EN</th><th>${pl ? "Gdzie" : "Where"}</th></tr></thead><tbody>${
+      rows.map(([p, e, w, n]) => `<tr><td class="${n ? "new" : ""}">${esc(p)}</td><td class="${n ? "new" : ""}">${esc(e)}</td><td>${esc(w)}</td></tr>`).join("")
+    }</tbody></table></div><p style="color:var(--muted);font-size:12px">${pl ? "Niebieskie: nowe lub zmienione." : "Blue: new or changed."}</p>`;
+}
+
+function render() {
+  document.documentElement.lang = state.lang;
+  document.documentElement.dataset.theme = state.theme;
+  for (const el of document.querySelectorAll("[data-t]")) el.textContent = T[state.lang][el.dataset.t];
+  for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang));
+  for (const b of document.querySelectorAll("[data-theme-btn]")) b.setAttribute("aria-pressed", String(b.dataset.themeBtn === state.theme));
+  for (const b of document.querySelectorAll("[data-state-btn]")) b.setAttribute("aria-pressed", String(b.dataset.stateBtn === state.view));
+  document.querySelector("[data-compact-btn]").setAttribute("aria-pressed", String(state.compact));
+  renderDash();
+  renderNotes();
+}
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("button");
+  if (!el) return;
+  if (el.dataset.lang) state.lang = el.dataset.lang;
+  else if (el.dataset.themeBtn) state.theme = el.dataset.themeBtn;
+  else if (el.dataset.stateBtn) { state.view = el.dataset.stateBtn; state.done = null; state.hidden.clear(); }
+  else if ("compactBtn" in el.dataset) state.compact = !state.compact;
+  else if (el.dataset.toggle) { const id = el.dataset.toggle; state.open.has(id) ? state.open.delete(id) : state.open.add(id); }
+  else if (el.dataset.done) { state.done = el.dataset.done; render(); setTimeout(() => { state.hidden.add(state.done); state.done = null; render(); }, 2000); return; }
+  else return;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
