@@ -88,7 +88,8 @@ async def test_liquid_fertilizer_joins_the_watering(
     assert manager.async_task_action(water.key, "fed", None, EventSource.CARD)
     await hass.async_block_till_done()
     events = manager.events("p1")
-    assert [e.event_type for e in events[-2:]] == [EventType.WATERING, EventType.FERTILIZING]
+    # Both at the same moment; their order is not defined.
+    assert {e.event_type for e in events[-2:]} == {EventType.WATERING, EventType.FERTILIZING}
     level = hass.states.get(entity(hass, entry, "p1", "sensor:fertilizer_level"))
     assert level.state == "ok"
     assert not [t for t in manager.visible_tasks() if t.task_type.value == "fertilize"]
