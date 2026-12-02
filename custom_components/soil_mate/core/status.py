@@ -6,11 +6,16 @@ status is "water soon" when the forecast reaches the threshold within a day (no 
 is still above the threshold). In both modes, soil below the absolute safety floor for an hour is
 "water now" (decision D-035). The reading is taken as given: a plant with no value at all shows
 "no data", without an alarm or tasks (D-072).
+
+A need sets the status only while its task is open (D-092): once the task is checked off for that
+occurrence, the status falls back to the next need with an open task, else to the soil's state
+without a task (``base``: "water soon" or "ok"); the need stays in the reasons. "Needs attention"
+means the plant has an open task. See ``resolve``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from enum import StrEnum
@@ -67,6 +72,9 @@ CYCLES_NEEDED: Final = 2
 WATER_SOON_WITHIN: Final = timedelta(hours=24)
 # A pot watered this recently but still reading low gets "check the soil", not another "water".
 AFTER_WATERING_GRACE: Final = timedelta(hours=24)
+# Right after a watering the sensor may not have reported the rise yet, and its first readings
+# jump (23 -> 5 -> 11 -> 29 % within minutes): no soil task for this long (D-092).
+WATERING_SETTLE: Final = timedelta(hours=1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,10 +118,19 @@ class PlantResult:
     water_now_below: float | None = None
     threshold_kind: ThresholdKind | None = None
     forecast: Forecast | None = None
+    # The status without any task: what the plant shows once its tasks are done (D-092).
+    base: PlantStatus | None = None
+    # Keys of this result's tasks that were checked off (set by ``resolve``).
+    done: frozenset[str] = frozenset()
+
+    @property
+    def open_tasks(self) -> tuple[TaskCandidate, ...]:
+        return tuple(t for t in self.tasks if t.key not in self.done)
 
     @property
     def needs_attention(self) -> bool:
-        return self.status not in (PlantStatus.OK, PlantStatus.NO_DATA, PlantStatus.ARCHIVED)
+        """The plant has a task to do (D-092)."""
+        return self.status is not PlantStatus.ARCHIVED and bool(self.open_tasks)
 
 
 def safety_floor(inputs: PlantInputs) -> float:
@@ -143,10 +160,17 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
     """Status, reasons and task candidates for one plant."""
     learning = _learning(inputs)
     if inputs.archived:
-        return PlantResult(PlantStatus.ARCHIVED, (), None, learning, inputs.cycles)
+        return PlantResult(
+            PlantStatus.ARCHIVED, (), None, learning, inputs.cycles, base=PlantStatus.ARCHIVED
+        )
     if not inputs.has_soil_sensor:
         return PlantResult(
-            PlantStatus.NO_SENSOR, ("no_soil_sensor",), None, learning, inputs.cycles
+            PlantStatus.NO_SENSOR,
+            ("no_soil_sensor",),
+            None,
+            learning,
+            inputs.cycles,
+            base=PlantStatus.NO_SENSOR,
         )
 
     level, kind = threshold(inputs)
@@ -174,6 +198,7 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
             floor,
             kind,
             inputs.forecast,
+            base=status,
         )
 
     def task(
@@ -223,39 +248,46 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
     else:
         occurrence = (dry_since or inputs.now).isoformat(timespec="minutes")
 
-    def soil_task(task_type: TaskType, severity: Severity, reason: str) -> TaskCandidate:
+    since_watering = inputs.now - inputs.cycle_start if inputs.cycle_start is not None else None
+    settling = since_watering is not None and timedelta(0) <= since_watering < WATERING_SETTLE
+    low = moisture < level and not settling
+    forecast_soon = (
+        inputs.calibrated
+        and inputs.forecast is not None
+        and inputs.forecast.due - inputs.now <= WATER_SOON_WITHIN
+    )
+    # The soil's state without a task, shown once a soil task is checked off (D-092): a
+    # calibrated pot below its threshold gets "water" again later; while learning there is no
+    # forecast to go by.
+    quiet = (
+        PlantStatus.WATER_SOON if inputs.calibrated and (low or forecast_soon) else PlantStatus.OK
+    )
+
+    def soil_need(task_type: TaskType, severity: Severity, reason: str) -> PlantResult:
         """Water or check task with the numbers its text shows (reading, level, floor)."""
         # The need began with the dry spell, but not before the running cycle: a weak watering
         # may leave the old spell open, and its task must not be dated before the watering.
         started = dry_since
         if inputs.calibrated and inputs.cycle_start is not None and dry_since is not None:
             started = max(dry_since, inputs.cycle_start)
-        base = task(task_type, occurrence, severity, reason, started)
-        reasons = (reason, kind.value) if reason == "below_threshold" else (reason,)
-        details = (("moisture", moisture), ("threshold", level), ("floor", floor))
-        return replace(base, reasons=reasons, details=details)
-
-    if moisture < level and confirmed:
-        water = soil_task(TaskType.WATER, Severity.CRITICAL, "below_safety_floor")
-        return result(PlantStatus.WATER_NOW, ("below_safety_floor",), (water,), *spells)
-    if moisture < level and kind is not ThresholdKind.FALLBACK and inputs.calibrated:
-        watered_recently = (
-            inputs.cycle_start is not None
-            and inputs.now - inputs.cycle_start < AFTER_WATERING_GRACE
+        need = PlantStatus.WATER_NOW if task_type is TaskType.WATER else PlantStatus.CHECK_SOIL
+        soil = replace(
+            task(task_type, occurrence, severity, reason, started),
+            reasons=(reason, kind.value) if reason == "below_threshold" else (reason,),
+            details=(("moisture", moisture), ("threshold", level), ("floor", floor)),
+            need=need.value,
         )
-        if watered_recently:
-            check = soil_task(TaskType.CHECK_SOIL, Severity.WARNING, "low_after_watering")
-            return result(PlantStatus.CHECK_SOIL, ("low_after_watering",), (check,), *spells)
-        water = soil_task(TaskType.WATER, Severity.WARNING, "below_threshold")
-        return result(PlantStatus.WATER_NOW, ("below_threshold",), (water,), *spells)
-    if moisture < level:
-        check = soil_task(TaskType.CHECK_SOIL, Severity.WARNING, "below_fallback_level")
-        return result(PlantStatus.CHECK_SOIL, ("below_fallback_level",), (check,), *spells)
-    if (
-        inputs.calibrated
-        and inputs.forecast is not None
-        and inputs.forecast.due - inputs.now <= WATER_SOON_WITHIN
-    ):
+        return replace(result(need, (reason,), (soil,), *spells), base=quiet)
+
+    if low and confirmed:
+        return soil_need(TaskType.WATER, Severity.CRITICAL, "below_safety_floor")
+    if low and kind is not ThresholdKind.FALLBACK and inputs.calibrated:
+        if since_watering is not None and since_watering < AFTER_WATERING_GRACE:
+            return soil_need(TaskType.CHECK_SOIL, Severity.WARNING, "low_after_watering")
+        return soil_need(TaskType.WATER, Severity.WARNING, "below_threshold")
+    if low:
+        return soil_need(TaskType.CHECK_SOIL, Severity.WARNING, "below_fallback_level")
+    if forecast_soon:
         return result(PlantStatus.WATER_SOON, ("forecast",), (), *spells)
     return result(PlantStatus.OK, (), (), *spells)
 
@@ -314,7 +346,6 @@ def add_care(
     done = acknowledged or {}
     tasks = list(result.tasks)
     reasons = list(result.reasons)
-    statuses: list[PlantStatus] = [result.status]
     for problem in problems:
         reasons.append(problem.value)
         if problem is AirProblem.TOO_DRY:
@@ -328,7 +359,6 @@ def add_care(
             )
         if done.get(problem.value) == since[problem.value]:
             continue  # checked off: no task, no status until the next episode
-        statuses.append(PlantStatus(problem.value))
         occurrence = f"{problem.value}-{since[problem.value].isoformat(timespec='minutes')}"
         if problem is AirProblem.TOO_DRY:
             task_type = TaskType.AIR
@@ -351,20 +381,16 @@ def add_care(
                 else (problem.value, "no_humidifier"),
                 details=details,
                 started=since[problem.value],
+                need=problem.value,
             )
         )
     for task in routine_tasks:
-        tasks.append(task)
         if task.task_type is TaskType.FERTILIZE:
             reasons.append("fertilize_due")
-            statuses.append(PlantStatus.FERTILIZE)
-    status: PlantStatus
-    if result.status in (PlantStatus.NO_SENSOR, PlantStatus.NO_DATA, PlantStatus.OK):
-        ranked = [s for s in PRIORITY if s in statuses]
-        status = ranked[0] if ranked else result.status
-    else:
-        status = min(statuses, key=lambda s: PRIORITY.index(s) if s in PRIORITY else 99)
-    return replace(result, status=status, reasons=tuple(reasons), tasks=tuple(tasks)), since
+            task = replace(task, need=PlantStatus.FERTILIZE.value)  # noqa: PLW2901
+        tasks.append(task)
+    combined = replace(result, reasons=tuple(reasons), tasks=tuple(tasks))
+    return replace(combined, status=_most_urgent(combined)), since
 
 
 # Dry-air care while an episode lasts (D-060; intervals are assumptions, sources say "regularly").
@@ -477,10 +503,18 @@ def manual_result(
     confidence = Confidence.MEDIUM if plan.learned_cycles >= CONFIDENT_CYCLES else Confidence.LOW
     forecast = Forecast(plan.due, plan.earliest, plan.latest, confidence, "estimate", 0.0)
     if archived:
-        return PlantResult(PlantStatus.ARCHIVED, (), None, learning, plan.learned_cycles)
+        return PlantResult(
+            PlantStatus.ARCHIVED, (), None, learning, plan.learned_cycles, base=PlantStatus.ARCHIVED
+        )
     if now < plan.due:
         return PlantResult(
-            PlantStatus.OK, (), None, learning, plan.learned_cycles, forecast=forecast
+            PlantStatus.OK,
+            (),
+            None,
+            learning,
+            plan.learned_cycles,
+            forecast=forecast,
+            base=PlantStatus.OK,
         )
     task = TaskCandidate(
         key=task_key(plant_id, TaskType.CHECK_SOIL, f"manual-{plan.occurrence}"),
@@ -490,6 +524,7 @@ def manual_result(
         severity=Severity.WARNING,
         reasons=("estimated_check",),
         started=plan.due,
+        need=PlantStatus.CHECK_SOIL.value,
     )
     return PlantResult(
         PlantStatus.CHECK_SOIL,
@@ -499,12 +534,14 @@ def manual_result(
         plan.learned_cycles,
         (task,),
         forecast=forecast,
+        base=PlantStatus.OK,
     )
 
 
 ANOMALY_TASKS: Final = {
     AnomalyType.WET_TOO_LONG: TaskType.CHECK_SOIL,  # standing water, drainage
 }
+ANOMALY_STATUS: Final = {AnomalyType.WET_TOO_LONG: PlantStatus.TOO_WET}
 
 
 def with_anomalies(
@@ -513,13 +550,8 @@ def with_anomalies(
     """Anomalies as reasons; wet soil for too long is the "too wet" status; some get a task."""
     reasons = list(result.reasons)
     tasks = list(result.tasks)
-    status = result.status
     for anomaly in anomalies:
         reasons.append(anomaly.kind.value)
-        if anomaly.kind is AnomalyType.WET_TOO_LONG and (
-            status not in PRIORITY or PRIORITY.index(PlantStatus.TOO_WET) < PRIORITY.index(status)
-        ):
-            status = PlantStatus.TOO_WET
         if (task_type := ANOMALY_TASKS.get(anomaly.kind)) is not None:
             tasks.append(
                 TaskCandidate(
@@ -532,8 +564,34 @@ def with_anomalies(
                     else Severity.WARNING,
                     reasons=(anomaly.kind.value,),
                     details=anomaly.details,
+                    need=need.value if (need := ANOMALY_STATUS.get(anomaly.kind)) else None,
                 )
             )
-    if status is PlantStatus.OK:
-        status = result.status
-    return replace(result, status=status, reasons=tuple(reasons), tasks=tuple(tasks))
+    combined = replace(result, reasons=tuple(reasons), tasks=tuple(tasks))
+    return replace(combined, status=_most_urgent(combined))
+
+
+def _urgency(status: PlantStatus) -> int:
+    return PRIORITY.index(status) if status in PRIORITY else len(PRIORITY)
+
+
+def _most_urgent(result: PlantResult, done: Container[str] = ()) -> PlantStatus:
+    """The most urgent of the soil's state without a task and the needs of open tasks."""
+    if result.status is PlantStatus.ARCHIVED:
+        return result.status
+    needs = [PlantStatus(t.need) for t in result.tasks if t.need is not None and t.key not in done]
+    # On ties the base wins: "ok", "no data" and "no sensor" rank below every need.
+    return min([result.base or result.status, *needs], key=_urgency)
+
+
+def resolve(result: PlantResult, done: Container[str]) -> PlantResult:
+    """Apply the checked-off tasks (``done``: task keys) to the status (D-092).
+
+    A need sets the status only while its task is open; a checked-off task leaves its need in
+    the reasons. With no open task the plant shows its base status (soil state without a task)
+    and does not need attention.
+    """
+    if result.status is PlantStatus.ARCHIVED:
+        return result
+    closed = frozenset(t.key for t in result.tasks if t.key in done)
+    return replace(result, status=_most_urgent(result, closed), done=closed)

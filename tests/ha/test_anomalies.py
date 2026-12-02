@@ -20,7 +20,7 @@ from custom_components.soil_mate.core.anomalies import (
 )
 
 from .conftest import FakeSensor, plant_subentry
-from .test_plants import entity, open_tasks, setup
+from .test_plants import complete_task, entity, open_tasks, setup
 
 
 @pytest.fixture
@@ -70,6 +70,15 @@ async def test_anomaly_task_event_entity_and_once_only(
     assert due[0].data["device_ids"] == devices and anomalies[0].data["device_id"] == devices[0]
     activity = next(s for s in hass.states.async_all("event"))
     assert activity.attributes["event_type"] in ("task_due", "anomaly")
+
+    # Checked off: the status follows the soil, the anomaly stays in the reasons (D-092).
+    attention_id = entity(hass, entry, "p1", "binary_sensor:needs_attention")
+    assert hass.states.get(attention_id).state == "on"
+    (task,) = await open_tasks(hass)
+    await complete_task(hass, task["key"])
+    status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
+    assert status.state == "ok" and "wet_too_long" in status.attributes["reasons"]
+    assert hass.states.get(attention_id).state == "off"
 
     # Further refreshes, a restart and a higher severity of the same episode announce nothing new.
     wet_for_long[0] = AnomalySeverity.CRITICAL

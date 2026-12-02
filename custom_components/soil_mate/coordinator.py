@@ -46,6 +46,7 @@ from .core.status import (
     add_care,
     evaluate,
     manual_result,
+    resolve,
     with_anomalies,
 )
 from .history import async_hourly
@@ -385,9 +386,11 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         if anomalies:
             result = with_anomalies(result, self.plant_id, anomalies, dt_util.as_local(now).date())
         manager.async_announce_anomalies(self.plant_id, anomalies)
+        states = manager.task_states(self.plant_id)
+        # A checked-off task no longer sets the status or "needs attention" (D-092).
+        result = resolve(result, {k for k, s in states.items() if s.status is tk.TaskStatus.DONE})
         manager.async_set_task_states(
-            self.plant_id,
-            tk.touch_and_prune(manager.task_states(self.plant_id), result.tasks, today),
+            self.plant_id, tk.touch_and_prune(states, result.tasks, today)
         )
         return PlantSnapshot(
             plant=plant,

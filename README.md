@@ -100,6 +100,19 @@ a pot needs it.
 When a plant has several needs, the most urgent one is its status and the others are in the
 status attribute `reasons`, for example `["below_threshold", "air_too_dry"]` shows *Water now*.
 
+A need sets the status only while its task is open. Once you check the task off, the need stays in
+`reasons`, and the status shows the next need that still has an open task, or else the soil
+without a task: *Water soon* for a calibrated pot that is below its threshold or will be within a
+day, otherwise *OK*. The same need comes back only as a new task: for example, after you check
+the soil a few hours after watering, the plant shows *Water soon*; if the reading is still below
+the threshold a day after the watering, it shows *Water now* with a new task. While learning,
+a checked soil stays *OK* until the soil was wet again and dries out.
+
+*Needs attention* is on exactly while the plant has an open task (any task: watering, air,
+rotating...). *Water soon* alone has no task, so it does not need attention. In the first hour
+after a watering there is no soil task at all: the sensor needs a few minutes to show the rise,
+and its first readings jump.
+
 Soil Mate takes the readings as they come and does not judge the sensor: whether a sensor is stuck,
 silent or out of battery is visible in Home Assistant itself. A reading that has not changed for
 days counts as it is. When the sensor has no value (unknown or unavailable), the last known level

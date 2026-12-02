@@ -61,6 +61,9 @@ class TaskCandidate:
     # Values for the task's advice text, e.g. (("value", 34.0), ("limit", 60.0)).
     details: tuple[tuple[str, float], ...] = ()
     started: datetime | None = None
+    # The plant status this task stands for while it is open (a ``PlantStatus`` value), e.g.
+    # "check_soil"; None for tasks that never set the status (rotating, spider mite check...).
+    need: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

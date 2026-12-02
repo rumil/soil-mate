@@ -79,11 +79,16 @@ async def test_routines_due_complete_and_move(
     items = {i["summary"]: i for i in await open_tasks(hass)}
     assert set(items) == {"Rotate: Lily", "Check for pests: Lily"}
     assert items["Rotate: Lily"]["due"] == "2026-11-24"
+    # Routine tasks need attention but leave the status to the soil (D-092).
+    attention_id = entity(hass, entry, "p1", "binary_sensor:needs_attention")
+    assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "ok"
+    assert hass.states.get(attention_id).state == "on"
 
     await complete_task(hass, items["Check for pests: Lily"]["key"])
     await complete_task(hass, items["Rotate: Lily"]["key"])
     await hass.async_block_till_done()
     assert await open_tasks(hass) == []
+    assert hass.states.get(attention_id).state == "off"
     events = manager.events("p1")
     assert any(
         e.event_type is ev.EventType.CUSTOM
