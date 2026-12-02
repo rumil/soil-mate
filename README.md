@@ -2,12 +2,13 @@
 
 A Home Assistant integration that turns plant species knowledge and soil sensor readings into
 concrete care tasks: when to water (from a forecast of how fast the soil dries, not a fixed
-interval), when to fertilize, when the air is too dry, and when a sensor needs attention.
+interval), when to fertilize, when the air is too dry, and what other care is due.
 
-> **Status: pre-release (v0.7).** All features of the plan work: watering detection, per-pot thresholds and
+> **Status: pre-release (v0.8).** All features of the plan work: watering detection, per-pot thresholds and
 > forecasts, plants without a sensor, routine care, air and anomaly warnings, Assist tools, a plant
-> summary, notifications blueprint. v0.7 reworks the everyday experience after a review on real
-> plants (see the release notes). It is being tried on real plants before v1.0; expect changes.
+> summary, species photos, dashboard cards and example blueprints. v0.8 focuses on plant health
+> only and replaces the to-do list with Soil Mate's own cards (see the release notes). It is being
+> tried on real plants before v1.0; expect changes.
 
 ## Goals
 
