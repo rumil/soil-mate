@@ -53,13 +53,11 @@ async def async_get_config_entry_diagnostics(
             "reasons": list(snap.result.reasons),
             "learning": snap.result.learning.value,
             "moisture": snap.moisture,
-            "freshness": snap.freshness,
-            "moisture_last_reported": snap.moisture_last_reported.isoformat()
-            if snap.moisture_last_reported
+            "moisture_reported_at": snap.moisture_reported_at.isoformat()
+            if snap.moisture_reported_at
             else None,
-            "device_last_seen": snap.device_last_seen.isoformat()
-            if snap.device_last_seen
-            else None,
+            "no_data_since": snap.no_data_since.isoformat() if snap.no_data_since else None,
+            "photo": snap.photo.photo.as_dict() if snap.photo else None,
             "pot": _pot(coordinator),
             "anomalies": [{"key": a.key, "severity": a.severity.value} for a in snap.anomalies],
             "soil_checks": [
@@ -80,7 +78,6 @@ async def async_get_config_entry_diagnostics(
         "library_species": len(manager.library),
         "plants": plants,
         "assignments": [a.as_dict() for a in manager.store.assignments],
-        "user_items": len(manager.store.user_items),
         "knowledge_cache": sorted(manager.knowledge.items),
     }
     return async_redact_data(data, TO_REDACT)

@@ -19,7 +19,7 @@ from .core.tasks import TaskType, task_order
 from .knowledge.library import fold
 from .manager import SoilMateManager
 from .overview import STATUS_ACTIONS
-from .todo import MONTHS_EN, place_name
+from .texts import MONTHS_EN, place_name
 
 UPCOMING_DAYS = 3
 

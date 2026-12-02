@@ -229,26 +229,23 @@ async def test_restart_uses_last_hourly_level_until_sensor_reports(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     status = hass.states.get(entity(hass, entry, "sensor:status"))
-    assert status.state != "check_sensor"
-    assert status.attributes["reasons"] != ["waiting_for_data"]  # evaluated from history
+    assert status.state != "no_data"  # evaluated from history
     assert hass.states.get(entity(hass, entry, "sensor:learning_status")).state == "ready"
 
 
-async def test_no_false_sensor_alarm_while_sensors_restore_after_restart(
+async def test_restart_with_old_history_uses_its_last_level(
     recorder_mock: Recorder,
     hass: HomeAssistant,
     make_sensor: Callable[..., FakeSensor],
     make_entry: Callable[..., MockConfigEntry],
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Observed with v0.6.0: right after a restart plants showed "check the sensor" for about
-    90 s, until the debounced refresh after the MiFlora entities restored their values. Before a
-    sensor reports after a start, an old hourly level must count neither as silence nor as a
-    current reading: Soil Mate waits for data (D-058)."""
+    """A sensor not restored at Soil Mate's start: the last hourly level stands in, however old
+    it is, and nothing judges the sensor (D-072 replaces the start-up grace of D-058)."""
     freezer.move_to("2026-10-11 00:30:00+00:00")
     probe = make_sensor("a1")
     await import_curve(hass, probe.entities["moisture"], Scenario(seed=1, days=40))
-    freezer.tick(timedelta(hours=14))  # newest hourly statistic is older than stale_after
+    freezer.tick(timedelta(hours=14))
     hass.states.async_remove(probe.entities["moisture"])  # not restored yet at Soil Mate's start
     entry = make_entry(
         plant_subentry(
@@ -257,21 +254,14 @@ async def test_no_false_sensor_alarm_while_sensors_restore_after_restart(
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    status = hass.states.get(entity(hass, entry, "sensor:status"))
-    assert status.state != "check_sensor", status.attributes["reasons"]
-    # Review: days-old history must not count as a current reading either (no water task).
-    assert status.attributes["reasons"] == ["waiting_for_data"]
-    todo_id = next(s.entity_id for s in hass.states.async_all("todo"))
-    items = await hass.services.async_call(
-        "todo", "get_items", {}, target={"entity_id": todo_id}, blocking=True, return_response=True
-    )
-    assert items[todo_id]["items"] == []  # type: ignore[index]
-
-    # A sensor that never reports after the start is a real problem once the grace has passed.
-    freezer.tick(timedelta(minutes=31))
+    status_id = entity(hass, entry, "sensor:status")
+    first = hass.states.get(status_id)
+    assert first.state != "no_data", first.attributes["reasons"]
+    assert first.attributes["no_data_since"] is not None
+    freezer.tick(timedelta(hours=13))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert hass.states.get(entity(hass, entry, "sensor:status")).state == "check_sensor"
+    assert hass.states.get(status_id).state == first.state
 
 
 async def test_soil_moisture_entity_is_rounded_and_the_live_reading_wins(

@@ -4,6 +4,7 @@
   "after_dependencies": [
     "ai_task",
     "conversation",
+    "frontend",
     "recorder"
   ],
   "categories": [
@@ -13,11 +14,15 @@
     "@rumil"
   ],
   "config_flow": true,
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/rumil/soil-mate",
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/rumil/soil-mate/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.7.1"
+  "version": "0.8.0"
 }

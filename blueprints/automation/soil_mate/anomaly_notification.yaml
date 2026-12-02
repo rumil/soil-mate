@@ -1,0 +1,96 @@
+blueprint:
+  name: Soil Mate - notify about an anomaly
+  description: >-
+    Example of the `soil_mate_anomaly` event: when Soil Mate notices a problem (soil wet for too
+    long, a watering that barely raised the moisture), send its title and message once, to phones
+    or through your own script. The texts are in the language of task texts.
+  domain: automation
+  author: Soil Mate
+  source_url: https://github.com/rumil/soil-mate/blob/main/blueprints/automation/soil_mate/anomaly_notification.yaml
+  homeassistant:
+    min_version: "2026.11.0"
+  input:
+    devices:
+      name: Phones
+      description: Mobile app devices that get the push.
+      default: []
+      selector:
+        device:
+          filter:
+            integration: mobile_app
+          multiple: true
+    kinds:
+      name: Anomalies
+      default: [wet_too_long, weak_watering]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Soil wet for too long
+              value: wet_too_long
+            - label: Weak watering
+              value: weak_watering
+    plants:
+      name: Plants
+      description: Only these plants. Leave empty for all plants.
+      default: []
+      selector:
+        device:
+          filter:
+            integration: soil_mate
+          multiple: true
+    script:
+      name: Script (optional)
+      description: >-
+        Called with title, message, notification_id and severity instead of the phone push, for
+        example your own alert script. Leave empty to push to the phones.
+      default: ""
+      selector:
+        entity:
+          filter:
+            domain: script
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: soil_mate_anomaly
+
+variables:
+  devices: !input devices
+  kinds: !input kinds
+  plants: !input plants
+  script: !input script
+  data: "{{ trigger.event.data }}"
+  notification_id: "soil_mate_{{ data.anomaly }}_{{ data.plant_id }}"
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ data.anomaly in kinds and (plants | count == 0 or data.device_id in plants) }}
+
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ script != '' }}"
+    then:
+      - action: "{{ script }}"
+        data:
+          title: "{{ data.title }}"
+          message: "{{ data.message }}"
+          notification_id: "{{ notification_id }}"
+          severity: "{{ data.severity }}"
+    else:
+      - repeat:
+          for_each: >-
+            {{ devices | map('device_attr', 'name') | map('slugify')
+               | map('regex_replace', '^', 'mobile_app_') | list }}
+          sequence:
+            - action: "notify.{{ repeat.item }}"
+              continue_on_error: true
+              data:
+                title: "{{ data.title }}"
+                message: "{{ data.message }}"
+                data:
+                  tag: "{{ notification_id }}"

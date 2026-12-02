@@ -32,9 +32,7 @@ from .const import (
     CONF_ANOMALY_WARNINGS,
     CONF_ARCHIVED,
     CONF_AREA_ID,
-    CONF_BATTERY_LOW,
     CONF_CALENDAR_DAYS,
-    CONF_CHECK_UNASSIGNED,
     CONF_CLEAN_DAYS,
     CONF_CUSTOM_DAYS,
     CONF_CUSTOM_NAME,
@@ -48,6 +46,8 @@ from .const import (
     CONF_OPB_CLIENT_SECRET,
     CONF_OVERRIDES,
     CONF_PAUSE_IN_REST,
+    CONF_PHOTO,
+    CONF_PHOTOS,
     CONF_POT_DIAMETER,
     CONF_POT_HEIGHT,
     CONF_POT_LIGHT,
@@ -60,19 +60,17 @@ from .const import (
     CONF_SCIENTIFIC_NAME,
     CONF_SENSORS,
     CONF_SPECIES_ID,
-    CONF_STALE_HOURS,
     CONF_SUMMARY_AI,
     CONF_SUMMARY_TIME,
     CONF_TASK_LANGUAGE,
     DEFAULT_CALENDAR_DAYS,
-    DEFAULT_STALE_HOURS,
     DOMAIN,
     LANGUAGE_SYSTEM,
     MIRRORING_PLATFORMS,
     SUBENTRY_PLANT,
     TASK_LANGUAGES,
 )
-from .core.anomalies import BATTERY_LOW, AnomalyType
+from .core.anomalies import AnomalyType
 from .core.assignments import Role
 from .core.profile import ProfileError, Sensitivity, WateringStyle, validate_overrides
 from .knowledge.gbif import GbifError, match_name
@@ -100,7 +98,6 @@ DEVICE_CLASS_ROLES: Mapping[str, Role] = {
     "conductivity": Role.CONDUCTIVITY,
     "temperature": Role.SOIL_TEMPERATURE,
     "illuminance": Role.ILLUMINANCE,
-    "battery": Role.BATTERY,
 }
 UNIT_ROLES: Mapping[str, Role] = {
     "µS/cm": Role.CONDUCTIVITY,
@@ -112,7 +109,6 @@ ROLE_FILTERS: Mapping[Role, selector.EntityWithDeviceFilterSelectorConfig] = {
     Role.CONDUCTIVITY: {"domain": "sensor", "device_class": "conductivity"},
     Role.SOIL_TEMPERATURE: {"domain": "sensor", "device_class": "temperature"},
     Role.ILLUMINANCE: {"domain": "sensor", "device_class": "illuminance"},
-    Role.BATTERY: {"domain": "sensor", "device_class": "battery"},
     Role.AIR_HUMIDITY: {"domain": "sensor", "device_class": "humidity"},
     Role.AIR_TEMPERATURE: {"domain": "sensor", "device_class": "temperature"},
 }
@@ -196,14 +192,14 @@ class SoilMateConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create the single Soil Mate entry that holds global settings."""
 
     VERSION = 1
-    MINOR_VERSION = 1
+    MINOR_VERSION = 3  # 1.2: options of removed features dropped (D-075); 1.3: to-do list (D-081)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(
                 title="Soil Mate",
                 data={},
-                options={CONF_STALE_HOURS: DEFAULT_STALE_HOURS, CONF_CHECK_UNASSIGNED: True},
+                options={},
             )
         return self.async_show_form(step_id="user")
 
@@ -241,18 +237,16 @@ class SoilMateOptionsFlow(OptionsFlow):
             if not errors:
                 return self.async_create_entry(
                     data={
-                        CONF_STALE_HOURS: int(user_input[CONF_STALE_HOURS]),
-                        CONF_CHECK_UNASSIGNED: bool(user_input[CONF_CHECK_UNASSIGNED]),
                         CONF_CALENDAR_DAYS: int(
                             user_input.get(CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS)
                         ),
                         CONF_TASK_LANGUAGE: user_input.get(CONF_TASK_LANGUAGE, LANGUAGE_SYSTEM),
                         CONF_ROUTINE_TASKS: bool(user_input.get(CONF_ROUTINE_TASKS, True)),
                         CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
+                        CONF_PHOTOS: bool(user_input.get(CONF_PHOTOS, True)),
                         CONF_ANOMALIES: list(
                             user_input.get(CONF_ANOMALIES, [t.value for t in AnomalyType])
                         ),
-                        CONF_BATTERY_LOW: int(user_input.get(CONF_BATTERY_LOW, BATTERY_LOW)),
                         CONF_AI_TASK: user_input.get(CONF_AI_TASK) or None,
                         CONF_SUMMARY_TIME: user_input.get(CONF_SUMMARY_TIME) or None,
                         CONF_OPB_CLIENT_ID: client_id,
@@ -261,24 +255,18 @@ class SoilMateOptionsFlow(OptionsFlow):
                 )
         schema = probatio.Schema(
             {
-                probatio.Required(CONF_STALE_HOURS): selector.NumberSelector(
-                    selector.NumberSelectorConfig(min=1, max=72, step=1, unit_of_measurement="h")
-                ),
-                probatio.Required(CONF_CHECK_UNASSIGNED): selector.BooleanSelector(),
                 probatio.Optional(CONF_CALENDAR_DAYS): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=60, step=1, unit_of_measurement="d")
                 ),
                 probatio.Optional(CONF_ROUTINE_TASKS): selector.BooleanSelector(),
                 probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
+                probatio.Optional(CONF_PHOTOS): selector.BooleanSelector(),
                 probatio.Optional(CONF_ANOMALIES): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=[t.value for t in AnomalyType],
                         multiple=True,
                         translation_key="anomaly",
                     )
-                ),
-                probatio.Optional(CONF_BATTERY_LOW): selector.NumberSelector(
-                    selector.NumberSelectorConfig(min=1, max=50, step=1, unit_of_measurement="%")
                 ),
                 probatio.Optional(CONF_AI_TASK): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="ai_task")
@@ -297,14 +285,12 @@ class SoilMateOptionsFlow(OptionsFlow):
             }
         )
         current = {
-            CONF_STALE_HOURS: DEFAULT_STALE_HOURS,
-            CONF_CHECK_UNASSIGNED: True,
             CONF_CALENDAR_DAYS: DEFAULT_CALENDAR_DAYS,
             CONF_TASK_LANGUAGE: LANGUAGE_SYSTEM,
             CONF_ROUTINE_TASKS: True,
             CONF_AIR_WARNINGS: True,
+            CONF_PHOTOS: True,
             CONF_ANOMALIES: [t.value for t in AnomalyType],
-            CONF_BATTERY_LOW: int(BATTERY_LOW),
         } | dict(self.config_entry.options)
         return self.async_show_form(
             step_id="init",
@@ -642,6 +628,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
                     CONF_ANOMALY_WARNINGS: bool(user_input.get(CONF_ANOMALY_WARNINGS, True)),
                     CONF_HUMIDIFIER: bool(user_input.get(CONF_HUMIDIFIER, False)),
+                    CONF_PHOTO: bool(user_input.get(CONF_PHOTO, True)),
                 }
                 return self.async_update_and_abort(
                     self._get_entry(), subentry, data_updates=updates
@@ -682,6 +669,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
                 probatio.Optional(CONF_ANOMALY_WARNINGS): selector.BooleanSelector(),
                 probatio.Optional(CONF_HUMIDIFIER): selector.BooleanSelector(),
+                probatio.Optional(CONF_PHOTO): selector.BooleanSelector(),
             }
         )
         current = {
@@ -696,6 +684,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             CONF_AIR_WARNINGS: data.get(CONF_AIR_WARNINGS, True),
             CONF_ANOMALY_WARNINGS: data.get(CONF_ANOMALY_WARNINGS, True),
             CONF_HUMIDIFIER: data.get(CONF_HUMIDIFIER, False),
+            CONF_PHOTO: data.get(CONF_PHOTO, True),
         }
         months = ", ".join(str(m) for m in profile["fertilizing_months"])
         rest = ", ".join(str(m) for m in profile["dormancy_months"]) or "-"

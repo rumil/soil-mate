@@ -1,0 +1,103 @@
+blueprint:
+  name: Soil Mate - run actions for plant events
+  description: >-
+    Example of Soil Mate's entities and events driving anything you like: run your own actions when
+    a plant starts or stops needing attention (its *Needs attention* entity) and when care is
+    recorded (the `soil_mate_event_recorded` event: watering, fertilizing, ...). For example, light
+    a lamp while a plant needs attention. In your actions, `trigger` holds the entity or the event.
+  domain: automation
+  author: Soil Mate
+  source_url: https://github.com/rumil/soil-mate/blob/main/blueprints/automation/soil_mate/plant_actions.yaml
+  homeassistant:
+    min_version: "2026.11.0"
+  input:
+    attention:
+      name: Needs attention
+      description: The plants' *Needs attention* entities.
+      default: []
+      selector:
+        entity:
+          filter:
+            integration: soil_mate
+            domain: binary_sensor
+          multiple: true
+    attention_on:
+      name: When a plant starts needing attention
+      default: []
+      selector:
+        action: {}
+    attention_off:
+      name: When no plant needs attention any more
+      default: []
+      selector:
+        action: {}
+    care_types:
+      name: Care to react to
+      default: [watering]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Watering
+              value: watering
+            - label: Fertilizing
+              value: fertilizing
+            - label: Misting
+              value: misting
+            - label: Cleaning
+              value: cleaning
+            - label: Repotting
+              value: repotting
+            - label: Pruning
+              value: pruning
+            - label: Rotating
+              value: rotating
+            - label: Custom
+              value: custom
+    care_recorded:
+      name: When care is recorded
+      description: "`trigger.event.data` has plant_id, event_type, event_id and user_id."
+      default: []
+      selector:
+        action: {}
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input attention
+    from: "off"
+    to: "on"
+    id: attention_on
+  - trigger: state
+    entity_id: !input attention
+    from: "on"
+    to: "off"
+    id: attention_off
+  - trigger: event
+    event_type: soil_mate_event_recorded
+    id: care
+
+variables:
+  attention: !input attention
+  care_types: !input care_types
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: attention_on
+        sequence: !input attention_on
+      - conditions:
+          - condition: trigger
+            id: attention_off
+          - condition: template
+            value_template: "{{ attention | select('is_state', 'on') | list | count == 0 }}"
+        sequence: !input attention_off
+      - conditions:
+          - condition: trigger
+            id: care
+          - condition: template
+            value_template: "{{ trigger.event.data.event_type in care_types }}"
+        sequence: !input care_recorded

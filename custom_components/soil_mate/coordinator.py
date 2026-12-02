@@ -14,7 +14,6 @@ from functools import partial
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -25,14 +24,10 @@ from .const import (
     BOOTSTRAP,
     CONF_AIR_WARNINGS,
     CONF_ANOMALIES,
-    CONF_BATTERY_LOW,
     CONF_ROUTINE_TASKS,
-    CONF_STALE_HOURS,
-    DEFAULT_STALE_HOURS,
     DOMAIN,
     HISTORY_OVERLAP,
     REFRESH_COOLDOWN_S,
-    STARTUP_GRACE,
     UPDATE_INTERVAL,
 )
 from .core import events as ev
@@ -40,14 +35,7 @@ from .core import manual as mn
 from .core import routines as rt
 from .core import tasks as tk
 from .core.air import AirProblem, AirResult, evaluate_air
-from .core.anomalies import (
-    BATTERY_LOW,
-    Anomaly,
-    AnomalyInputs,
-    AnomalyType,
-    detect_anomalies,
-    estimated_level,
-)
+from .core.anomalies import Anomaly, AnomalyInputs, AnomalyType, detect_anomalies
 from .core.assignments import Role
 from .core.detection import HourStat
 from .core.pot import ForecastTarget, PotModel, analyze, detection_id
@@ -62,6 +50,7 @@ from .core.status import (
 )
 from .history import async_hourly
 from .manager import PlantConfig, SoilMateManager
+from .photos import StoredPhoto
 
 # Detections newer than this are announced on the bus; older ones are history from the bootstrap.
 ANNOUNCE_WITHIN = timedelta(hours=24)
@@ -84,12 +73,9 @@ class PlantSnapshot:
     air: AirResult | None = None
     scheduled: tuple[rt.RoutineDue, ...] = ()
     anomalies: tuple[Anomaly, ...] = ()
-    # Where the reading's freshness comes from (D-065): "moisture" (its own report is recent),
-    # "device" (its own report is older than the stale period, but the device's other entities of
-    # the same integration still report), "history" (hourly level standing in after a restart).
-    freshness: str | None = None
-    moisture_last_reported: datetime | None = None
-    device_last_seen: datetime | None = None
+    # Since when the soil sensor has no value; the last known level stands in meanwhile (D-072).
+    no_data_since: datetime | None = None
+    photo: StoredPhoto | None = None  # species photo, when photos are on (D-077)
 
     @property
     def tasks(self) -> tuple[tk.TaskCandidate, ...]:
@@ -108,34 +94,6 @@ def numeric_state(
         return float(state.state), state.last_reported
     except ValueError:
         return None, None
-
-
-def device_last_seen(hass: HomeAssistant, entity_id: str | None) -> datetime | None:
-    """Newest report from the sensor's device, by entities of the same integration entry.
-
-    Platforms such as xiaomi_ble write a state only when the value changes, so a steady soil
-    reading has an old ``last_reported`` while the device keeps reporting its other values. Only
-    enabled entities of the same platform and config entry count: helpers attached to the device
-    (battery notes, templates) update on their own and would hide a dead sensor (D-065).
-    """
-    registry = er.async_get(hass)
-    own = registry.async_get(entity_id) if entity_id else None
-    if own is None or own.device_id is None:
-        return None
-    seen: datetime | None = None
-    for other in er.async_entries_for_device(registry, own.device_id):
-        if (
-            other.entity_id == own.entity_id
-            or other.platform != own.platform
-            or other.config_entry_id != own.config_entry_id
-        ):
-            continue
-        state = hass.states.get(other.entity_id)
-        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-            continue
-        if seen is None or state.last_reported > seen:
-            seen = state.last_reported
-    return seen
 
 
 def missing_since(hass: HomeAssistant, entity_id: str | None, default: datetime) -> datetime:
@@ -166,9 +124,9 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         self.pot = PotModel()
         self._closing = False
         self._started = dt_util.utcnow()
-        self._last_report: datetime | None = None
-        # (freshness, the moisture entity's own last report, the device's last report), D-065.
-        self._fresh: tuple[str | None, datetime | None, datetime | None] = (None, None, None)
+        # The last live reading and its report time: stands in when the value goes missing and
+        # there is no hourly history yet (D-072).
+        self._last_live: tuple[float, datetime] | None = None
         self._air: dict[Role, dict[datetime, HourStat]] = {}
         self._air_read_until: datetime | None = None
 
@@ -208,7 +166,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         return bool(self.manager.entry.options.get(CONF_AIR_WARNINGS, True)) and plant.air_warnings
 
     @staticmethod
-    def _air_roles(plant: PlantConfig) -> dict[Role, str]:
+    def air_roles(plant: PlantConfig) -> dict[Role, str]:
         """Humidity, and air temperature (the soil sensor's temperature as a fallback)."""
         roles: dict[Role, str] = {}
         if humidity := plant.sensors.get(Role.AIR_HUMIDITY):
@@ -224,7 +182,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         start = (
             self._air_read_until - HISTORY_OVERLAP if self._air_read_until else now - AIR_HISTORY
         )
-        for role, entity_id in self._air_roles(plant).items():
+        for role, entity_id in self.air_roles(plant).items():
             cache = self._air.setdefault(role, {})
             for hour in await async_hourly(self.hass, entity_id, start):
                 cache[hour.start] = hour
@@ -301,51 +259,20 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         last_watering = ev.last(events, ev.EventType.WATERING)
         soil = plant.sensors.get(Role.SOIL_MOISTURE)
         moisture, reported_at = numeric_state(self.hass, soil)
-        stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
-        own_report = reported_at
-        device_seen = device_last_seen(self.hass, soil)
-        freshness: str | None = None
-        lost: datetime | None = None
-        if moisture is not None:
-            freshness = "moisture"
-            stale_after = timedelta(hours=stale_hours)
-            if (
-                reported_at is not None
-                and device_seen is not None
-                and device_seen > reported_at
-                and now - device_seen <= stale_after
-            ):
-                # The value did not change, but the device is alive: the reading is current.
-                # "device" only once the reading's own report would have been stale, so the
-                # attribute does not flip with every small change of the value.
-                if now - reported_at > stale_after:
-                    freshness = "device"
-                reported_at = device_seen
-            self._last_report = reported_at
-        else:
-            # The last real report we saw, else when the value went missing (restart).
-            lost = self._last_report or missing_since(self.hass, soil, self._started)
+        no_data_since: datetime | None = None
+        if moisture is not None and reported_at is not None:
+            self._last_live = (moisture, reported_at)
+        elif soil is not None:
+            # No value (unknown/unavailable, or not restored yet after a start): the last known
+            # level stands in, so the status and its tasks stay (D-072). The hourly level first,
+            # as it is filtered for single dropouts (D-036); else the last live reading.
+            no_data_since = missing_since(self.hass, soil, self._started)
             if self._hours and self.pot.level is not None:
-                # Last hourly level from history until the sensor reports again (restart).
                 moisture = self.pot.level
                 reported_at = max(self._hours) + timedelta(hours=1)
-                freshness = "history"
-                stale_history = now - reported_at > timedelta(hours=stale_hours)
-                if (
-                    stale_history
-                    and self._last_report is None
-                    and now - self._started < STARTUP_GRACE
-                ):
-                    # Not reported since the start and the history is old: the sensor may still
-                    # be restoring. Neither silence nor a current reading: wait (D-058).
-                    moisture, reported_at, lost, freshness = None, None, self._started, None
-        self._fresh = (freshness, own_report, device_seen)
+            elif self._last_live is not None:
+                moisture, reported_at = self._last_live
         record = manager.store.plant(self.plant_id)
-        estimate = None
-        if reported_at is not None and now - reported_at > timedelta(hours=stale_hours):
-            last = moisture if moisture is not None else self.pot.level
-            if last is not None:
-                estimate = estimated_level(last, reported_at, now, self.pot.rate_per_day)
         if soil is None:
             return self._compute_manual(now, plant, profile, events)
         result = evaluate(
@@ -358,7 +285,6 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 moisture_reported_at=reported_at,
                 last_watering=last_watering,
                 manual_threshold=plant.manual_threshold,
-                stale_after=timedelta(hours=stale_hours),
                 archived=plant.archived,
                 dry_since=record.dry_since,
                 below_floor_since=record.below_floor_since,
@@ -367,13 +293,13 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 learned_threshold=self.pot.threshold,
                 forecast=self.pot.forecast,
                 cycle_start=self.pot.cycle_start,
-                missing_since=lost,
-                estimated_moisture=estimate,
                 local_tz=dt_util.get_default_time_zone(),
             )
         )
         manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
-        return self._finish(now, plant, profile, events, result, moisture, reported_at)
+        return self._finish(
+            now, plant, profile, events, result, moisture, reported_at, no_data_since
+        )
 
     def _compute_manual(
         self, now: datetime, plant: PlantConfig, profile: CareProfile, events: list[ev.CareEvent]
@@ -402,7 +328,6 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 result,
                 tasks=tuple(replace(t, reasons=(*t.reasons, style)) for t in result.tasks),
             )
-        self._fresh = (None, None, None)
         self.pot = PotModel(
             cycles_since_reset=plan.learned_cycles,
             forecast=result.forecast,
@@ -419,6 +344,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         result: PlantResult,
         moisture: float | None,
         reported_at: datetime | None,
+        no_data_since: datetime | None = None,
     ) -> PlantSnapshot:
         manager = self.manager
         today = dt_util.as_local(now).date()
@@ -437,7 +363,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 temperature_min=profile["temperature_min"],
                 temperature_max=profile["temperature_max"],
             )
-        roles = self._air_roles(plant)
+        roles = self.air_roles(plant)
         air_sensors = {
             AirProblem.TOO_DRY: roles.get(Role.AIR_HUMIDITY, ""),
             AirProblem.TOO_COLD: roles.get(Role.AIR_TEMPERATURE, ""),
@@ -462,7 +388,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             and bool(manager.entry.options.get(CONF_ROUTINE_TASKS, True)),
         )
         manager.async_set_air_since(self.plant_id, air_since)
-        anomalies = self._anomalies(now, plant, profile, result, reported_at)
+        anomalies = self._anomalies(now, plant, profile)
         if anomalies:
             result = with_anomalies(result, self.plant_id, anomalies, dt_util.as_local(now).date())
         manager.async_announce_anomalies(self.plant_id, anomalies)
@@ -482,50 +408,27 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             air=air,
             scheduled=tuple(scheduled),
             anomalies=tuple(anomalies),
-            freshness=self._fresh[0],
-            moisture_last_reported=self._fresh[1],
-            device_last_seen=self._fresh[2],
+            no_data_since=no_data_since,
+            photo=manager.plant_photo(plant),
         )
 
-    def _anomalies(
-        self,
-        now: datetime,
-        plant: PlantConfig,
-        profile: CareProfile,
-        result: PlantResult,
-        reported_at: datetime | None,
-    ) -> list[Anomaly]:
-        options = self.manager.entry.options
+    def _anomalies(self, now: datetime, plant: PlantConfig, profile: CareProfile) -> list[Anomaly]:
         if plant.archived or not plant.anomaly_warnings:
             return []
-        enabled = frozenset(
-            AnomalyType(k) for k in options.get(CONF_ANOMALIES, [t.value for t in AnomalyType])
-        )
-        battery, _ = numeric_state(self.hass, plant.sensors.get(Role.BATTERY))
+        if Role.SOIL_MOISTURE not in plant.sensors:
+            return []  # both anomalies are about the soil sensor's curve
+        known = {t.value for t in AnomalyType}
+        chosen = self.manager.entry.options.get(CONF_ANOMALIES, list(known))
+        enabled = frozenset(AnomalyType(k) for k in chosen if k in known)
         pot = self.pot
-        has_soil = Role.SOIL_MOISTURE in plant.sensors
-        log = self.manager.async_log_forecast(
-            self.plant_id,
-            pot.cycle_start if has_soil else None,
-            now,
-            pot.forecast.due if has_soil and pot.forecast and pot.threshold else None,
-        )
         return detect_anomalies(
             AnomalyInputs(
                 now=now,
-                stale_after=timedelta(hours=options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)),
-                last_report=reported_at,
-                silent=has_soil and "no_recent_data" in result.reasons,
-                shifts=pot.shifts if has_soil else (),
                 sensitivity=profile.sensitivity,
-                cycle_start=pot.cycle_start if has_soil else None,
+                cycle_start=pot.cycle_start,
                 cycle_plateau=pot.cycle_plateau,
                 level=pot.level,
-                rises=pot.rises if has_soil else (),
-                forecasts=tuple(log),
-                crossed_at=pot.crossed_at,
-                battery=battery,
-                battery_low=float(options.get(CONF_BATTERY_LOW, BATTERY_LOW)),
+                rises=pot.rises,
             ),
             enabled,
         )

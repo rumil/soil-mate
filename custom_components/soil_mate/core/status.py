@@ -4,7 +4,8 @@ Learning (fewer than 2 cycles since the last reset): below a cautious level per 
 task is "check the soil". Calibrated: below the learned threshold the task is "water", and the
 status is "water soon" when the forecast reaches the threshold within a day (no task yet: the soil
 is still above the threshold). In both modes, soil below the absolute safety floor for an hour is
-"water now" (decision D-035). A sensor that stopped sending data is reported.
+"water now" (decision D-035). The reading is taken as given: a plant with no value at all shows
+"no data", without an alarm or tasks (D-072).
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ class PlantStatus(StrEnum):
     TOO_WET = "too_wet"
     FERTILIZE = "fertilize"
     AIR_TOO_DRY = "air_too_dry"
-    CHECK_SENSOR = "check_sensor"
+    NO_DATA = "no_data"
     NO_SENSOR = "no_sensor"
     ARCHIVED = "archived"
     TOO_COLD = "too_cold"
@@ -60,7 +61,6 @@ class ThresholdKind(StrEnum):
 FLOOR_CONFIRM: Final = timedelta(hours=1)
 # Once confirmed, the floor spell ends only this far above the floor (integer sensor steps flap).
 FLOOR_HYSTERESIS: Final = 3.0
-DEFAULT_STALE_AFTER: Final = timedelta(hours=12)
 # A dry spell ends only when the soil is this far above the check level (avoids flapping).
 DRY_SPELL_HYSTERESIS: Final = 5.0
 CYCLES_NEEDED: Final = 2
@@ -81,7 +81,6 @@ class PlantInputs:
     moisture_reported_at: datetime | None
     last_watering: CareEvent | None = None
     manual_threshold: float | None = None
-    stale_after: timedelta = DEFAULT_STALE_AFTER
     archived: bool = False
     cycles: int = 0
     dry_since: datetime | None = None
@@ -90,10 +89,6 @@ class PlantInputs:
     learned_threshold: float | None = None  # set once the pot is calibrated
     forecast: Forecast | None = None
     cycle_start: datetime | None = None  # start of the running drying cycle
-    # Since when the sensor has no usable value (unknown/unavailable, or integration start).
-    missing_since: datetime | None = None
-    # Moisture estimated from the last reading and the drying rate while the sensor is silent.
-    estimated_moisture: float | None = None
     # Home Assistant's time zone: task due dates are local days (passed in, never read).
     local_tz: tzinfo = UTC
 
@@ -118,7 +113,7 @@ class PlantResult:
 
     @property
     def needs_attention(self) -> bool:
-        return self.status not in (PlantStatus.OK, PlantStatus.ARCHIVED)
+        return self.status not in (PlantStatus.OK, PlantStatus.NO_DATA, PlantStatus.ARCHIVED)
 
 
 def safety_floor(inputs: PlantInputs) -> float:
@@ -144,7 +139,7 @@ def check_soil_level(inputs: PlantInputs) -> float:
     return threshold(inputs)[0]
 
 
-def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912, PLR0915 (one branch per status)
+def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one branch per status)
     """Status, reasons and task candidates for one plant."""
     learning = _learning(inputs)
     if inputs.archived:
@@ -200,47 +195,10 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912, PLR
             started=begin,
         )
 
-    stale = inputs.moisture_reported_at is None or (
-        inputs.now - inputs.moisture_reported_at > inputs.stale_after
-    )
-    if (
-        inputs.moisture is None
-        and inputs.missing_since is not None
-        and inputs.now - inputs.missing_since <= inputs.stale_after
-    ):
-        # No value yet (e.g. right after a restart, before the sensor reports): not a sensor
-        # problem until it lasts longer than ``stale_after`` (brief 6.8).
+    if inputs.moisture is None:
+        # Nothing known about the soil: no alarm and no tasks; the spells wait for a value.
         return result(
-            PlantStatus.OK, ("waiting_for_data",), (), inputs.dry_since, inputs.below_floor_since
-        )
-    if inputs.moisture is None or stale:
-        since = (
-            inputs.moisture_reported_at.date().isoformat()
-            if inputs.moisture_reported_at
-            else "never"
-        )
-        silent_from = (
-            inputs.moisture_reported_at + inputs.stale_after
-            if inputs.moisture_reported_at
-            else None
-        )
-        check = task(TaskType.CHECK_SENSOR, since, Severity.WARNING, "no_recent_data", silent_from)
-        tasks: tuple[TaskCandidate, ...] = (check,)
-        reasons: tuple[str, ...] = ("no_recent_data",)
-        if inputs.estimated_moisture is not None and inputs.estimated_moisture < level:
-            # The plant stays on the radar (brief 6.8): low confidence, so "check", never "water".
-            tasks += (
-                task(
-                    TaskType.CHECK_SOIL,
-                    f"silent-{since}",
-                    Severity.WARNING,
-                    "estimated_dry",
-                    silent_from,
-                ),
-            )
-            reasons += ("estimated_dry",)
-        return result(
-            PlantStatus.CHECK_SENSOR, reasons, tasks, inputs.dry_since, inputs.below_floor_since
+            PlantStatus.NO_DATA, ("no_data",), (), inputs.dry_since, inputs.below_floor_since
         )
 
     moisture = inputs.moisture
@@ -312,7 +270,6 @@ def _learning(inputs: PlantInputs) -> LearningStage:
 
 # Overall status: the most urgent need wins; everything else stays in the reasons.
 PRIORITY: Final = (
-    PlantStatus.CHECK_SENSOR,
     PlantStatus.WATER_NOW,
     PlantStatus.CHECK_SOIL,
     PlantStatus.TOO_WET,
@@ -403,7 +360,7 @@ def add_care(
             reasons.append("fertilize_due")
             statuses.append(PlantStatus.FERTILIZE)
     status: PlantStatus
-    if result.status in (PlantStatus.NO_SENSOR, PlantStatus.OK):
+    if result.status in (PlantStatus.NO_SENSOR, PlantStatus.NO_DATA, PlantStatus.OK):
         ranked = [s for s in PRIORITY if s in statuses]
         status = ranked[0] if ranked else result.status
     else:
@@ -503,7 +460,6 @@ def manual_result(
 
 ANOMALY_TASKS: Final = {
     AnomalyType.WET_TOO_LONG: TaskType.CHECK_SOIL,  # standing water, drainage
-    AnomalyType.LOW_BATTERY: TaskType.CHECK_SENSOR,
 }
 
 
@@ -515,8 +471,7 @@ def with_anomalies(
     tasks = list(result.tasks)
     status = result.status
     for anomaly in anomalies:
-        if anomaly.kind is not AnomalyType.SENSOR_SILENT:  # already "no_recent_data"
-            reasons.append(anomaly.kind.value)
+        reasons.append(anomaly.kind.value)
         if anomaly.kind is AnomalyType.WET_TOO_LONG and (
             status not in PRIORITY or PRIORITY.index(PlantStatus.TOO_WET) < PRIORITY.index(status)
         ):

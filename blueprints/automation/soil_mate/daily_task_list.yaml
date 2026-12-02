@@ -1,0 +1,99 @@
+blueprint:
+  name: Soil Mate - today's tasks
+  description: >-
+    Example of `soil_mate.get_status`: at a set time, one push with all tasks due today, with their
+    buttons. Soil Mate handles the buttons itself and records who tapped. The texts are in the
+    language of task texts.
+  domain: automation
+  author: Soil Mate
+  source_url: https://github.com/rumil/soil-mate/blob/main/blueprints/automation/soil_mate/daily_task_list.yaml
+  homeassistant:
+    min_version: "2026.11.0"
+  input:
+    at:
+      name: Time
+      default: "18:00:00"
+      selector:
+        time: {}
+    devices:
+      name: Phones
+      description: Mobile app devices that get the push.
+      selector:
+        device:
+          filter:
+            integration: mobile_app
+          multiple: true
+    plants:
+      name: Plants
+      description: Only tasks of these plants. Leave empty for all plants.
+      default: []
+      selector:
+        device:
+          filter:
+            integration: soil_mate
+          multiple: true
+    people:
+      name: Only when one of them is home
+      description: Leave empty to send regardless of who is home.
+      default: []
+      selector:
+        entity:
+          filter:
+            domain: person
+          multiple: true
+    title:
+      name: Title
+      default: Plants
+      selector:
+        text: {}
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: time
+    at: !input at
+
+variables:
+  devices: !input devices
+  plants: !input plants
+  people: !input people
+  title: !input title
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ people | count == 0 or people | select('is_state', 'home') | list | count > 0 }}
+
+actions:
+  - action: soil_mate.get_status
+    response_variable: status
+  - variables:
+      today: "{{ now().date().isoformat() }}"
+      tasks: >-
+        {% set ns = namespace(t=[]) %}
+        {% for task in status.tasks if task.due <= today %}
+          {% if plants | count == 0 or task.device_ids | select('in', plants) | list | count > 0 %}
+            {% set ns.t = ns.t + [task] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.t }}
+      buttons: >-
+        {% set ns = namespace(a=[]) %}
+        {% for task in tasks %}{% set ns.a = ns.a + task.actions %}{% endfor %}
+        {{ ns.a[:10] }}
+  - condition: template
+    value_template: "{{ tasks | count > 0 }}"
+  - repeat:
+      for_each: >-
+        {{ devices | map('device_attr', 'name') | map('slugify')
+           | map('regex_replace', '^', 'mobile_app_') | list }}
+      sequence:
+        - action: "notify.{{ repeat.item }}"
+          continue_on_error: true
+          data:
+            title: "{{ title }}"
+            message: "{{ tasks | map(attribute='summary') | join('\n') }}"
+            data:
+              tag: soil_mate_tasks
+              actions: "{{ buttons }}"

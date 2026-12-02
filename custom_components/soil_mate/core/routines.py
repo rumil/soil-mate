@@ -81,7 +81,7 @@ def _has_allowed_month(routine: Routine) -> bool:
 
 def candidates(plant_id: str, scheduled: Sequence[RoutineDue], today: date) -> list[TaskCandidate]:
     """Routine tasks due today or earlier. The occurrence is the due date: once done, the next
-    date (and key) changes; a snooze or check-off of this occurrence keeps it hidden."""
+    date (and key) changes; a check-off of this occurrence keeps it hidden."""
     return [
         TaskCandidate(
             key=task_key(plant_id, s.routine.task_type, f"{s.routine.routine_id}-{s.due}"),
@@ -90,6 +90,11 @@ def candidates(plant_id: str, scheduled: Sequence[RoutineDue], today: date) -> l
             due=s.due,
             severity=Severity.INFO,
             reasons=(s.routine.routine_id,),
+            # For the short "why": how often, and whether only in season (D-078).
+            details=(
+                ("interval", float(s.routine.interval_days)),
+                ("seasonal", 1.0 if s.routine.months is not None else 0.0),
+            ),
         )
         for s in scheduled
         if s.due <= today

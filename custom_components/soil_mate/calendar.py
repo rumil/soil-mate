@@ -15,7 +15,7 @@ from .const import CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS, DOMAIN
 from .core.tasks import Severity, TaskCandidate
 from .entity import entry_device_info
 from .manager import SoilMateManager
-from .todo import task_advice, task_summary
+from .texts import task_advice, task_summary
 
 PARALLEL_UPDATES = 0
 

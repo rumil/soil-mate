@@ -28,3 +28,29 @@ jobs:
         run: uv run pytest
       - name: Core coverage gate
         run: uv run pytest tests/core --cov=custom_components/soil_mate/core --cov-fail-under=90
+
+  cards:
+    name: Cards (types, tests, bundle)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cards
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cards/package-lock.json
+      - name: Install
+        run: npm ci --ignore-scripts
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Bundle is up to date
+        run: |
+          npm run build
+          git diff --exit-code -- ../custom_components/soil_mate/frontend/ \
+            || (echo "Run 'npm run build' in cards/ and commit the bundle." && exit 1)
+

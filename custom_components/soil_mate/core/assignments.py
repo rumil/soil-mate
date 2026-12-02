@@ -20,7 +20,6 @@ class Role(StrEnum):
     CONDUCTIVITY = "conductivity"
     SOIL_TEMPERATURE = "soil_temperature"
     ILLUMINANCE = "illuminance"
-    BATTERY = "battery"
     AIR_HUMIDITY = "air_humidity"
     AIR_TEMPERATURE = "air_temperature"
 

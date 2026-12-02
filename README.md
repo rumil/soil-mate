@@ -2,20 +2,21 @@
 
 A Home Assistant integration that turns plant species knowledge and soil sensor readings into
 concrete care tasks: when to water (from a forecast of how fast the soil dries, not a fixed
-interval), when to fertilize, when the air is too dry, and when a sensor needs attention.
+interval), when to fertilize, when the air is too dry, and what other care is due.
 
-> **Status: pre-release (v0.7).** All features of the plan work: watering detection, per-pot thresholds and
+> **Status: pre-release (v0.8).** All features of the plan work: watering detection, per-pot thresholds and
 > forecasts, plants without a sensor, routine care, air and anomaly warnings, Assist tools, a plant
-> summary, notifications blueprint. v0.7 reworks the everyday experience after a review on real
-> plants (see the release notes). It is being tried on real plants before v1.0; expect changes.
+> summary, species photos, dashboard cards and example blueprints. v0.8 focuses on plant health
+> only and replaces the to-do list with Soil Mate's own cards (see the release notes). It is being
+> tried on real plants before v1.0; expect changes.
 
 ## Goals
 
 - Plant health first. Recommendations never adapt to past watering habits.
 - Honest about uncertainty: when unsure, the task is "check the soil", not "water".
 - Overwatering is treated as seriously as drying out.
-- Everything native to Home Assistant: entities, a to-do list, actions and (later) a calendar and
-  an Assist tool. Configured entirely in the UI.
+- Native to Home Assistant: entities, events, actions, a calendar, Assist and its own dashboard
+  cards. Configured entirely in the UI.
 - Every smart feature can be turned off, with a simple, predictable fallback.
 
 ## Requirements
@@ -43,8 +44,7 @@ On the Soil Mate entry choose **Add plant**:
 2. **Sensor device.** Pick the soil sensor in the pot. Its entities are assigned by device class and
    unit, never by name, and you can correct them. Air sensors are suggested from the plant's area.
 3. A soil sensor already used by another plant needs an explicit confirmation and shows up in
-   *Repairs* while shared. Soil sensors not assigned to any plant are also reported there (this
-   check can be turned off in the options).
+   *Repairs* while shared.
 4. **Pot** (only for a plant without a soil sensor, optional): size, material, substrate and light.
    The estimate of when to check the soil depends on it.
 
@@ -94,7 +94,13 @@ a pot needs it.
 | Check the soil | Learning: reading below the cautious level. Calibrated: watered less than a day ago but still low | Check the soil with a finger |
 | Water soon | Calibrated: forecast reaches the threshold within 24 h | none yet (calendar shows it) |
 | Water now | Calibrated: reading below the threshold; any time: below the safety floor for an hour | Water |
-| Check the sensor | No reading for 12 h (configurable) | Check the sensor |
+| No data | The soil sensor has no value and nothing is known yet | none |
+
+Soil Mate takes the readings as they come and does not judge the sensor: whether a sensor is stuck,
+silent or out of battery is visible in Home Assistant itself. A reading that has not changed for
+days counts as it is. When the sensor has no value (unknown or unavailable), the last known level
+(the last hourly level, else the last reading) stands in, so the status and its tasks stay; the
+status attribute `no_data_since` says since when.
 
 Water and check tasks say the reading, the level it is compared with (learned from the pot, set
 by you, or the cautious level while learning), since when the soil is dry, and for watering, how:
@@ -176,16 +182,30 @@ plant in its routine tasks step) and is announced once per episode:
 
 | Anomaly | When | What happens |
 |---|---|---|
-| Sensor silent | no report from the soil sensor's device for 12 h (configurable; a steady reading is fine while the device still reports its other values); critical after 3 x | status *check the sensor*; moisture is estimated from the last reading and drying rate, and if the estimate is below the threshold you also get *check the soil* (never *water*) |
-| Sensor moved | sudden sustained drop | reported for 48 h; calibration restarts |
 | Wet too long | soil barely dried for 7 / 10 / 14 days (high / medium / low sensitivity to overwatering) | status *too wet*, task to check for standing water and drainage |
 | Weak watering | a watering raised moisture less than half as much as usual | reported |
-| Forecast off | the forecast made two days ahead missed by more than two days | reported |
-| Low battery | below 10 % (configurable), critical below 5 % | task to replace the battery |
 
-For automations: the bus events `soil_mate_anomaly` (plant, anomaly, severity, details),
-`soil_mate_task_due` (task type, due date, plants) and `soil_mate_event_recorded`, and the event
+The sensor itself is not judged: a silent sensor, a low battery or a moved sensor are not reported.
+A sudden sustained drop of the reading still restarts the pot's calibration (attribute `last_reset`
+of *Watering threshold*).
+
+For automations: the bus events `soil_mate_anomaly` (plant and its device, anomaly, severity,
+details), `soil_mate_task_due` (task type, due date, plants and their devices) and `soil_mate_event_recorded`, and the event
 entity *Soil Mate Activity* (`task_due`, `anomaly`, `care_event`) that carries the same data.
+
+## Species photos
+
+Each plant shows a photo of its species (the status entity's picture), found through the species'
+GBIF key on Wikidata and taken from Wikimedia Commons. Only freely licensed photos are used (CC0,
+public domain, CC BY, CC BY-SA); the author, licence and source are in the status attributes
+`photo_author`, `photo_license`, `photo_license_url` and `photo_source`, and in `get_status`.
+A species without such a photo shows the icon.
+
+Only the GBIF key and the Commons file name are sent. The photo is downloaded once per species,
+kept in Home Assistant's cache folder (not in backups, fetched again if it goes missing) and served
+at `/soil_mate/photos/`. Turn photos off for all plants in the options, or for one plant in its
+routine tasks step. Each plant also has a *Photo* image entity, disabled by default because image
+entities rewrite their state every few minutes.
 
 ## Assist and AI
 
@@ -198,7 +218,7 @@ names. Answers mention only what needs doing; if nothing does, the assistant say
 Recorded care keeps the user who spoke.
 
 **Summary.** The sensor *Summary* always holds a short text built from the tasks: one sentence
-per kind of action ("Water: Peace lily."), then waterings coming up in the next three days. It needs
+per kind of action ("Water: Monstera."), then waterings coming up in the next three days. It needs
 no AI and changes whenever the tasks do.
 
 **AI Task (optional).** Choose an AI Task entity in the options to get:
@@ -211,44 +231,90 @@ no AI and changes whenever the tasks do.
   checked by the same rules as any profile, values contradicting OpenPlantbook are left out, and the
   profile is used only after you accept it in the plant's *Care profile* step.
 
-## Tasks (to-do list)
+## Cards
 
-Task texts use Home Assistant's language by default. Because a to-do list is shared by
-everyone, you can choose the language of task texts in the integration options (English or
-Polish) when people in the household read another language than the one HA runs in.
+Soil Mate brings four dashboard cards. They are loaded by the integration (no resource to add) and
+appear in the card picker as *Soil Mate: …*; each has a settings form. Put them where you like.
 
-`todo.soil_mate_plant_tasks` holds generated tasks and your own items.
+| Card | Shows | Settings |
+|---|---|---|
+| `custom:soil-mate-tasks-card` | What to do for the plants, most urgent first, with buttons | title, areas, plants, short reason on/off, most tasks shown |
+| `custom:soil-mate-upcoming-card` | Care coming up, grouped by day (no buttons) | title, areas, plants, days ahead (1-14, default 7) |
+| `custom:soil-mate-plants-card` | A tile per plant: photo, status, soil moisture with the threshold, next watering | title, areas, plants, columns, photo on/off |
+| `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture and air (with the species' range), last care, its tasks | plant (required), full or compact, bars, facts, tasks, photo, species |
 
-- **Checking off** a generated task completes that occurrence. Watering, fertilizing and similar
-  tasks also record the care event, with the person who checked it off. A task never comes back for
+Each task shows a short action, the plant (or the room), one short reason and buttons named by what
+they record: *Watered*, *Fertilized*, *Checked*, or *Dry, watered* / *Still moist* for a plant
+without a sensor. The full explanation is behind the *Details* button. Nothing is hidden behind
+gestures. The same buttons appear on notifications and are understood by Assist. Clicking a plant
+opens its status, which also shows the photo's author and licence.
+
+Task texts use the language of task texts (below); the cards' own words follow your profile's
+language. Example layout: [docs/dashboard.md](docs/dashboard.md).
+
+## Tasks
+
+Tasks are shown on the cards, in notifications and by Assist. Task texts use Home Assistant's
+language by default. Because tasks are shared by everyone, you can choose the language of task texts
+in the integration options (English or Polish) when people in the household read another language
+than the one HA runs in.
+
+- A task's button (*Watered*, *Checked*, ...) completes that occurrence. Watering, fertilizing and
+  similar tasks also record the care event, with the person who tapped. A task never comes back for
   the same occurrence, also after a restart.
-- **Deleting** a generated task snoozes it until the next day. It returns earlier only if it gets
-  more urgent. Items you add yourself are ordinary to-do items and are never changed by Soil Mate.
+- A needed task stays until it is done or no longer needed: there is no snoozing.
 
-## Notifications
+### Moving from the to-do list (before 0.8)
 
-Soil Mate does not send notifications itself; it exposes events and entities, and the logic of when
-to notify lives in automations. The blueprint
-[`plant_care_notifications.yaml`](blueprints/automation/soil_mate/plant_care_notifications.yaml)
-covers the usual case:
+Up to 0.7 the tasks were also a to-do list, `todo.soil_mate_plant_tasks`. Version 0.8 removes it,
+together with `soil_mate.snooze_task` and "deleting an item snoozes it", and deletes your own items
+on that list. Automations that read the list should call `soil_mate.get_status` instead and use its
+`tasks`, which come with their texts and ready notification buttons (`actions`). As a trigger, use
+the *Tasks today* sensor or the `soil_mate_task_due` event.
 
-- today's tasks in one push to the person who comes home (their phone is found from the person's
-  device trackers), and at a morning and an evening time to everyone at home; never during quiet
-  hours; plants can be left out;
-- a push when a new task appears while someone is home (can be turned off); urgent tasks such as
-  "water now" are always sent;
-- buttons on the push: *Done* for each task, *Dry, watered* / *Still moist* for plants without a
-  sensor. Labels follow the language of task texts. Soil Mate handles the
-  buttons itself, so the care is recorded with the person who tapped;
-- anomalies once when they start; critical ones can go through your own alert script (called with
-  `title`, `message`, `notification_id` and `targets`).
+```yaml
+triggers:
+  - trigger: event
+    event_type: soil_mate_task_due
+actions:
+  - action: soil_mate.get_status
+    response_variable: status
+  - repeat:
+      for_each: "{{ status.tasks | selectattr('key', 'eq', trigger.event.data.task_key) | list }}"
+      sequence:
+        - action: notify.mobile_app_phone
+          data:
+            title: "{{ repeat.item.summary }}"
+            message: "{{ repeat.item.why }}"
+            data:
+              actions: "{{ repeat.item.actions }}"
+```
 
-Import it with *Settings → Automations & scenes → Blueprints → Import blueprint* and the file's
-GitHub URL. An example dashboard is in [docs/dashboard.md](docs/dashboard.md).
+## Notifications and blueprints
+
+Soil Mate does not send notifications itself; it exposes events, entities and actions, and the
+logic of when to notify lives in your automations. Four blueprints are small examples of using
+them; copy and change them as you like:
+
+| Blueprint | Uses | Does |
+|---|---|---|
+| [New task](blueprints/automation/soil_mate/new_task_notification.yaml) | `soil_mate_task_due` event, `get_status` | a push for each new task with its buttons; optionally only some plants, only urgent tasks, only when someone is home, quiet hours |
+| [Today's tasks](blueprints/automation/soil_mate/daily_task_list.yaml) | `get_status` | at a set time, one push with today's tasks and their buttons |
+| [Anomaly](blueprints/automation/soil_mate/anomaly_notification.yaml) | `soil_mate_anomaly` event | the anomaly's title and message to phones or to your own script |
+| [Plant actions](blueprints/automation/soil_mate/plant_actions.yaml) | *Needs attention* entity, `soil_mate_event_recorded` event | your own actions when a plant starts or stops needing attention, or when care is recorded |
+
+The buttons on a push are named by their effect like on the cards: *Watered*, *Fertilized*,
+*Checked* and so on, *Dry, watered* / *Still moist* for plants without a sensor. Texts and labels
+follow the language of task texts. Soil Mate handles the buttons itself, so the care is recorded
+with the person who tapped.
+
+Import a blueprint with *Settings → Automations & scenes → Blueprints → Import blueprint* and the
+file's GitHub URL. The blueprint of 0.7 (`plant_care_notifications.yaml`) is no longer in the
+repository; an imported copy keeps working.
 
 ## Actions
 
-`soil_mate.record_event`, `update_event`, `delete_event`, `snooze_task`, `record_check` (answer
+`soil_mate.record_event`, `update_event`, `delete_event`, `record_check` (answer
 to a soil check), `get_status` (all plants or one, for scripts and dashboards), `generate_summary`
 and `generate_profile` (with an AI Task entity).
 
@@ -274,11 +340,7 @@ outside the library.
 
 Download the diagnostics from the integration's page (secrets, user ids and notes are removed): it
 shows what Soil Mate learned about each pot (history hours, cycles, wet anchor, threshold,
-forecast) and its settings. The status attribute `freshness` says why a reading counts as current:
-`moisture` (it reported recently), `device` (the value has not changed for a while, but other
-entities of the same sensor device and integration still report, as with MiFlora sensors that only
-write a changed value) or `history` (right after a restart). The times behind it are in the
-diagnostics and in `soil_mate.get_status` (`moisture_last_reported`, `device_last_seen`). Please attach it to issues.
+forecast) and its settings. Please attach it to issues.
 
 ## Development
 

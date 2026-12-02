@@ -25,7 +25,6 @@ class TaskType(StrEnum):
     REPOT = "repot"
     PRUNE = "prune"
     ROTATE = "rotate"
-    CHECK_SENSOR = "check_sensor"
     CUSTOM = "custom"
     AIR = "air"  # air too dry: advice in the description
     CHECK_PESTS = "check_pests"  # spider mites while the air is dry (D-060)
@@ -74,8 +73,6 @@ class TaskState:
 
     key: str
     status: TaskStatus = TaskStatus.OPEN
-    snoozed_until: date | None = None
-    snoozed_severity: Severity | None = None
     completed_at: datetime | None = None
     completed_by: str | None = None
     last_seen: date | None = None
@@ -84,8 +81,6 @@ class TaskState:
         return {
             "key": self.key,
             "status": self.status.value,
-            "snoozed_until": self.snoozed_until.isoformat() if self.snoozed_until else None,
-            "snoozed_severity": int(self.snoozed_severity) if self.snoozed_severity else None,
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
             "completed_by": self.completed_by,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
@@ -99,10 +94,6 @@ class TaskState:
         return cls(
             key=str(data["key"]),
             status=TaskStatus(data.get("status", TaskStatus.OPEN)),
-            snoozed_until=_date(data.get("snoozed_until")),
-            snoozed_severity=Severity(data["snoozed_severity"])
-            if data.get("snoozed_severity")
-            else None,
             completed_at=datetime.fromisoformat(str(data["completed_at"]))
             if data.get("completed_at")
             else None,
@@ -117,18 +108,12 @@ def task_key(plant_id: str, task_type: TaskType, occurrence: str) -> str:
 
 
 def is_visible(candidate: TaskCandidate, state: TaskState | None, today: date) -> bool:
-    """Done tasks never return; a snooze holds until its date unless the task escalated."""
-    if state is None:
-        return True
-    if state.status is TaskStatus.DONE:
-        return False
-    if state.snoozed_until and today < state.snoozed_until:
-        return state.snoozed_severity is not None and candidate.severity > state.snoozed_severity
-    return True
+    """A needed task stays visible until it is done; done tasks never return (D-081)."""
+    return state is None or state.status is not TaskStatus.DONE
 
 
-# At the same severity, watering comes first, then checking the soil, then the sensor (D-068).
-KIND_ORDER: Final = (TaskType.WATER, TaskType.CHECK_SOIL, TaskType.CHECK_SENSOR)
+# At the same severity, watering comes first, then checking the soil (D-068).
+KIND_ORDER: Final = (TaskType.WATER, TaskType.CHECK_SOIL)
 
 
 def task_order(task: TaskCandidate) -> tuple[int, int, date, str]:
@@ -158,21 +143,6 @@ def complete(
         state, status=TaskStatus.DONE, completed_at=at, completed_by=user_id, last_seen=at.date()
     )
     return {**states, key: done}
-
-
-def snooze(
-    states: Mapping[str, TaskState], key: str, until: date, severity: Severity
-) -> dict[str, TaskState]:
-    """Hide one occurrence until ``until``; it reappears earlier only if its severity rises."""
-    state = states.get(key) or TaskState(key)
-    return {**states, key: replace(state, snoozed_until=until, snoozed_severity=severity)}
-
-
-def dismiss(
-    states: Mapping[str, TaskState], key: str, today: date, severity: Severity
-) -> dict[str, TaskState]:
-    """Deleting a generated to-do item snoozes it to the next day (decision D-008)."""
-    return snooze(states, key, today + timedelta(days=1), severity)
 
 
 def touch_and_prune(

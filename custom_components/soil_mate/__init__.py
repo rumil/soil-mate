@@ -14,14 +14,25 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AI_TASK, CONF_AREA_ID, CONF_SUMMARY_AI, CONF_SUMMARY_TIME, DOMAIN
+from .cards import async_cards_changed, async_register_cards, async_setup_websocket
+from .const import (
+    CONF_AI_TASK,
+    CONF_ANOMALIES,
+    CONF_AREA_ID,
+    CONF_SENSORS,
+    CONF_SUMMARY_AI,
+    CONF_SUMMARY_TIME,
+    DOMAIN,
+    PHOTO_RETRY,
+)
 from .coordinator import PlantCoordinator
+from .core.anomalies import AnomalyType
 from .core.events import EventSource
-from .core.manual import CheckAnswer
 from .entity import plant_device_info
 from .issues import async_check_issues
 from .knowledge.library import Library
@@ -36,8 +47,8 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.CALENDAR,
     Platform.EVENT,
+    Platform.IMAGE,
     Platform.SENSOR,
-    Platform.TODO,
 ]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -51,8 +62,41 @@ type SoilMateConfigEntry = ConfigEntry[SoilMateData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register services once (they validate the entry on each call)."""
+    """Register services and the cards' websocket commands once (they find the entry per call)."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
+    return True
+
+
+# Options and sensor roles of features removed in 0.8 (D-072 to D-074).
+REMOVED_OPTIONS = frozenset({"stale_hours", "check_unassigned_sensors", "battery_low"})
+REMOVED_ROLES = frozenset({"battery"})
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.2: drop options and sensor roles of removed features (D-075); 1.3: the to-do list (D-081)."""
+    if entry.version > 1:
+        return False  # downgrade from a future version
+    if entry.minor_version < 2:
+        options = {k: v for k, v in entry.options.items() if k not in REMOVED_OPTIONS}
+        if CONF_ANOMALIES in options:
+            known = {t.value for t in AnomalyType}
+            options[CONF_ANOMALIES] = [k for k in options[CONF_ANOMALIES] if k in known]
+        for subentry in list(entry.subentries.values()):
+            sensors = dict(subentry.data.get(CONF_SENSORS) or {})
+            if REMOVED_ROLES & sensors.keys():
+                kept = {k: v for k, v in sensors.items() if k not in REMOVED_ROLES}
+                hass.config_entries.async_update_subentry(
+                    entry, subentry, data={**subentry.data, CONF_SENSORS: kept}
+                )
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+        _LOGGER.debug("Migrated Soil Mate entry to 1.2")
+    if entry.minor_version < 3:
+        registry = er.async_get(hass)
+        if todo_id := registry.async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_tasks"):
+            registry.async_remove(todo_id)
+        hass.config_entries.async_update_entry(entry, minor_version=3)
+        _LOGGER.debug("Migrated Soil Mate entry to 1.3")
     return True
 
 
@@ -65,8 +109,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     library = await hass.async_add_executor_job(Library.load)
     manager = SoilMateManager(hass, entry, store, knowledge, library)
     await manager.async_load_labels()  # texts for anomaly notifications fired at startup
+    await manager.photos.async_load()
     manager.async_sync_plants(dt_util.utcnow())
 
+    # Devices get their area before their entities exist, so entity IDs are generated the same
+    # way for every entity of a plant (HA builds them from area + device + entity name; D-044).
+    # They also exist before the first refresh, whose events carry the plants' device ids.
+    _async_sync_devices(hass, entry, manager)
     for plant_id in manager.plants():
         coordinator = PlantCoordinator(hass, manager, plant_id)
         await coordinator.async_config_entry_first_refresh()
@@ -74,9 +123,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
         manager.coordinators[plant_id] = coordinator
 
     entry.runtime_data = SoilMateData(manager)
-    # Devices get their area before their entities exist, so entity IDs are generated the same
-    # way for every entity of a plant (HA builds them from area + device + entity name; D-044).
-    _async_sync_devices(hass, entry, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     manager.async_coordinator_updated()  # announce tasks already due at startup (once each)
     from . import llm_api  # noqa: PLC0415 (platform-style module; avoids an import cycle)
@@ -88,7 +134,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     )
     async_check_issues(hass, manager)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    _async_start_photos(hass, entry, manager)
+    await async_register_cards(hass)
+    entry.async_on_unload(manager.async_add_task_listener(lambda: async_cards_changed(hass)))
+    async_cards_changed(hass)
     return True
+
+
+def _async_start_photos(
+    hass: HomeAssistant, entry: SoilMateConfigEntry, manager: SoilMateManager
+) -> None:
+    """Look up missing species photos now (in the background) and again every few hours."""
+
+    @callback
+    def fetch(*_: Any) -> None:
+        if manager.photo_keys():
+            entry.async_create_background_task(
+                hass, manager.async_fetch_photos(), f"{DOMAIN} photos", eager_start=False
+            )
+
+    fetch()
+    entry.async_on_unload(async_track_time_interval(hass, fetch, PHOTO_RETRY))
 
 
 NOTIFICATION_ACTION = "mobile_app_notification_action"
@@ -105,17 +171,8 @@ def _async_notification_action(manager: SoilMateManager, event: Event[dict[str, 
     if not action.startswith(ACTION_PREFIX) or "::" not in action:
         return
     kind, key = action.removeprefix(ACTION_PREFIX).split("::", 1)
-    candidate = next((c for c in manager.visible_tasks() if c.key == key), None)
-    if candidate is None:
-        return  # already done or no longer needed
-    user_id = event.context.user_id
-    if kind == "DONE":
-        manager.async_complete_task(key, user_id, EventSource.NOTIFICATION)
-    elif kind in ("DRY", "MOIST"):
-        answer = CheckAnswer.DRY if kind == "DRY" else CheckAnswer.MOIST
-        manager.async_record_check(
-            candidate.plant_id, answer, source=EventSource.NOTIFICATION, user_id=user_id
-        )
+    # A task already done or no longer needed is ignored.
+    manager.async_task_action(key, kind.lower(), event.context.user_id, EventSource.NOTIFICATION)
 
 
 def _async_schedule_summary(hass: HomeAssistant, entry: SoilMateConfigEntry) -> None:
@@ -173,6 +230,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) ->
         manager = entry.runtime_data.manager
         await manager.store.async_save()
         await manager.knowledge.async_save()
+        async_cards_changed(hass)
     return unloaded
 
 

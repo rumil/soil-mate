@@ -15,16 +15,14 @@
       "init": {
         "title": "Ustawienia globalne",
         "data": {
-          "stale_hours": "Zgłoś czujnik po tylu godzinach bez danych",
-          "check_unassigned_sensors": "Zgłaszaj czujniki gleby nieprzypisane do żadnej rośliny",
           "openplantbook_client_id": "OpenPlantbook client ID (opcjonalnie)",
           "openplantbook_client_secret": "OpenPlantbook client secret (opcjonalnie)",
           "calendar_days": "Zasięg kalendarza",
           "task_language": "Język tekstów zadań",
           "routine_tasks": "Zadania pielęgnacyjne (nawożenie, przesadzanie, obracanie, czyszczenie)",
           "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
+          "photos": "Zdjęcia gatunków",
           "anomalies": "Zgłaszane anomalie",
-          "battery_low": "Słaba bateria poniżej",
           "ai_task_entity": "Encja AI Task (opcjonalnie)",
           "summary_time": "Codzienne przeredagowanie przez AI o (opcjonalnie)",
           "summary_ai": "Niech AI przeredaguje podsumowanie (opcjonalnie)"
@@ -34,6 +32,7 @@
           "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania.",
           "task_language": "Zadania na liście i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno.",
           "ai_task_entity": "Pisze podsumowanie roślin i profile gatunków spoza biblioteki. Zostaw puste, by wyłączyć funkcje AI.",
+          "photos": "Pokazuje zdjęcie gatunku każdej rośliny z Wikimedia Commons (tylko wolne licencje). Wysyłany jest tylko klucz GBIF gatunku; zdjęcie pobierane jest raz i trzymane w pamięci podręcznej Home Assistanta.",
           "summary_ai": "Wyłączone: podsumowanie to zwykły tekst zbudowany z zadań, zawsze aktualny. Włączone: encja AI Task przeredagowuje je o godzinie poniżej; zdanie, które zmienia rośliny, nie jest używane."
         }
       }
@@ -83,7 +82,6 @@
             "conductivity": "Przewodność gleby (EC)",
             "soil_temperature": "Temperatura gleby",
             "illuminance": "Natężenie światła",
-            "battery": "Bateria czujnika",
             "air_humidity": "Wilgotność powietrza",
             "air_temperature": "Temperatura powietrza",
             "area_id": "Obszar",
@@ -147,12 +145,14 @@
             "pause_in_rest": "Wstrzymaj obracanie, czyszczenie i własne zadanie w okresie spoczynku",
             "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
             "anomaly_warnings": "Ostrzeżenia o anomaliach (mokra ziemia, słabe podlanie, problemy z czujnikiem)",
-            "humidifier": "Używam nawilżacza dla tej rośliny"
+            "humidifier": "Używam nawilżacza dla tej rośliny",
+            "photo": "Pokazuj zdjęcie gatunku"
           },
           "data_description": {
             "fertilizing_days": "Puste: według gatunku (nawóz płynny) albo 90 dni (pałeczki lub granulat).",
             "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku.",
-            "humidifier": "Włączone: porada przy suchym powietrzu wskazuje nawilżacz. Wyłączone: wskazuje dobre ustawienie roślin. W obu przypadkach, dopóki powietrze jest suche, pojawia się kontrola przędziorków i płukanie liści."
+            "humidifier": "Włączone: porada przy suchym powietrzu wskazuje nawilżacz. Wyłączone: wskazuje dobre ustawienie roślin. W obu przypadkach, dopóki powietrze jest suche, pojawia się kontrola przędziorków i płukanie liści.",
+            "photo": "Wyłączone: ta roślina pokazuje zamiast niego ikonę."
           }
         },
         "pot": {
@@ -188,9 +188,9 @@
           "water_soon": "Podlej wkrótce",
           "water_now": "Podlej teraz",
           "too_wet": "Za mokro",
-          "fertilize": "Nawieź",
+          "fertilize": "Pora na nawóz",
           "air_too_dry": "Za suche powietrze",
-          "check_sensor": "Sprawdź czujnik",
+          "no_data": "Brak danych",
           "no_sensor": "Brak czujnika",
           "archived": "Zarchiwizowana",
           "too_cold": "Za zimno",
@@ -275,14 +275,14 @@
         "name": "Ziemia jeszcze wilgotna"
       }
     },
-    "todo": {
-      "tasks": {
-        "name": "Zadania roślin"
-      }
-    },
     "calendar": {
       "plant_care": {
         "name": "Pielęgnacja roślin"
+      }
+    },
+    "image": {
+      "photo": {
+        "name": "Zdjęcie"
       }
     },
     "event": {
@@ -305,13 +305,12 @@
       "options": {
         "water": "Podlej",
         "check_soil": "Sprawdź ziemię palcem",
-        "fertilize": "Nawieź",
+        "fertilize": "Podaj nawóz",
         "mist": "Zroś liście",
         "clean": "Wyczyść liście",
         "repot": "Przesadź",
         "prune": "Przytnij",
         "rotate": "Obróć",
-        "check_sensor": "Sprawdź czujnik",
         "custom": "Zadanie",
         "air": "Za suche powietrze",
         "temperature": "Sprawdź temperaturę",
@@ -384,12 +383,7 @@
         "estimated_check_top_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: wierzchnie 2-3 cm suche w dotyku. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
         "estimated_check_mostly_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
         "wet_too_long": "Ziemia prawie nie przeschła od {days} dni (limit dla tego gatunku: {limit}). Sprawdź, czy w osłonce lub podstawce nie stoi woda i czy otwór odpływowy nie jest zatkany.",
-        "low_battery": "Bateria czujnika gleby: {battery}%. Wymień ją (MiFlora: CR2032).",
-        "estimated_dry": "Czujnik milczy; z ostatniego odczytu i tempa wysychania wynika, że ziemia może być sucha. Sprawdź palcem.",
-        "sensor_silent": "Brak odczytu od {hours} h. Sprawdź czujnik i jego baterię.",
-        "sensor_moved": "Odczyt nagle spadł i nie wrócił; czujnik pewnie został przesunięty. Kalibracja zaczyna się od nowa.",
         "weak_watering": "Ostatnie podlanie podniosło odczyt o {rise} pkt, zwykle o {usual}: za mało wody albo spłynęła bokiem przesuszonej bryły.",
-        "forecast_off": "Prognoza podlania pomyliła się o {hours} h; Soil Mate dalej uczy się tej doniczki.",
         "below_safety_floor": "Wilgotność ziemi {moisture}%, poniżej minimum bezpieczeństwa {floor}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
         "below_threshold_learned": "Wilgotność ziemi {moisture}%, poniżej progu podlewania tej doniczki {threshold}% (nauczonego z jej historii); sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
         "below_threshold_manual": "Wilgotność ziemi {moisture}%, poniżej ustawionego przez Ciebie progu podlewania {threshold}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
@@ -436,12 +430,8 @@
     },
     "anomaly": {
       "options": {
-        "sensor_silent": "Czujnik przestał wysyłać dane",
-        "sensor_moved": "Czujnik przesunięty (nagły spadek)",
         "wet_too_long": "Ziemia mokra zbyt długo",
-        "weak_watering": "Podlanie podniosło wilgotność słabiej niż zwykle",
-        "forecast_off": "Prognoza mocno rozjechana z rzeczywistością",
-        "low_battery": "Słaba bateria czujnika"
+        "weak_watering": "Podlanie podniosło wilgotność słabiej niż zwykle"
       }
     },
     "summary_text": {
@@ -454,7 +444,102 @@
       "options": {
         "done": "Zrobione",
         "dry": "Sucha, podlana",
-        "moist": "Wciąż wilgotna"
+        "moist": "Wciąż wilgotna",
+        "watered": "Podlane",
+        "fertilized": "Nawóz podany",
+        "misted": "Zroszone",
+        "cleaned": "Wyczyszczone",
+        "repotted": "Przesadzone",
+        "pruned": "Przycięte",
+        "rotated": "Obrócone",
+        "checked": "Sprawdzone"
+      }
+    },
+    "task_label": {
+      "options": {
+        "check_drainage": "Sprawdź odpływ"
+      }
+    },
+    "task_why": {
+      "options": {
+        "below_threshold": "Ziemia {moisture}%, próg {threshold}%",
+        "below_safety_floor": "Ziemia {moisture}%, poniżej minimum",
+        "below_fallback_level": "Ziemia {moisture}%, doniczka jeszcze się uczy",
+        "low_after_watering": "Po podlaniu wciąż {moisture}%",
+        "estimated_check": "Szacunek, brak czujnika",
+        "wet_too_long": "Mokro od {days} dni",
+        "air_too_dry": "Powietrze ok. {value}%, potrzeba {limit}%",
+        "air_too_dry_room": "Powietrze ok. {value}%",
+        "too_cold": "Spadło do {value} °C",
+        "too_hot": "Doszło do {value} °C",
+        "spider_mites": "Suche powietrze sprzyja przędziorkom",
+        "rinse_leaves": "Suche powietrze: kurz i przędziorki",
+        "brush_leaves": "Suche powietrze: kurz na liściach",
+        "routine": "Raz na {period}",
+        "routine_season": "W sezonie raz na {period}"
+      }
+    },
+    "time_unit": {
+      "options": {
+        "day_one": "dzień",
+        "day_few": "dni",
+        "day_many": "dni",
+        "week_one": "tydzień",
+        "week_few": "tygodnie",
+        "week_many": "tygodni",
+        "month_one": "miesiąc",
+        "month_few": "miesiące",
+        "month_many": "miesięcy"
+      }
+    },
+    "card_text": {
+      "options": {
+        "tasks_title": "Do zrobienia",
+        "upcoming_title": "Wkrótce",
+        "plants_title": "Rośliny",
+        "nothing_to_do": "Nic do zrobienia. Rośliny mają się dobrze.",
+        "nothing_coming": "Na te dni nic nie zaplanowano.",
+        "details": "Szczegóły",
+        "saved": "Zapisano: {button}, {target}",
+        "not_saved": "Nie zapisano: {target}. Spróbuj ponownie.",
+        "already_done": "Już zrobione: {target}",
+        "tasks_one": "{count} zadanie",
+        "tasks_few": "{count} zadania",
+        "tasks_many": "{count} zadań",
+        "water_next": "Podlewanie {when}",
+        "check_next": "Sprawdzenie {when}",
+        "last_watered": "Ostatnio podlana",
+        "fertilizer": "Nawóz",
+        "repotting": "Przesadzanie",
+        "soil_moisture": "Wilgotność ziemi",
+        "air_temperature": "Temperatura",
+        "air_humidity": "Wilgotność powietrza",
+        "range": "Dobrze: {min}–{max}",
+        "range_from": "Dobrze: od {min}",
+        "threshold_learned": "Podlej poniżej {threshold}% (nauczony próg tej doniczki)",
+        "threshold_manual": "Podlej poniżej {threshold}% (ustawiony przez Ciebie)",
+        "threshold_fallback": "Sprawdź poniżej {threshold}% (ostrożny poziom, doniczka się uczy)",
+        "no_sensor": "Brak czujnika",
+        "photos": "Zdjęcia: Wikimedia Commons. Autor i licencja w szczegółach rośliny.",
+        "choose_plant": "Wybierz roślinę w ustawieniach karty.",
+        "plant_missing": "Tej rośliny nie ma w Soil Mate.",
+        "not_set_up": "Soil Mate nie jest skonfigurowany.",
+        "editor_plant": "Roślina",
+        "editor_plants": "Rośliny (puste: wszystkie)",
+        "editor_area": "Obszar",
+        "editor_title": "Tytuł",
+        "editor_display": "Układ",
+        "display_full": "Pełny",
+        "display_compact": "Kompaktowy",
+        "editor_days": "Ile dni do przodu",
+        "editor_show_why": "Pokaż krótki powód",
+        "editor_show_tasks": "Pokaż zadania rośliny",
+        "editor_show_bars": "Pokaż paski",
+        "editor_show_facts": "Pokaż ostatnią pielęgnację",
+        "editor_hide_photo": "Ukryj zdjęcie",
+        "editor_hide_species": "Ukryj gatunek",
+        "editor_max_items": "Najwięcej zadań (0: wszystkie)",
+        "editor_columns": "Kolumny (0: automatycznie)"
       }
     }
   },
@@ -513,24 +598,6 @@
         }
       }
     },
-    "snooze_task": {
-      "name": "Odłóż zadanie",
-      "description": "Ukrywa jedno wystąpienie zadania do podanej daty. Wróci wcześniej tylko, jeśli stanie się pilniejsze.",
-      "fields": {
-        "plant": {
-          "name": "Roślina",
-          "description": "Urządzenie rośliny."
-        },
-        "task_type": {
-          "name": "Zadanie",
-          "description": "Które zadanie."
-        },
-        "until": {
-          "name": "Do",
-          "description": "Pokaż ponownie tego dnia."
-        }
-      }
-    },
     "get_status": {
       "name": "Pobierz stan roślin",
       "description": "Zwraca stan i zadania wszystkich roślin lub jednej.",
@@ -574,10 +641,6 @@
     "shared_soil_sensor": {
       "title": "Jeden czujnik gleby w kilku roślinach",
       "description": "{entity} jest przypisany do: {plants}. Czujnik mierzy jedną doniczkę, więc co najmniej jedna z tych roślin dostaje błędne odczyty. Zmień czujniki jednej z roślin."
-    },
-    "unassigned_soil_sensors": {
-      "title": "Czujniki gleby bez rośliny",
-      "description": "Te czujniki gleby nie są przypisane do żadnej rośliny: {entities}. Dodaj je do rośliny albo wyłącz to sprawdzanie w opcjach Soil Mate."
     }
   },
   "exceptions": {
@@ -592,9 +655,6 @@
     },
     "event_in_future": {
       "message": "Czynność nie może być w przyszłości."
-    },
-    "snooze_in_past": {
-      "message": "Odłóż na dzień po dzisiejszym."
     },
     "not_loaded": {
       "message": "Soil Mate nie jest załadowany."

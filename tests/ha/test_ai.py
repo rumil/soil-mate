@@ -24,7 +24,7 @@ from custom_components.soil_mate.summary import Line, checked_sentences, summary
 from .conftest import FakeSensor, plant_subentry
 from .test_plants import setup
 
-AI = {"stale_hours": 12, "check_unassigned_sensors": True, "ai_task_entity": "ai_task.helper"}
+AI = {"ai_task_entity": "ai_task.helper"}
 TARGET = "homeassistant.components.ai_task.async_generate_data"
 
 
@@ -151,7 +151,7 @@ async def test_no_ai_entity_is_a_clear_error(
 ) -> None:
     entry = make_entry(
         plant_subentry("Lily", subentry_id="p1"),
-        options={"stale_hours": 12, "check_unassigned_sensors": True, "summary_ai": True},
+        options={"summary_ai": True},
     )
     await setup(hass, entry)
     with pytest.raises(ServiceValidationError):
@@ -237,12 +237,10 @@ def test_summary_puts_watering_first_at_the_same_severity() -> None:
     )
     water = TaskCandidate("plant:b:water:x", "b", TaskType.WATER, day, Severity.WARNING)
     rotate = TaskCandidate("plant:c:rotate:x", "c", TaskType.ROTATE, day, Severity.WARNING)
-    urgent = TaskCandidate(
-        "plant:d:check_sensor:x", "d", TaskType.CHECK_SENSOR, day, Severity.CRITICAL
-    )
+    urgent = TaskCandidate("plant:d:repot:x", "d", TaskType.REPOT, day, Severity.CRITICAL)
     ordered = sorted([rotate, check, urgent, water], key=task_order)
     assert [t.task_type for t in ordered] == [
-        TaskType.CHECK_SENSOR,  # critical first
+        TaskType.REPOT,  # critical first
         TaskType.WATER,
         TaskType.CHECK_SOIL,
         TaskType.ROTATE,

@@ -1,8 +1,8 @@
-"""Actions: record, update and delete care events; snooze tasks; get status."""
+"""Actions: record, update and delete care events; record checks; get status."""
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Any, cast
 
 import probatio
@@ -21,16 +21,15 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .core.events import CareEvent, EventSource, EventType
 from .core.manual import CheckAnswer
-from .core.tasks import TaskCandidate, TaskType
+from .core.tasks import TaskCandidate
 from .manager import SoilMateManager
+from .texts import task_action, task_advice, task_buttons, task_summary, task_target, task_why
 
 ATTR_PLANT = "plant"
 ATTR_EVENT_TYPE = "event_type"
 ATTR_EVENT_ID = "event_id"
 ATTR_AT = "at"
 ATTR_NOTE = "note"
-ATTR_TASK_TYPE = "task_type"
-ATTR_UNTIL = "until"
 
 RECORD_SCHEMA = probatio.Schema(
     {
@@ -49,13 +48,6 @@ UPDATE_SCHEMA = probatio.Schema(
     }
 )
 DELETE_SCHEMA = probatio.Schema({probatio.Required(ATTR_EVENT_ID): cv.string})
-SNOOZE_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(ATTR_PLANT): cv.string,
-        probatio.Required(ATTR_TASK_TYPE): probatio.In([t.value for t in TaskType]),
-        probatio.Required(ATTR_UNTIL): cv.date,
-    }
-)
 STATUS_SCHEMA = probatio.Schema({probatio.Optional(ATTR_PLANT): cv.string})
 ATTR_RESULT = "result"
 CHECK_SCHEMA = probatio.Schema(
@@ -111,17 +103,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def delete_event(call: ServiceCall) -> None:
         _manager(hass).async_delete_event(call.data[ATTR_EVENT_ID])
 
-    async def snooze_task(call: ServiceCall) -> ServiceResponse:
-        manager = _manager(hass)
-        until: date = call.data[ATTR_UNTIL]
-        if until <= dt_util.now().date():
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="snooze_in_past"
-            )
-        plant_id = manager.plant_id_from_device(call.data[ATTR_PLANT])
-        count = manager.async_snooze(plant_id, TaskType(call.data[ATTR_TASK_TYPE]), until)
-        return {"snoozed": count}
-
     async def get_status(call: ServiceCall) -> ServiceResponse:
         manager = _manager(hass)
         only = (
@@ -144,9 +125,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     "status": snap.result.status.value,
                     "reasons": list(snap.result.reasons),
                     "soil_moisture": snap.moisture,
-                    "freshness": snap.freshness,
-                    "moisture_last_reported": _iso(snap.moisture_last_reported),
-                    "device_last_seen": _iso(snap.device_last_seen),
+                    "no_data_since": _iso(snap.no_data_since),
+                    "photo": {
+                        "url": snap.photo.url,
+                        "author": snap.photo.photo.author,
+                        "license": snap.photo.photo.license,
+                        "license_url": snap.photo.photo.license_url,
+                        "source": snap.photo.photo.source_url,
+                    }
+                    if snap.photo
+                    else None,
                     "check_soil_below": snap.result.check_soil_below,
                     "last_watered": snap.last_watering.at.isoformat()
                     if snap.last_watering
@@ -185,9 +173,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
         DOMAIN, "update_event", update_event, UPDATE_SCHEMA, SupportsResponse.OPTIONAL
     )
     hass.services.async_register(DOMAIN, "delete_event", delete_event, DELETE_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, "snooze_task", snooze_task, SNOOZE_SCHEMA, SupportsResponse.OPTIONAL
-    )
     hass.services.async_register(
         DOMAIN, "get_status", get_status, STATUS_SCHEMA, SupportsResponse.ONLY
     )
@@ -235,44 +220,35 @@ def _iso(value: datetime | None) -> str | None:
 def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any]:
     """A task as automations need it: texts in the task language and ready push buttons (D-063).
 
-    ``actions`` are the buttons for a mobile app notification (Soil Mate handles them and records
-    who tapped).
+    ``actions`` are the buttons for a mobile app notification, named by their effect like on the
+    cards (D-078); Soil Mate handles them and records who tapped.
     """
-    from .todo import task_advice, task_summary  # noqa: PLC0415 (todo imports the package)
-
     labels = manager.labels
     names = manager.plants()
     members = [m for m, _ in task.members] or [task.plant_id]
     summary = task_summary(labels, manager, task)
-
-    def label(key: str, fallback: str) -> str:
-        return labels.get(f"component.{DOMAIN}.selector.push_action.options.{key}", fallback)
-
-    if "estimated_check" in task.reasons:
-        plant = names[task.plant_id].name if task.plant_id in names else task.plant_id
-        actions = [
-            {"action": f"SOIL_MATE_DRY::{task.key}", "title": f"{label('dry', 'Dry')}: {plant}"},
-            {
-                "action": f"SOIL_MATE_MOIST::{task.key}",
-                "title": f"{label('moist', 'Still moist')}: {plant}",
-            },
-        ]
-    else:
-        actions = [
-            {
-                "action": f"SOIL_MATE_DONE::{task.key}",
-                "title": f"{label('done', 'Done')}: {summary}",
-            }
-        ]
+    target = task_target(manager, task)
+    kinds = {"done": "DONE", "dry": "DRY", "moist": "MOIST"}
+    actions = [
+        {
+            "action": f"SOIL_MATE_{kinds[button['action']]}::{task.key}",
+            "title": f"{button['label']}: {target}",
+        }
+        for button in task_buttons(labels, task)
+    ]
     return {
         "key": task.key,
         "summary": summary,
+        "action": task_action(labels, manager, task),
+        "target": target,
+        "why": task_why(labels, task, manager),
         "description": task_advice(labels, task, manager),
         "type": task.task_type.value,
         "severity": task.severity.name.lower(),
         "due": task.due.isoformat(),
         "since": task.started.isoformat() if task.started else None,
         "plant_ids": members,
+        "device_ids": manager.device_ids(members),
         "plants": [names[m].name for m in members if m in names],
         "actions": actions,
     }

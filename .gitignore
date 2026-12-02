@@ -36,3 +36,6 @@ build/
 
 # Home Assistant config written by tests
 tests/testing_config/
+
+# Cards (JS)
+cards/node_modules/

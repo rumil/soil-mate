@@ -39,12 +39,10 @@ async def test_setup_and_unload(hass: HomeAssistant) -> None:
 
 
 async def test_options_flow_validates_openplantbook(hass: HomeAssistant, aioclient_mock) -> None:  # type: ignore[no-untyped-def]
-    entry = MockConfigEntry(
-        domain=DOMAIN, data={}, options={"stale_hours": 12, "check_unassigned_sensors": True}
-    )
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    base = {"stale_hours": 6, "check_unassigned_sensors": False}
+    base = {"calendar_days": 7}
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
@@ -70,4 +68,6 @@ async def test_options_flow_validates_openplantbook(hass: HomeAssistant, aioclie
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["task_language"] == "system"  # default when not chosen
     await hass.async_block_till_done()
-    assert entry.options["stale_hours"] == 6 and entry.options["openplantbook_client_secret"] == "y"
+    assert (
+        entry.options["calendar_days"] == 7 and entry.options["openplantbook_client_secret"] == "y"
+    )

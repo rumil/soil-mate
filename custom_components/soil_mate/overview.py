@@ -21,7 +21,7 @@ from .const import DOMAIN
 from .core.status import PlantStatus
 from .knowledge.library import fold
 from .manager import SoilMateManager
-from .todo import task_advice
+from .texts import task_advice
 
 # Statuses that need action even without a task (the soil is still above the threshold).
 STATUS_ACTIONS = (PlantStatus.WATER_SOON, PlantStatus.TOO_WET)

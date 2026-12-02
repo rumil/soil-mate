@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 
-from .anomalies import WateringRise, crossing
+from .anomalies import WateringRise
 from .cycles import CYCLES_NEEDED, Cycle, build_cycles, since_reset, watering_threshold, wet_anchor
 from .detection import Detection, DetectionParams, HourStat, detect
 from .events import MERGE_WINDOW
@@ -40,10 +40,8 @@ class PotModel:
     last_reset: datetime | None = None
     forecast_target: ForecastTarget | None = None
     rate_per_day: float | None = None  # drying rate of the running cycle (last 72 h)
-    shifts: tuple[datetime, ...] = ()  # level shifts (sensor moved)
     rises: tuple[WateringRise, ...] = ()  # detected waterings and their rise
     cycle_plateau: float | None = None
-    crossed_at: datetime | None = None  # running cycle reached the threshold
 
 
 def detection_id(plant_id: str, at: datetime) -> str:
@@ -125,12 +123,8 @@ def analyze(
         last_reset=last_reset,
         forecast_target=goal if prediction is not None else None,
         rate_per_day=rate,
-        shifts=tuple(s.at for s in detection.shifts),
         rises=tuple(WateringRise(d.at, d.rise) for d in detection.waterings),
         cycle_plateau=running.plateau if running else None,
-        crossed_at=crossing(running.points, threshold)
-        if running is not None and threshold is not None
-        else None,
     )
 
 

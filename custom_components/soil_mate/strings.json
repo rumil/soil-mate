@@ -15,16 +15,14 @@
       "init": {
         "title": "Global settings",
         "data": {
-          "stale_hours": "Report a sensor after this many hours without data",
-          "check_unassigned_sensors": "Report soil sensors not assigned to any plant",
           "openplantbook_client_id": "OpenPlantbook client ID (optional)",
           "openplantbook_client_secret": "OpenPlantbook client secret (optional)",
           "calendar_days": "Calendar horizon",
           "task_language": "Language of task texts",
           "routine_tasks": "Routine tasks (fertilizing, repotting, rotating, cleaning)",
           "air_warnings": "Air humidity and temperature warnings",
+          "photos": "Species photos",
           "anomalies": "Anomalies to report",
-          "battery_low": "Low battery below",
           "ai_task_entity": "AI Task entity (optional)",
           "summary_time": "Daily AI rewording at (optional)",
           "summary_ai": "Let AI reword the summary (optional)"
@@ -34,6 +32,7 @@
           "calendar_days": "How many days ahead the calendar shows forecast waterings.",
           "task_language": "To-do items and calendar events are shared by everyone in the household, so their language is set here, not per user.",
           "ai_task_entity": "Writes the plant summary and profiles for species outside the library. Leave empty to turn AI features off.",
+          "photos": "Shows a photo of each plant's species from Wikimedia Commons (free licences only). Only the species' GBIF key is sent; the photo is downloaded once and kept in Home Assistant's cache.",
           "summary_ai": "Off: the summary is plain text built from the tasks, always current. On: the AI Task entity rewords it at the time below; a sentence that changes which plants it is about is not used."
         }
       }
@@ -83,7 +82,6 @@
             "conductivity": "Soil conductivity (EC)",
             "soil_temperature": "Soil temperature",
             "illuminance": "Illuminance",
-            "battery": "Sensor battery",
             "air_humidity": "Air humidity",
             "air_temperature": "Air temperature",
             "area_id": "Area",
@@ -147,12 +145,14 @@
             "pause_in_rest": "Pause rotating, cleaning and the own task in the rest period",
             "air_warnings": "Air humidity and temperature warnings",
             "anomaly_warnings": "Anomaly warnings (wet soil, weak watering, sensor problems)",
-            "humidifier": "I use a humidifier for this plant"
+            "humidifier": "I use a humidifier for this plant",
+            "photo": "Show the species photo"
           },
           "data_description": {
             "fertilizing_days": "Empty: from the species (liquid) or 90 days (sticks or granules).",
             "repot_months": "Empty: from the species. Repotting is never suggested in the rest period.",
-            "humidifier": "On: the dry-air advice suggests the humidifier. Off: it suggests placing the plants well. Either way, while the air stays dry, spider mite checks and leaf rinsing come up."
+            "humidifier": "On: the dry-air advice suggests the humidifier. Off: it suggests placing the plants well. Either way, while the air stays dry, spider mite checks and leaf rinsing come up.",
+            "photo": "Off: this plant shows its icon instead."
           }
         },
         "pot": {
@@ -190,7 +190,7 @@
           "too_wet": "Too wet",
           "fertilize": "Fertilize",
           "air_too_dry": "Air too dry",
-          "check_sensor": "Check the sensor",
+          "no_data": "No data",
           "no_sensor": "No sensor",
           "archived": "Archived",
           "too_cold": "Too cold",
@@ -275,14 +275,14 @@
         "name": "Soil still moist"
       }
     },
-    "todo": {
-      "tasks": {
-        "name": "Plant tasks"
-      }
-    },
     "calendar": {
       "plant_care": {
         "name": "Plant care"
+      }
+    },
+    "image": {
+      "photo": {
+        "name": "Photo"
       }
     },
     "event": {
@@ -311,7 +311,6 @@
         "repot": "Repot",
         "prune": "Prune",
         "rotate": "Rotate",
-        "check_sensor": "Check the sensor",
         "custom": "Task",
         "air": "Air too dry",
         "temperature": "Check the temperature",
@@ -384,12 +383,7 @@
         "estimated_check_top_dry": "Estimated from the species and pot. Dry means the top 2-3 cm are dry to the touch. Then press \"Soil dry, watered\" or \"Soil still moist\".",
         "estimated_check_mostly_dry": "Estimated from the species and pot. Dry means most of the pot is dry: check deep with a wooden stick or by the pot's weight. Then press \"Soil dry, watered\" or \"Soil still moist\".",
         "wet_too_long": "The soil has barely dried for {days} days (limit {limit} for this species). Check for water standing in the cover pot or saucer and for a blocked drainage hole.",
-        "low_battery": "The soil sensor battery is at {battery} %. Replace it (MiFlora: CR2032).",
-        "estimated_dry": "The sensor is silent; estimated from its last reading and the drying rate, the soil may be dry. Check it with a finger.",
-        "sensor_silent": "No reading for {hours} h. Check the sensor and its battery.",
-        "sensor_moved": "The reading dropped suddenly and stayed low; the sensor was probably moved. Calibration starts again.",
         "weak_watering": "The last watering raised the reading by {rise} points, usually {usual}: too little water, or it ran down the side of dry soil.",
-        "forecast_off": "The watering forecast was off by {hours} h; Soil Mate keeps learning this pot.",
         "below_safety_floor": "Soil moisture {moisture}%, below the safety minimum of {floor}%; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
         "below_threshold_learned": "Soil moisture {moisture}%, below this pot's watering level of {threshold}% (learned from its history); dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
         "below_threshold_manual": "Soil moisture {moisture}%, below the watering level of {threshold}% you set; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
@@ -436,12 +430,8 @@
     },
     "anomaly": {
       "options": {
-        "sensor_silent": "Sensor stopped reporting",
-        "sensor_moved": "Sensor moved (sudden drop)",
         "wet_too_long": "Soil wet for too long",
-        "weak_watering": "Watering raised moisture less than usual",
-        "forecast_off": "Forecast far from reality",
-        "low_battery": "Low sensor battery"
+        "weak_watering": "Watering raised moisture less than usual"
       }
     },
     "summary_text": {
@@ -454,7 +444,102 @@
       "options": {
         "done": "Done",
         "dry": "Dry, watered",
-        "moist": "Still moist"
+        "moist": "Still moist",
+        "watered": "Watered",
+        "fertilized": "Fertilized",
+        "misted": "Misted",
+        "cleaned": "Cleaned",
+        "repotted": "Repotted",
+        "pruned": "Pruned",
+        "rotated": "Rotated",
+        "checked": "Checked"
+      }
+    },
+    "task_label": {
+      "options": {
+        "check_drainage": "Check the drainage"
+      }
+    },
+    "task_why": {
+      "options": {
+        "below_threshold": "Soil {moisture}%, threshold {threshold}%",
+        "below_safety_floor": "Soil {moisture}%, below the minimum",
+        "below_fallback_level": "Soil {moisture}%, still learning this pot",
+        "low_after_watering": "Still {moisture}% after watering",
+        "estimated_check": "Estimate, no sensor",
+        "wet_too_long": "Wet for {days} days",
+        "air_too_dry": "Air about {value}%, needs {limit}%",
+        "air_too_dry_room": "Air about {value}%",
+        "too_cold": "Dropped to {value} °C",
+        "too_hot": "Reached {value} °C",
+        "spider_mites": "Dry air favours spider mites",
+        "rinse_leaves": "Dry air: dust and spider mites",
+        "brush_leaves": "Dry air: dust on the leaves",
+        "routine": "Every {period}",
+        "routine_season": "Every {period} in season"
+      }
+    },
+    "time_unit": {
+      "options": {
+        "day_one": "day",
+        "day_few": "days",
+        "day_many": "days",
+        "week_one": "week",
+        "week_few": "weeks",
+        "week_many": "weeks",
+        "month_one": "month",
+        "month_few": "months",
+        "month_many": "months"
+      }
+    },
+    "card_text": {
+      "options": {
+        "tasks_title": "To do",
+        "upcoming_title": "Coming up",
+        "plants_title": "Plants",
+        "nothing_to_do": "Nothing to do. The plants are fine.",
+        "nothing_coming": "Nothing planned for these days.",
+        "details": "Details",
+        "saved": "Saved: {button}, {target}",
+        "not_saved": "Not saved: {target}. Try again.",
+        "already_done": "Already done: {target}",
+        "tasks_one": "{count} task",
+        "tasks_few": "{count} tasks",
+        "tasks_many": "{count} tasks",
+        "water_next": "Water {when}",
+        "check_next": "Check {when}",
+        "last_watered": "Last watered",
+        "fertilizer": "Fertilizer",
+        "repotting": "Repotting",
+        "soil_moisture": "Soil moisture",
+        "air_temperature": "Temperature",
+        "air_humidity": "Air humidity",
+        "range": "Good: {min}–{max}",
+        "range_from": "Good: from {min}",
+        "threshold_learned": "Water below {threshold}% (this pot's learned threshold)",
+        "threshold_manual": "Water below {threshold}% (set by you)",
+        "threshold_fallback": "Check below {threshold}% (cautious level while learning this pot)",
+        "no_sensor": "No sensor",
+        "photos": "Photos: Wikimedia Commons. Author and licence in the plant's details.",
+        "choose_plant": "Choose a plant in the card settings.",
+        "plant_missing": "This plant is not in Soil Mate.",
+        "not_set_up": "Soil Mate is not set up.",
+        "editor_plant": "Plant",
+        "editor_plants": "Plants (empty: all)",
+        "editor_area": "Area",
+        "editor_title": "Title",
+        "editor_display": "Layout",
+        "display_full": "Full",
+        "display_compact": "Compact",
+        "editor_days": "Days ahead",
+        "editor_show_why": "Show the short reason",
+        "editor_show_tasks": "Show the plant's tasks",
+        "editor_show_bars": "Show the bars",
+        "editor_show_facts": "Show the last care",
+        "editor_hide_photo": "Hide the photo",
+        "editor_hide_species": "Hide the species",
+        "editor_max_items": "Most tasks shown (0: all)",
+        "editor_columns": "Columns (0: automatic)"
       }
     }
   },
@@ -513,24 +598,6 @@
         }
       }
     },
-    "snooze_task": {
-      "name": "Snooze task",
-      "description": "Hides one occurrence of a task until a date. It returns earlier only if it gets more urgent.",
-      "fields": {
-        "plant": {
-          "name": "Plant",
-          "description": "The plant device."
-        },
-        "task_type": {
-          "name": "Task",
-          "description": "Which task."
-        },
-        "until": {
-          "name": "Until",
-          "description": "Show it again on this day."
-        }
-      }
-    },
     "get_status": {
       "name": "Get plant status",
       "description": "Returns the status and tasks of all plants or one plant.",
@@ -574,10 +641,6 @@
     "shared_soil_sensor": {
       "title": "One soil sensor used by several plants",
       "description": "{entity} is assigned to: {plants}. A sensor measures one pot, so at least one of these plants gets wrong readings. Change the sensors of one plant."
-    },
-    "unassigned_soil_sensors": {
-      "title": "Soil sensors without a plant",
-      "description": "These soil sensors are not assigned to any plant: {entities}. Add them to a plant, or turn off this check in the Soil Mate options."
     }
   },
   "exceptions": {
@@ -592,9 +655,6 @@
     },
     "event_in_future": {
       "message": "A care event cannot be in the future."
-    },
-    "snooze_in_past": {
-      "message": "Snooze until a day after today."
     },
     "not_loaded": {
       "message": "Soil Mate is not loaded."

@@ -27,10 +27,13 @@ from .const import (
     CONF_EXTERNAL_ACCEPTED,
     CONF_FERTILIZING_DAYS,
     CONF_FERTILIZING_MODE,
+    CONF_GBIF_KEY,
     CONF_HUMIDIFIER,
     CONF_MANUAL_THRESHOLD,
     CONF_OVERRIDES,
     CONF_PAUSE_IN_REST,
+    CONF_PHOTO,
+    CONF_PHOTOS,
     CONF_POT_DIAMETER,
     CONF_POT_HEIGHT,
     CONF_POT_LIGHT,
@@ -47,18 +50,18 @@ from .const import (
     EVENT_ANOMALY,
     EVENT_RECORDED,
     EVENT_TASK_DUE,
-    FORECAST_LOG_EVERY,
     LANGUAGE_SYSTEM,
     SUBENTRY_PLANT,
 )
 from .core import assignments as assign
 from .core import events as ev
 from .core import tasks as tk
-from .core.anomalies import Anomaly, LoggedForecast
+from .core.anomalies import Anomaly
 from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
 from .knowledge.library import Library
 from .knowledge.resolver import plant_profile
+from .photos import PlantPhotos, StoredPhoto
 from .store import KnowledgeCache, SoilMateStore
 
 type CareEventSeed = tuple[str, datetime]  # (event id, time) of a detected watering
@@ -106,12 +109,16 @@ class PlantConfig:
     air_warnings: bool = True
     anomaly_warnings: bool = True
     humidifier: bool = False
+    photo: bool = True
+    gbif_key: int | None = None
     pot: Pot = field(default_factory=Pot)
 
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> PlantConfig:
         data = subentry.data
-        sensors = {assign.Role(k): v for k, v in (data.get(CONF_SENSORS) or {}).items() if v}
+        # Roles no longer used (e.g. the battery, D-073) are ignored until the migration drops them.
+        raw = (data.get(CONF_SENSORS) or {}).items()
+        sensors = {assign.Role(k): v for k, v in raw if v and k in assign.Role}
         return cls(
             plant_id=subentry.subentry_id,
             name=subentry.title,
@@ -134,6 +141,8 @@ class PlantConfig:
             air_warnings=bool(data.get(CONF_AIR_WARNINGS, True)),
             anomaly_warnings=bool(data.get(CONF_ANOMALY_WARNINGS, True)),
             humidifier=bool(data.get(CONF_HUMIDIFIER, False)),
+            photo=bool(data.get(CONF_PHOTO, True)),
+            gbif_key=_int_or_none(data.get(CONF_GBIF_KEY)),
             pot=Pot(
                 diameter_cm=_float_or_none(data.get(CONF_POT_DIAMETER)),
                 height_cm=_float_or_none(data.get(CONF_POT_HEIGHT)),
@@ -169,6 +178,7 @@ class SoilMateManager:
         self.knowledge = knowledge
         self.library = library
         self.coordinators: dict[str, PlantCoordinator] = {}
+        self.photos = PlantPhotos(hass, knowledge)
         self._task_listeners: list[Callable[[], None]] = []
         self.labels: dict[str, str] = {}  # selector texts in the task language (notifications)
 
@@ -202,6 +212,47 @@ class SoilMateManager:
             external_accepted=plant.external_accepted,
             generated=generated,
         )
+
+    def gbif_key(self, plant: PlantConfig) -> int | None:
+        """The plant's GBIF key: chosen in the flow, else the library species'."""
+        if plant.gbif_key:
+            return plant.gbif_key
+        entry = self.library.get(plant.species_id) if plant.species_id else None
+        return entry.gbif_key if entry else None
+
+    def photos_enabled(self, plant: PlantConfig) -> bool:
+        return (
+            bool(self.entry.options.get(CONF_PHOTOS, True)) and plant.photo and not plant.archived
+        )
+
+    def plant_photo(self, plant: PlantConfig) -> StoredPhoto | None:
+        """The species photo shown for this plant, if photos are on and one is cached."""
+        key = self.gbif_key(plant)
+        return self.photos.get(key) if key and self.photos_enabled(plant) else None
+
+    def photo_keys(self) -> set[int]:
+        """Species whose photo is wanted by at least one plant."""
+        return {
+            key
+            for plant in self.plants().values()
+            if self.photos_enabled(plant) and (key := self.gbif_key(plant))
+        }
+
+    async def async_fetch_photos(self) -> None:
+        """Look up missing photos; plants of species that got one are shown again."""
+        found = await self.photos.async_fetch(self.photo_keys())
+        for plant_id, coordinator in self.coordinators.items():
+            if found and self.gbif_key(self.plant(plant_id)) in found:
+                coordinator.async_recompute()
+
+    def device_ids(self, plant_ids: list[str]) -> list[str]:
+        """The plants' device ids (for automations filtering by device, D-082)."""
+        registry = dr.async_get(self.hass)
+        found = (
+            registry.async_get_device_by_identifier((DOMAIN, p), self.entry.entry_id)
+            for p in plant_ids
+        )
+        return [device.id for device in found if device is not None]
 
     def plant_id_from_device(self, device_id: str) -> str:
         device = dr.async_get(self.hass).async_get(device_id)
@@ -487,6 +538,24 @@ class SoilMateManager:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_task")
 
     @callback
+    def async_task_action(
+        self, key: str, action: str, user_id: str | None, source: ev.EventSource
+    ) -> bool:
+        """A task's button (card, notification): ``done``, or ``dry`` / ``moist`` for a soil
+        check without a sensor. False when the task is gone (already done elsewhere)."""
+        candidate = next((c for c in self.visible_tasks() if c.key == key), None)
+        if candidate is None:
+            return False
+        if action == "done":
+            self.async_complete_task(key, user_id, source)
+        elif action in ("dry", "moist") and "estimated_check" in candidate.reasons:
+            answer = CheckAnswer.DRY if action == "dry" else CheckAnswer.MOIST
+            self.async_record_check(candidate.plant_id, answer, source=source, user_id=user_id)
+        else:
+            return False
+        return True
+
+    @callback
     def async_complete_task(self, key: str, user_id: str | None, source: ev.EventSource) -> None:
         candidate = self._candidate(key)
         now = dt_util.utcnow()
@@ -526,29 +595,6 @@ class SoilMateManager:
                 record.air_acknowledged = {**record.air_acknowledged, problem: start}
                 self._async_plant_changed(plant_id)
         self.store.async_schedule_save()
-
-    @callback
-    def async_dismiss_task(self, key: str) -> None:
-        candidate = self._candidate(key)
-        record = self.store.plant(candidate.plant_id)
-        record.tasks = tk.dismiss(record.tasks, key, dt_util.now().date(), candidate.severity)
-        self.store.async_schedule_save()
-        self._async_tasks_changed()
-
-    @callback
-    def async_snooze(self, plant_id: str, task_type: tk.TaskType, until: date) -> int:
-        """Snooze visible tasks of one type for a plant; returns how many."""
-        count = 0
-        for candidate in self.visible_tasks():
-            plants = {m for m, _ in candidate.members} or {candidate.plant_id}
-            if plant_id in plants and candidate.task_type is task_type:
-                record = self.store.plant(candidate.plant_id)  # where the task's state lives
-                record.tasks = tk.snooze(record.tasks, candidate.key, until, candidate.severity)
-                count += 1
-        if count:
-            self.store.async_schedule_save()
-            self._async_tasks_changed()
-        return count
 
     # ----- listeners ----------------------------------------------------------------------
 
@@ -600,6 +646,7 @@ class SoilMateManager:
                     "severity": task.severity.name.lower(),
                     "due": task.due.isoformat(),
                     "plant_ids": members,
+                    "device_ids": self.device_ids(members),
                     "plants": [names[m].name for m in members if m in names],
                 },
             )
@@ -635,6 +682,7 @@ class SoilMateManager:
                 EVENT_ANOMALY,
                 {
                     "plant_id": plant_id,
+                    "device_id": next(iter(self.device_ids([plant_id])), None),
                     "plant": name,
                     "anomaly": anomaly.kind.value,
                     "severity": anomaly.severity.value,
@@ -643,28 +691,6 @@ class SoilMateManager:
                     "message": message,
                 },
             )
-
-    @callback
-    def async_log_forecast(
-        self, plant_id: str, cycle: datetime | None, made_at: datetime, due: datetime | None
-    ) -> list[LoggedForecast]:
-        """Keep the running cycle's forecasts (every 6 h) to tell later how far off they were."""
-        record = self.store.plant(plant_id)
-        if record.log_cycle != cycle:
-            record.log_cycle = cycle
-            record.forecast_log = []
-            self.store.async_schedule_save()
-        if (
-            cycle is not None
-            and due is not None
-            and (
-                not record.forecast_log
-                or made_at - record.forecast_log[-1].made_at >= FORECAST_LOG_EVERY
-            )
-        ):
-            record.forecast_log = [*record.forecast_log, LoggedForecast(made_at, due)][-60:]
-            self.store.async_schedule_save()
-        return list(record.forecast_log)
 
     @callback
     def _async_plant_changed(self, plant_id: str) -> None:
