@@ -42,8 +42,6 @@
       "device_id": "dev1",
       "name": "Monstera",
       "species": "Monstera deliciosa",
-      "area_id": "room_a",
-      "area": "Pokój A",
       "status": "water_now",
       "status_label": "Podlej teraz",
       "level": "critical",
@@ -70,8 +68,6 @@
       "device_id": "dev2",
       "name": "Zamiokulkas",
       "species": "Zamioculcas zamiifolia",
-      "area_id": "room_b",
-      "area": "Pokój B",
       "status": "check_soil",
       "status_label": "Sprawdź ziemię",
       "level": "warning",
@@ -98,11 +94,9 @@
       "action": "Podlej",
       "target": "Monstera",
       "why": "Ziemia 18%, próg 24%",
-      "where": "Pokój A",
       "description": "Wilgotność ziemi 18%, poniżej progu podlewania tej doniczki 24%.",
       "plant_ids": ["p1"],
       "device_ids": ["dev1"],
-      "area_ids": ["room_a"],
       "buttons": [{ "action": "done", "label": "Podlane", "primary": true }]
     },
     {
@@ -114,11 +108,9 @@
       "action": "Sprawdź ziemię palcem",
       "target": "Zamiokulkas",
       "why": "Szacunek, brak czujnika",
-      "where": "Pokój B",
       "description": "Szacunek z gatunku i doniczki.",
       "plant_ids": ["p2"],
       "device_ids": ["dev2"],
-      "area_ids": ["room_b"],
       "buttons": [
         { "action": "dry", "label": "Sucha, podlana", "primary": true },
         { "action": "moist", "label": "Wciąż wilgotna", "primary": false }
@@ -131,30 +123,24 @@
       "type": "water",
       "action": "Podlej",
       "target": "Skrzydłokwiat",
-      "where": "Pokój B",
       "plant_ids": ["p3"],
-      "device_ids": ["dev3"],
-      "area_ids": ["room_b"]
+      "device_ids": ["dev3"]
     },
     {
       "date": "2026-12-04",
       "type": "fertilize",
       "action": "Podaj nawóz",
       "target": "Monstera",
-      "where": "Pokój A",
       "plant_ids": ["p1"],
-      "device_ids": ["dev1"],
-      "area_ids": ["room_a"]
+      "device_ids": ["dev1"]
     },
     {
       "date": "2026-12-20",
       "type": "water",
       "action": "Podlej",
       "target": "Monstera",
-      "where": "Pokój A",
       "plant_ids": ["p1"],
-      "device_ids": ["dev1"],
-      "area_ids": ["room_a"]
+      "device_ids": ["dev1"]
     }
   ]
 }

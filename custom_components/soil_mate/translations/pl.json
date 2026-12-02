@@ -76,7 +76,7 @@
         },
         "sensors": {
           "title": "Czujniki",
-          "description": "Sprawdź przypisanie. Czujniki powietrza są proponowane z obszaru rośliny.",
+          "description": "Sprawdź przypisanie. Proponowane są czujniki powietrza w pobliżu czujnika gleby.",
           "data": {
             "soil_moisture": "Wilgotność gleby",
             "conductivity": "Przewodność gleby (EC)",
@@ -84,14 +84,13 @@
             "illuminance": "Natężenie światła",
             "air_humidity": "Wilgotność powietrza",
             "air_temperature": "Temperatura powietrza",
-            "area_id": "Obszar",
             "allow_shared": "Pozwól użyć czujnika gleby, którego używa już inna roślina"
           }
         },
         "reconfigure": {
           "title": "Zmień roślinę",
           "menu_options": {
-            "sensors": "Czujniki i obszar",
+            "sensors": "Czujniki",
             "change_species": "Gatunek",
             "care": "Profil opieki i próg",
             "archive": "Archiwizacja",
@@ -518,7 +517,6 @@
         "not_set_up": "Soil Mate nie jest skonfigurowany.",
         "editor_plant": "Roślina",
         "editor_plants": "Rośliny (puste: wszystkie)",
-        "editor_area": "Obszar",
         "editor_title": "Tytuł",
         "editor_display": "Układ",
         "display_full": "Pełny",

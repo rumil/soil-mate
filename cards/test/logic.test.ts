@@ -16,7 +16,7 @@ import {
   text,
   thresholdText,
 } from "../src/logic";
-import type { CardData } from "../src/types";
+import type { CardData, FilterConfig } from "../src/types";
 import fixture from "./data.json";
 
 const data = fixture as CardData;
@@ -60,12 +60,13 @@ describe("texts", () => {
 });
 
 describe("filters", () => {
-  it("filters by area and by plant", () => {
-    expect(matches({}, [null], [null])).toBe(true);
-    expect(matches({ area: "room_a" }, ["room_a"], ["dev1"])).toBe(true);
-    expect(matches({ area: ["room_b"] }, ["room_a"], ["dev1"])).toBe(false);
-    expect(matches({ plants: ["dev2"] }, ["room_a"], ["dev1"])).toBe(false);
-    expect(filterTasks(data, { area: "room_b" }).map((t) => t.target)).toEqual(["Zamiokulkas"]);
+  it("filters by plant only (an area left in a card from 0.9 is ignored)", () => {
+    expect(matches({}, [null])).toBe(true);
+    expect(matches({ plants: ["dev1"] }, ["dev1"])).toBe(true);
+    expect(matches({ plants: ["dev2"] }, ["dev1"])).toBe(false);
+    expect(filterTasks(data, { plants: ["dev2"] }).map((t) => t.target)).toEqual(["Zamiokulkas"]);
+    const old = { area: "room_b" } as unknown as FilterConfig;
+    expect(filterTasks(data, old)).toHaveLength(2);
   });
 
   it("keeps the upcoming days asked for, grouped by day", () => {

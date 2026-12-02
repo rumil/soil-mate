@@ -17,11 +17,9 @@ export interface TaskData {
   action: string;
   target: string;
   why: string | null;
-  where: string | null;
   description: string | null;
   plant_ids: string[];
   device_ids: string[];
-  area_ids: string[];
   buttons: Button[];
 }
 
@@ -30,10 +28,8 @@ export interface UpcomingData {
   type: string;
   action: string;
   target: string;
-  where: string | null;
   plant_ids: string[];
   device_ids: string[];
-  area_ids: string[];
 }
 
 export interface BarData {
@@ -48,8 +44,6 @@ export interface PlantData {
   device_id: string | null;
   name: string;
   species: string | null;
-  area_id: string | null;
-  area: string | null;
   status: string;
   status_label: string;
   level: Level;
@@ -99,8 +93,7 @@ export interface Hass {
   callWS<T>(message: Record<string, unknown>): Promise<T>;
 }
 
-// Filters shared by the cards: areas and plants (devices) chosen in the editor.
+// The filter shared by the cards: plants (devices) chosen in the editor.
 export interface FilterConfig {
-  area?: string | string[];
   plants?: string[];
 }

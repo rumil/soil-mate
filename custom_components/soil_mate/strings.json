@@ -76,7 +76,7 @@
         },
         "sensors": {
           "title": "Sensors",
-          "description": "Check the assignment. Air sensors are suggested from the plant's area.",
+          "description": "Check the assignment. Air sensors near the soil sensor are suggested.",
           "data": {
             "soil_moisture": "Soil moisture",
             "conductivity": "Soil conductivity (EC)",
@@ -84,14 +84,13 @@
             "illuminance": "Illuminance",
             "air_humidity": "Air humidity",
             "air_temperature": "Air temperature",
-            "area_id": "Area",
             "allow_shared": "Allow a soil sensor that another plant already uses"
           }
         },
         "reconfigure": {
           "title": "Change plant",
           "menu_options": {
-            "sensors": "Sensors and area",
+            "sensors": "Sensors",
             "change_species": "Species",
             "care": "Care profile and threshold",
             "archive": "Archive",
@@ -518,7 +517,6 @@
         "not_set_up": "Soil Mate is not set up.",
         "editor_plant": "Plant",
         "editor_plants": "Plants (empty: all)",
-        "editor_area": "Area",
         "editor_title": "Title",
         "editor_display": "Layout",
         "display_full": "Full",

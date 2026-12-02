@@ -11,7 +11,7 @@ export interface TasksConfig extends FilterConfig {
   max_items?: number;
 }
 
-/** Tasks to do for all plants (or an area or chosen plants), with their buttons. */
+/** Tasks to do for all plants (or chosen plants), with their buttons. */
 export class SoilMateTasksCard extends SoilMateElement<TasksConfig> {
   static override styles = cardStyles;
 

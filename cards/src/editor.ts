@@ -8,7 +8,6 @@ import type { CardData, Hass } from "./types";
 type Schema = Record<string, unknown>[];
 
 const FILTERS: Schema = [
-  { name: "area", selector: { area: { multiple: true } } },
   { name: "plants", selector: { device: { integration: "soil_mate", multiple: true } } },
 ];
 

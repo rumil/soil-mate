@@ -41,12 +41,6 @@ export class SoilMateUpcomingCard extends SoilMateElement<UpcomingConfig> {
         flex: none;
         --mdc-icon-size: 16px;
       }
-      .where {
-        margin-left: auto;
-        color: var(--sm-muted);
-        font-size: 12px;
-        white-space: nowrap;
-      }
     `,
   ];
 
@@ -79,7 +73,6 @@ export class SoilMateUpcomingCard extends SoilMateElement<UpcomingConfig> {
                   (item) => html`<div class="row">
                     <span class="dot"><ha-icon .icon=${taskIcon(item.type)}></ha-icon></span>
                     <span>${item.action}: ${item.target}</span>
-                    ${item.where ? html`<span class="where">${item.where}</span>` : ""}
                   </div>`,
                 )}`,
             )}

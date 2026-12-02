@@ -102,7 +102,7 @@ export abstract class SoilMateElement<C extends object> extends LitElement {
       </div>`;
     }
     const open = this._open.has(task.key);
-    const meta = [showWhy ? task.why : null, withTarget ? task.where : null].filter(Boolean).join(" · ");
+    const meta = showWhy ? task.why : null;
     return html`<div class="task ${task.level}">
       <div class="icon"><ha-icon .icon=${taskIcon(task.type, task.reason)}></ha-icon></div>
       <div class="what">

@@ -51,13 +51,14 @@ afterEach(() => {
 });
 
 describe("tasks card", () => {
-  it("shows each task with its short reason, room and buttons named by their effect", async () => {
+  it("shows each task with its short reason and buttons named by their effect, no area", async () => {
     const { root } = await mount("soil-mate-tasks-card", {});
     const content = textOf(root);
     expect(content).toContain("Do zrobienia");
     expect(content).toContain("2 zadania");
     expect(content).toContain("Podlej: Monstera");
-    expect(content).toContain("Ziemia 18%, próg 24% · Pokój A");
+    expect(content).toContain("Ziemia 18%, próg 24%");
+    expect(content).not.toContain("·");
     const buttons = [...root.querySelectorAll(".btn")].map((b) => b.textContent?.trim());
     expect(buttons).toEqual(["Podlane", "Sucha, podlana", "Wciąż wilgotna"]);
     // The long description only behind the visible Details button.
@@ -76,8 +77,8 @@ describe("tasks card", () => {
     expect(textOf(root)).toContain("Zapisano: Podlane, Monstera");
   });
 
-  it("filters by area and says when there is nothing to do", async () => {
-    const { root } = await mount("soil-mate-tasks-card", { area: "room_c", title: "Biuro" });
+  it("filters by plant and says when there is nothing to do", async () => {
+    const { root } = await mount("soil-mate-tasks-card", { plants: ["dev9"], title: "Biuro" });
     expect(textOf(root)).toContain("Biuro");
     expect(textOf(root)).toContain("Nic do zrobienia.");
   });
