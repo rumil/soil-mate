@@ -1,0 +1,52 @@
+{
+ "format": 1,
+ "note": "Fertilizings from the owner's care log (day precision, set to 10:00 UTC), shifted like the fixtures. Liquid fertilizer was given with the watering water.",
+ "plants": {
+  "plant_a": [
+   {
+    "at": 1792144800,
+    "kind": "liquid"
+   },
+   {
+    "at": 1794996000,
+    "kind": "liquid"
+   }
+  ],
+  "plant_b": [
+   {
+    "at": 1793181600,
+    "kind": "liquid"
+   },
+   {
+    "at": 1796292000,
+    "kind": "liquid"
+   }
+  ],
+  "plant_c": [
+   {
+    "at": 1791626400,
+    "kind": "liquid"
+   },
+   {
+    "at": 1795946400,
+    "kind": "liquid"
+   }
+  ],
+  "plant_d": [
+   {
+    "at": 1793354400,
+    "kind": "long_acting"
+   }
+  ],
+  "plant_e": [
+   {
+    "at": 1793181600,
+    "kind": "liquid"
+   },
+   {
+    "at": 1794996000,
+    "kind": "liquid"
+   }
+  ]
+ }
+}

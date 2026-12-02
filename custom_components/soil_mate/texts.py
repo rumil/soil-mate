@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .core.fertilizer import WITH_FERTILIZER
+from .core.routines import FertilizingMode
 from .core.tasks import TaskCandidate, TaskType
 
 if TYPE_CHECKING:
@@ -51,6 +53,10 @@ def task_action(labels: dict[str, str], manager: SoilMateManager, task: TaskCand
             return plant.custom_name
     if task.reasons[:1] == ("wet_too_long",):
         return label(labels, "task_label", "check_drainage")
+    if WITH_FERTILIZER in task.reasons:
+        return label(labels, "task_label", "water_with_fertilizer")
+    if task.task_type is TaskType.FERTILIZE and FertilizingMode.LONG_ACTING in task.reasons:
+        return label(labels, "task_label", "replace_sticks")
     return label(labels, "task_type", task.task_type.value)
 
 
@@ -72,6 +78,19 @@ def task_buttons(labels: dict[str, str], task: TaskCandidate) -> list[dict[str, 
         return [
             {"action": "dry", "label": label(labels, "push_action", "dry"), "primary": True},
             {"action": "moist", "label": label(labels, "push_action", "moist"), "primary": False},
+        ]
+    if WITH_FERTILIZER in task.reasons:  # liquid fertilizer joined the watering (D-093)
+        return [
+            {
+                "action": "fed",
+                "label": label(labels, "push_action", "watered_fed"),
+                "primary": True,
+            },
+            {
+                "action": "done",
+                "label": label(labels, "push_action", "watered_plain"),
+                "primary": False,
+            },
         ]
     effect = EFFECTS.get(task.task_type, "done")
     return [{"action": "done", "label": label(labels, "push_action", effect), "primary": True}]
@@ -123,7 +142,18 @@ def plural_form(count: int, language: str) -> str:
 def task_advice(
     labels: dict[str, str], task: TaskCandidate, manager: SoilMateManager | None = None
 ) -> str | None:
-    """Short concrete advice for tasks that carry values (soil reading, air, temperature)."""
+    """Short concrete advice for tasks that carry values (soil reading, air, temperature), and how
+    to give fertilizer of the plant's kind (D-093)."""
+    advice = _advice(labels, task, manager)
+    if WITH_FERTILIZER in task.reasons:
+        how = labels.get(f"component.{DOMAIN}.selector.task_advice.options.{WITH_FERTILIZER}")
+        return f"{advice} {how}" if advice and how else advice or how
+    return advice
+
+
+def _advice(
+    labels: dict[str, str], task: TaskCandidate, manager: SoilMateManager | None
+) -> str | None:
     if task.reasons and task.reasons[0] == "estimated_check" and len(task.reasons) > 1:
         return labels.get(
             f"component.{DOMAIN}.selector.task_advice.options.estimated_check_{task.reasons[1]}"

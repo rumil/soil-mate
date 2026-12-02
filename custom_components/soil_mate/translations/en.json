@@ -253,6 +253,15 @@
       },
       "days_to_watering": {
         "name": "Days to watering"
+      },
+      "fertilizer_level": {
+        "name": "Fertilizer in soil",
+        "state": {
+          "ok": "Enough",
+          "low": "Running low",
+          "empty": "Used up",
+          "unknown": "Unknown"
+        }
       }
     },
     "binary_sensor": {
@@ -388,7 +397,10 @@
         "air_too_dry_no_humidifier": "Air humidity has averaged about {value}% for a week; this species needs at least {limit}%. Without a humidifier: keep it away from radiators and close to other plants; a tray of wet pebbles under the pot (pot above the water) helps a little. Misting does not help: the effect lasts minutes.",
         "spider_mites": "Dry air favours spider mites. Look under the leaves for fine webbing and tiny pale specks. If you find them, rinse the plant in the shower and keep it away from other plants.",
         "rinse_leaves": "Rinse the leaves with lukewarm water in the shower or wipe them with a damp cloth, also underneath: it removes dust and spider mites.",
-        "brush_leaves": "This plant's leaves must stay dry: brush the dust off with a soft, dry brush."
+        "brush_leaves": "This plant's leaves must stay dry: brush the dust off with a soft, dry brush.",
+        "with_fertilizer": "Mix the fertilizer into the watering water at the dose on its label.",
+        "fertilize_liquid": "Mix it into the watering water at the dose on the label and give it to moist soil, never to dried-out soil: best with the next watering.",
+        "fertilize_long_acting": "Push new sticks into moist soil near the edge of the pot, away from the stem (how many: see the label and the pot size), then water. They last about {interval} days."
       }
     },
     "pot_material": {
@@ -444,12 +456,16 @@
         "repotted": "Repotted",
         "pruned": "Pruned",
         "rotated": "Rotated",
-        "checked": "Checked"
+        "checked": "Checked",
+        "watered_fed": "Watered with fertilizer",
+        "watered_plain": "Watered without fertilizer"
       }
     },
     "task_label": {
       "options": {
-        "check_drainage": "Check the drainage"
+        "check_drainage": "Check the drainage",
+        "water_with_fertilizer": "Water with fertilizer",
+        "replace_sticks": "Replace fertilizer sticks"
       }
     },
     "task_why": {
@@ -533,7 +549,13 @@
         "close": "Close",
         "editor_on_click": "Click on a plant",
         "on_click_expand": "Show the details below the tile",
-        "on_click_more_info": "Open Home Assistant's dialog"
+        "on_click_more_info": "Open Home Assistant's dialog",
+        "fertilizer_left_one": "about {count} day left",
+        "fertilizer_left_few": "about {count} days left",
+        "fertilizer_left_many": "about {count} days left",
+        "fertilizer_resting": "resting, no fertilizer now",
+        "fertilizer_unknown": "not fertilized yet in Soil Mate",
+        "fertilizer_with_ec": "EC agrees"
       }
     }
   },

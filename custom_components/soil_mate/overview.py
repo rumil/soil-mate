@@ -17,10 +17,11 @@ from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .core.fertilizer import WITH_FERTILIZER
 from .core.status import PlantStatus
 from .knowledge.library import fold
 from .manager import SoilMateManager
-from .texts import task_advice
+from .texts import task_action, task_advice
 
 # Statuses that need action even without a task (the soil is still above the threshold).
 STATUS_ACTIONS = (PlantStatus.WATER_SOON, PlantStatus.TOO_WET)
@@ -104,6 +105,8 @@ def overview(  # noqa: PLR0912 (one loop that gathers several kinds of items)
             label = _label(labels, f"selector.task_type.options.{task.task_type.value}", "")
             if task.task_type.value == "custom" and snap.plant.custom_name:
                 label = snap.plant.custom_name
+            if WITH_FERTILIZER in task.reasons or "long_acting" in task.reasons:  # D-093
+                label = task_action(labels, manager, task)
             # Soil tasks stay short for Assist: the reading is in ``soil_moisture_pct``.
             advice = (
                 None if task.reasons[:1] in SOIL_REASONS else task_advice(labels, task, manager)
@@ -130,6 +133,11 @@ def overview(  # noqa: PLR0912 (one loop that gathers several kinds of items)
             "actions": actions,
             "soil_moisture_pct": round(snap.moisture) if snap.moisture is not None else None,
         }
+        if (fertilizer := snap.fertilizer) is not None:  # estimated, in words (D-093)
+            entry["fertilizer"] = _label(
+                labels, f"entity.sensor.fertilizer_level.state.{fertilizer.level.value}", ""
+            )
+            entry["fertilizer_days_left"] = fertilizer.days_left
         if days:
             entry["upcoming"] = sorted(upcoming, key=lambda u: u["date"])
         plants.append(entry)

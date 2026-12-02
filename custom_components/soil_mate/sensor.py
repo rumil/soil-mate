@@ -28,10 +28,12 @@ from .const import UPCOMING_DAYS
 from .coordinator import PlantCoordinator, PlantSnapshot
 from .core.assignments import Role
 from .core.events import CareEvent
+from .core.fertilizer import FertilizerLevel
 from .core.forecast import Forecast
+from .core.routines import FertilizingMode
 from .core.status import CYCLES_NEEDED, LearningStage, PlantStatus
 from .entity import PlantEntity, entry_device_info
-from .manager import SoilMateManager
+from .manager import PlantConfig, SoilMateManager
 from .overview import async_labels
 from .summary import summary_lines, summary_text
 
@@ -44,6 +46,7 @@ class PlantSensorDescription(SensorEntityDescription):
     attributes: Callable[[PlantSnapshot], dict[str, Any]] = lambda _: {}
     event: Callable[[PlantSnapshot], CareEvent | None] | None = None
     picture: Callable[[PlantSnapshot], str | None] | None = None
+    exists: Callable[[PlantConfig], bool] = lambda _: True
 
 
 def _photo_attrs(s: PlantSnapshot) -> dict[str, Any]:
@@ -97,6 +100,24 @@ PLANT_SENSORS: tuple[PlantSensorDescription, ...] = (
         event=lambda s: s.last_fertilizing,
     ),
     PlantSensorDescription(
+        key="fertilizer_level",
+        device_class=SensorDeviceClass.ENUM,
+        options=[level.value for level in FertilizerLevel],
+        value=lambda s: s.fertilizer.level.value if s.fertilizer else None,
+        attributes=lambda s: (
+            {
+                "share": s.fertilizer.fraction,
+                "days_left": s.fertilizer.days_left,
+                "resting": s.fertilizer.resting,
+                "ec": s.fertilizer.ec.value,
+                "ec_change": s.fertilizer.ec_change,
+            }
+            if s.fertilizer
+            else {}
+        ),
+        exists=lambda plant: plant.fertilizing_mode != FertilizingMode.OFF,
+    ),
+    PlantSensorDescription(
         key="learning_status",
         device_class=SensorDeviceClass.ENUM,
         options=[s.value for s in LearningStage],
@@ -138,7 +159,12 @@ async def async_setup_entry(
     manager = entry.runtime_data.manager
     for plant_id, coordinator in manager.coordinators.items():
         async_add_entities(
-            [PlantSensor(coordinator, d) for d in PLANT_SENSORS], config_subentry_id=plant_id
+            [
+                PlantSensor(coordinator, d)
+                for d in PLANT_SENSORS
+                if d.exists(manager.plant(plant_id))
+            ],
+            config_subentry_id=plant_id,
         )
         async_add_entities(
             [
@@ -162,7 +188,10 @@ async def async_setup_entry(
 class PlantSensor(PlantEntity, SensorEntity):
     entity_description: PlantSensorDescription
     # Reasons change with the status; the event details change with every event.
-    _unrecorded_attributes = frozenset({"reasons", "note", "user_id"})
+    # The fertilizer share and days change daily; the level carries the meaning (D-093).
+    _unrecorded_attributes = frozenset(
+        {"reasons", "note", "user_id", "share", "days_left", "ec_change"}
+    )
 
     def __init__(self, coordinator: PlantCoordinator, description: PlantSensorDescription) -> None:
         super().__init__(coordinator, description.key)

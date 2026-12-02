@@ -1,6 +1,6 @@
 // Pure helpers of the cards: filters, texts, dates. No DOM, unit tested.
 
-import type { CardData, FilterConfig, PlantData, TaskData, UpcomingData } from "./types";
+import type { CardData, FertilizerData, FilterConfig, PlantData, TaskData, UpcomingData } from "./types";
 
 export function list(value: string | string[] | undefined | null): string[] {
   if (!value) return [];
@@ -37,6 +37,20 @@ export function countText(data: CardData, count: number): string {
   const form = new Intl.PluralRules(data.language).select(count);
   const key = form === "one" ? "tasks_one" : form === "few" ? "tasks_few" : "tasks_many";
   return text(data, key, { count });
+}
+
+/** The fertilizer bar's note: how long it lasts, or why there is nothing to show (D-093). */
+export function fertilizerNote(data: CardData, fertilizer: FertilizerData): string | null {
+  if (fertilizer.level === "unknown") return text(data, "fertilizer_unknown");
+  if (fertilizer.resting && fertilizer.level !== "ok") return text(data, "fertilizer_resting");
+  const parts: string[] = [];
+  if (fertilizer.level !== "empty" && fertilizer.days_left !== null) {
+    const form = new Intl.PluralRules(data.language).select(fertilizer.days_left);
+    const key = form === "one" ? "fertilizer_left_one" : form === "few" ? "fertilizer_left_few" : "fertilizer_left_many";
+    parts.push(text(data, key, { count: fertilizer.days_left }));
+  }
+  if (fertilizer.ec === "used") parts.push(text(data, "fertilizer_with_ec"));
+  return parts.length ? parts.join(" · ") : null;
 }
 
 export function todayIso(): string {

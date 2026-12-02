@@ -4,7 +4,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 
 import { SoilMateElement } from "./common";
-import { agoText, decimal, nextText, numeric, percent, text, thresholdText, whenText } from "./logic";
+import { agoText, decimal, fertilizerNote, nextText, numeric, percent, text, thresholdText, whenText } from "./logic";
 import type { BarData, PlantData } from "./types";
 
 export interface DetailsOptions {
@@ -168,11 +168,38 @@ export abstract class PlantDetailsElement<C extends object> extends SoilMateElem
       );
     }
     if (!compact) for (const bar of plant.bars) rows.push(this._airBar(bar));
+    if (!compact && plant.fertilizer) rows.push(this._fertilizerBar(plant));
     if (!rows.length && !plant.has_sensor) {
       const next = nextText(data, plant);
       return html`<div class="facts">${text(data, "no_sensor")}${next ? html` · <b>${next}</b>` : nothing}</div>`;
     }
     return html`<div class="bars">${rows}</div>`;
+  }
+
+  /** Estimated fertilizer in the soil (D-093): a bar and a word, no percentages. */
+  private _fertilizerBar(plant: PlantData): TemplateResult {
+    const data = this._data!;
+    const fertilizer = plant.fertilizer!;
+    const resting = fertilizer.resting && fertilizer.level !== "ok";
+    const color = resting
+      ? "--sm-muted"
+      : fertilizer.level === "ok"
+        ? "--sm-ok"
+        : fertilizer.level === "low"
+          ? "--sm-warning"
+          : "--sm-critical";
+    const share = Math.round((fertilizer.share ?? 0) * 100);
+    const note = fertilizerNote(data, fertilizer);
+    return this._row(
+      fertilizer.kind === "long_acting" ? "mdi:pin-outline" : "mdi:bottle-tonic-outline",
+      text(data, "fertilizer"),
+      "",
+      html`${fertilizer.share !== null
+        ? html`<span class="fill" style="width: ${share}%; background: var(${color})"></span>`
+        : nothing}`,
+      `${text(data, "fertilizer")}: ${fertilizer.label}${note ? ` · ${note}` : ""}`,
+      fertilizer.entity_id ?? null,
+    );
   }
 
   private _airBar(bar: BarData): TemplateResult {

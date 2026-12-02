@@ -31,6 +31,7 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .core import events as ev
+from .core import fertilizer as fz
 from .core import manual as mn
 from .core import routines as rt
 from .core import tasks as tk
@@ -77,6 +78,7 @@ class PlantSnapshot:
     # Since when the soil sensor has no value; the last known level stands in meanwhile (D-072).
     no_data_since: datetime | None = None
     photo: StoredPhoto | None = None  # species photo, when photos are on (D-077)
+    fertilizer: fz.FertilizerState | None = None  # estimated level (D-093)
 
     @property
     def tasks(self) -> tuple[tk.TaskCandidate, ...]:
@@ -129,6 +131,9 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         # there is no hourly history yet (D-072).
         self._last_live: tuple[float, datetime] | None = None
         self._air: dict[Role, dict[datetime, HourStat]] = {}
+        # Hourly soil conductivity, read with the moisture (D-093), and what it says.
+        self._ec_hours: dict[datetime, HourStat] = {}
+        self.ec = fz.EcEvidence(fz.EcUse.WAITING)
         self._air_read_until: datetime | None = None
 
     async def _async_setup(self) -> None:
@@ -197,20 +202,33 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
 
     async def _async_read_history(self, now: datetime) -> list[datetime]:
         """Merge new hourly statistics into the cache; returns calibration resets."""
-        segments, resets = self.manager.soil_segments(self.plant_id, now - BOOTSTRAP)
         read_from = self._read_until - HISTORY_OVERLAP if self._read_until else None
+        segments, resets = self.manager.soil_segments(self.plant_id, now - BOOTSTRAP)
+        await self._async_read_segments(segments, read_from, self._hours)
+        ec_segments, _ = self.manager.soil_segments(
+            self.plant_id, now - BOOTSTRAP, Role.CONDUCTIVITY
+        )
+        await self._async_read_segments(ec_segments, read_from, self._ec_hours)
+        self._read_until = now
+        oldest = now - BOOTSTRAP
+        for cache in (self._hours, self._ec_hours):
+            for start in [s for s in cache if s < oldest]:
+                del cache[start]
+        return resets
+
+    async def _async_read_segments(
+        self,
+        segments: list[tuple[str, datetime, datetime | None]],
+        read_from: datetime | None,
+        cache: dict[datetime, HourStat],
+    ) -> None:
         for entity_id, start, end in segments:
             if read_from is not None and end is not None and end < read_from:
                 continue
             begin = max(start, read_from) if read_from else start
             for hour in await async_hourly(self.hass, entity_id, begin, end):
                 if hour.start >= start and (end is None or hour.start < end):
-                    self._hours[hour.start] = hour
-        self._read_until = now
-        oldest = now - BOOTSTRAP
-        for start in [s for s in self._hours if s < oldest]:
-            del self._hours[start]
-        return resets
+                    cache[hour.start] = hour
 
     async def _async_learn(self, now: datetime, plant: PlantConfig) -> None:
         manager = self.manager
@@ -235,6 +253,14 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 floor=plant.safety_floor,
                 manual=plant.manual_threshold,
             )
+        )
+        last_fertilizing = ev.last(events, ev.EventType.FERTILIZING)
+        self.ec = await self.hass.async_add_executor_job(
+            fz.ec_evidence,
+            hours,
+            [self._ec_hours[k] for k in sorted(self._ec_hours)],
+            last_fertilizing.at if last_fertilizing else None,
+            now,
         )
         if self._closing:
             return
@@ -351,9 +377,10 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         today = dt_util.as_local(now).date()
         added = dt_util.as_local(manager.async_plant_added(self.plant_id, now)).date()
         scheduled: list[rt.RoutineDue] = []
+        routines = plant_routines(plant, profile)
         if not plant.archived and manager.entry.options.get(CONF_ROUTINE_TASKS, True):
-            routines = plant_routines(plant, profile)
             scheduled = rt.schedule(routines, routine_last_done(events, plant, routines), added)
+        mode = rt.FertilizingMode(plant.fertilizing_mode)
         air = None
         if not plant.archived and self._air_enabled(plant):
             air = evaluate_air(
@@ -370,7 +397,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             now=now,
             air=air,
             air_since=manager.store.plant(self.plant_id).air_since,
-            routine_tasks=rt.candidates(self.plant_id, scheduled, today),
+            routine_tasks=fz.with_kind(rt.candidates(self.plant_id, scheduled, today), mode),
             humidity_min=profile["air_humidity_min"],
             temperature_min=profile["temperature_min"],
             temperature_max=profile["temperature_max"],
@@ -382,6 +409,13 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             and bool(manager.entry.options.get(CONF_ROUTINE_TASKS, True)),
         )
         manager.async_set_air_since(self.plant_id, air_since)
+        fertilize_due = next(
+            (s.due for s in scheduled if s.routine.routine_id == "fertilize"), None
+        )
+        result = replace(
+            result,
+            tasks=fz.sync_with_watering(result.tasks, mode=mode, due=fertilize_due, today=today),
+        )
         anomalies = self._anomalies(now, plant, profile)
         if anomalies:
             result = with_anomalies(result, self.plant_id, anomalies, dt_util.as_local(now).date())
@@ -406,6 +440,30 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             anomalies=tuple(anomalies),
             no_data_since=no_data_since,
             photo=manager.plant_photo(plant),
+            fertilizer=None if plant.archived else self._fertilizer(plant, routines, events, today),
+        )
+
+    def _fertilizer(
+        self,
+        plant: PlantConfig,
+        routines: list[rt.Routine],
+        events: list[ev.CareEvent],
+        today: date,
+    ) -> fz.FertilizerState | None:
+        routine = next((r for r in routines if r.routine_id == "fertilize"), None)
+        if routine is None:
+            return None
+        last = ev.last(events, ev.EventType.FERTILIZING)
+        season = routine.months if routine.months is not None else frozenset(range(1, 13))
+        has_ec = Role.CONDUCTIVITY in plant.sensors
+        return fz.fertilizer_state(
+            mode=rt.FertilizingMode(plant.fertilizing_mode),
+            last_fertilized=last.at if last else None,
+            today=today,
+            period_days=routine.interval_days,
+            allowed_months=season - routine.pause_months,
+            rest_months=self.manager.profile(plant)["dormancy_months"],
+            evidence=self.ec if has_ec else None,
         )
 
     def _anomalies(self, now: datetime, plant: PlantConfig, profile: CareProfile) -> list[Anomaly]:

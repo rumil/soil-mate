@@ -57,7 +57,20 @@ export interface PlantData {
   next_fertilizing: string | null;
   next_repotting: string | null;
   bars: BarData[];
+  fertilizer?: FertilizerData | null;
   photo: { url: string; source: string } | null;
+}
+
+/** Estimated fertilizer in the soil (D-093): the share left and a word for it. */
+export interface FertilizerData {
+  level: "ok" | "low" | "empty" | "unknown";
+  label: string;
+  share: number | null;
+  days_left: number | null;
+  resting: boolean;
+  kind: "liquid" | "long_acting";
+  ec: "used" | "no_response" | "low_ec" | "waiting" | "no_sensor";
+  entity_id?: string | null;
 }
 
 export interface CardData {

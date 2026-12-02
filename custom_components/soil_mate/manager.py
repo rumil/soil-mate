@@ -60,6 +60,7 @@ from .core import assignments as assign
 from .core import events as ev
 from .core import tasks as tk
 from .core.anomalies import Anomaly
+from .core.fertilizer import WITH_FERTILIZER
 from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
 from .core.status import room_states_per_plant
@@ -337,15 +338,15 @@ class SoilMateManager:
         self.store.async_schedule_save()
 
     def soil_segments(
-        self, plant_id: str, since: datetime
+        self, plant_id: str, since: datetime, role: assign.Role = assign.Role.SOIL_MOISTURE
     ) -> tuple[list[tuple[str, datetime, datetime | None]], list[datetime]]:
         """Soil sensor periods of a plant, and the sensor changes that reset calibration.
 
         History before the first assignment belongs to the plant (bootstrap), unless the sensor
-        served another plant then; later sensor changes reset the wet anchor (brief 6.1).
+        served another plant then; later sensor changes reset the wet anchor (brief 6.1). The
+        same periods serve the soil conductivity (``role``, D-093).
         """
         history = self.store.assignments
-        role = assign.Role.SOIL_MOISTURE
         own = sorted(
             (a for a in history if a.plant_id == plant_id and a.role is role),
             key=lambda a: a.start,
@@ -595,13 +596,19 @@ class SoilMateManager:
     def async_task_action(
         self, key: str, action: str, user_id: str | None, source: ev.EventSource
     ) -> bool:
-        """A task's button (card, notification): ``done``, or ``dry`` / ``moist`` for a soil
-        check without a sensor. False when the task is gone (already done elsewhere)."""
+        """A task's button (card, notification): ``done``, ``fed`` (watered with fertilizer), or
+        ``dry`` / ``moist`` for a soil check without a sensor. False when the task is gone (already done elsewhere)."""
         candidate = next((c for c in self.visible_tasks() if c.key == key), None)
         if candidate is None:
             return False
         if action == "done":
             self.async_complete_task(key, user_id, source)
+        elif action == "fed" and WITH_FERTILIZER in candidate.reasons:
+            # "Watered with fertilizer": the watering and the fertilizing (D-093).
+            self.async_complete_task(key, user_id, source)
+            self.async_record_event(
+                candidate.plant_id, ev.EventType.FERTILIZING, source=source, user_id=user_id
+            )
         elif action in ("dry", "moist") and "estimated_check" in candidate.reasons:
             answer = CheckAnswer.DRY if action == "dry" else CheckAnswer.MOIST
             self.async_record_check(candidate.plant_id, answer, source=source, user_id=user_id)
