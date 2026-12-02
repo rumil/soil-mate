@@ -90,6 +90,7 @@
         "reconfigure": {
           "title": "Change plant",
           "menu_options": {
+            "past_care": "Record earlier care",
             "sensors": "Sensors",
             "change_species": "Species",
             "care": "Care profile and threshold",
@@ -164,16 +165,32 @@
             "pot_substrate": "Substrate",
             "pot_light": "Light"
           }
+        },
+        "past_care": {
+          "title": "Record earlier care",
+          "description": "For care done earlier, e.g. a repotting a few days ago. A repotting makes the pot learn anew from that moment, so give its real date and time.",
+          "data": {
+            "event_type": "What was done",
+            "at": "When",
+            "note": "Note"
+          },
+          "data_description": {
+            "note": "Optional. For *Other*: what was done."
+          }
         }
       },
       "error": {
         "sensor_in_use": "This soil sensor is already used by {plant}. Choose another sensor or allow sharing.",
         "invalid_value": "This value breaks a safety rule (allowed range or minimum gap).",
         "floor_above_threshold": "Must not be higher than the check-the-soil level.",
-        "custom_incomplete": "Give the own task both a name and an interval."
+        "custom_incomplete": "Give the own task both a name and an interval.",
+        "invalid_time": "This date and time could not be read.",
+        "event_in_future": "The time cannot be in the future."
       },
       "abort": {
-        "reconfigure_successful": "Saved."
+        "reconfigure_successful": "Saved.",
+        "event_recorded": "Recorded ({when}).",
+        "not_loaded": "Soil Mate is not running. Try again after it has started."
       }
     }
   },
