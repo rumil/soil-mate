@@ -292,7 +292,8 @@ class SoilMoistureSensor(PlantEntity, SensorEntity):
     """The pot's soil reading on the plant's own device (D-061).
 
     No state class: the soil sensor's own entity already keeps the statistics. A new state only
-    when the reading moved by more than a point, so a flickering sensor stays cheap to record.
+    when the reading moved by more than a point, so a flickering sensor stays cheap to record,
+    or when a live reading replaces an hourly level from history (D-067). Rounded to 0.1.
     """
 
     _attr_device_class = SensorDeviceClass.MOISTURE
@@ -302,13 +303,20 @@ class SoilMoistureSensor(PlantEntity, SensorEntity):
     def __init__(self, coordinator: PlantCoordinator) -> None:
         super().__init__(coordinator, "soil_moisture")
         self._value: float | None = None
+        self._from_history = False
         self._publish()
 
     def _publish(self) -> None:
         data = self.coordinator.data
-        value = data.moisture if data else None
-        if value is None or self._value is None or abs(value - self._value) >= MOISTURE_STEP:
-            self._value = value
+        value = round(data.moisture, 1) if data and data.moisture is not None else None
+        from_history = data is not None and data.freshness == "history"
+        if (
+            value is None
+            or self._value is None
+            or (self._from_history and not from_history)
+            or abs(value - self._value) >= MOISTURE_STEP
+        ):
+            self._value, self._from_history = value, from_history
 
     @callback
     def _handle_coordinator_update(self) -> None:
