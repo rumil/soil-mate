@@ -289,27 +289,27 @@ actions:
               actions: "{{ repeat.item.actions }}"
 ```
 
-## Notifications
+## Notifications and blueprints
 
-Soil Mate does not send notifications itself; it exposes events and entities, and the logic of when
-to notify lives in automations. The blueprint
-[`plant_care_notifications.yaml`](blueprints/automation/soil_mate/plant_care_notifications.yaml)
-covers the usual case:
+Soil Mate does not send notifications itself; it exposes events, entities and actions, and the
+logic of when to notify lives in your automations. Four blueprints are small examples of using
+them; copy and change them as you like:
 
-- today's tasks in one push to the person who comes home (their phone is found from the person's
-  device trackers), and at a morning and an evening time to everyone at home; never during quiet
-  hours; plants can be left out;
-- a push when a new task appears while someone is home (can be turned off); urgent tasks such as
-  "water now" are always sent;
-- buttons on the push, named by their effect like on the cards: *Watered*, *Fertilized*,
-  *Checked* and so on, *Dry, watered* / *Still moist* for plants without a sensor. Labels follow the
-  language of task texts. Soil Mate handles the buttons itself, so the care is recorded with the
-  person who tapped;
-- anomalies once when they start; critical ones can go through your own alert script (called with
-  `title`, `message`, `notification_id` and `targets`).
+| Blueprint | Uses | Does |
+|---|---|---|
+| [New task](blueprints/automation/soil_mate/new_task_notification.yaml) | `soil_mate_task_due` event, `get_status` | a push for each new task with its buttons; optionally only some plants, only urgent tasks, only when someone is home, quiet hours |
+| [Today's tasks](blueprints/automation/soil_mate/daily_task_list.yaml) | `get_status` | at a set time, one push with today's tasks and their buttons |
+| [Anomaly](blueprints/automation/soil_mate/anomaly_notification.yaml) | `soil_mate_anomaly` event | the anomaly's title and message to phones or to your own script |
+| [Plant actions](blueprints/automation/soil_mate/plant_actions.yaml) | *Needs attention* entity, `soil_mate_event_recorded` event | your own actions when a plant starts or stops needing attention, or when care is recorded |
 
-Import it with *Settings → Automations & scenes → Blueprints → Import blueprint* and the file's
-GitHub URL. An example dashboard is in [docs/dashboard.md](docs/dashboard.md).
+The buttons on a push are named by their effect like on the cards: *Watered*, *Fertilized*,
+*Checked* and so on, *Dry, watered* / *Still moist* for plants without a sensor. Texts and labels
+follow the language of task texts. Soil Mate handles the buttons itself, so the care is recorded
+with the person who tapped.
+
+Import a blueprint with *Settings → Automations & scenes → Blueprints → Import blueprint* and the
+file's GitHub URL. The blueprint of 0.7 (`plant_care_notifications.yaml`) is no longer in the
+repository; an imported copy keeps working.
 
 ## Actions
 

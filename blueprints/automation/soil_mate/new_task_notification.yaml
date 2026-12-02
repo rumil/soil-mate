@@ -1,0 +1,107 @@
+blueprint:
+  name: Soil Mate - notify about a new task
+  description: >-
+    Example of the `soil_mate_task_due` event: when Soil Mate has a new task, send it to phones
+    with its buttons (Watered, Checked, ...). Soil Mate handles the buttons itself and records who
+    tapped. The texts come from `soil_mate.get_status`, in the language of task texts.
+  domain: automation
+  author: Soil Mate
+  source_url: https://github.com/rumil/soil-mate/blob/main/blueprints/automation/soil_mate/new_task_notification.yaml
+  homeassistant:
+    min_version: "2026.11.0"
+  input:
+    devices:
+      name: Phones
+      description: Mobile app devices that get the push.
+      selector:
+        device:
+          filter:
+            integration: mobile_app
+          multiple: true
+    plants:
+      name: Plants
+      description: Only tasks of these plants. Leave empty for all plants.
+      default: []
+      selector:
+        device:
+          filter:
+            integration: soil_mate
+          multiple: true
+    only_urgent:
+      name: Only urgent tasks
+      description: Only watering tasks and critical ones.
+      default: false
+      selector:
+        boolean: {}
+    people:
+      name: Only when one of them is home
+      description: Leave empty to send regardless of who is home.
+      default: []
+      selector:
+        entity:
+          filter:
+            domain: person
+          multiple: true
+    quiet_start:
+      name: Quiet hours start
+      description: Nothing is sent between start and end. Same time for both means no quiet hours.
+      default: "00:00:00"
+      selector:
+        time: {}
+    quiet_end:
+      name: Quiet hours end
+      default: "00:00:00"
+      selector:
+        time: {}
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: soil_mate_task_due
+
+variables:
+  devices: !input devices
+  plants: !input plants
+  only_urgent: !input only_urgent
+  people: !input people
+  quiet_start: !input quiet_start
+  quiet_end: !input quiet_end
+  plant_names: "{{ plants | map('device_attr', 'name') | list }}"
+  quiet: >-
+    {% set t = now().strftime('%H:%M:%S') %}
+    {% if quiet_start == quiet_end %}{{ false }}
+    {% elif quiet_start < quiet_end %}{{ quiet_start <= t < quiet_end }}
+    {% else %}{{ t >= quiet_start or t < quiet_end }}{% endif %}
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set data = trigger.event.data %}
+      {{ not quiet
+         and (plant_names | count == 0 or data.plants | select('in', plant_names) | list | count > 0)
+         and (not only_urgent or data.severity == 'critical' or data.task_type == 'water')
+         and (people | count == 0 or people | select('is_state', 'home') | list | count > 0) }}
+
+actions:
+  - action: soil_mate.get_status
+    response_variable: status
+  - variables:
+      task: >-
+        {{ status.tasks | selectattr('key', 'eq', trigger.event.data.task_key) | first | default(none) }}
+  - condition: template  # already done or no longer needed
+    value_template: "{{ task is not none }}"
+  - repeat:
+      for_each: >-
+        {{ devices | map('device_attr', 'name') | map('slugify')
+           | map('regex_replace', '^', 'mobile_app_') | list }}
+      sequence:
+        - action: "notify.{{ repeat.item }}"
+          continue_on_error: true
+          data:
+            title: "{{ task.summary }}"
+            message: "{{ task.why or task.summary }}"
+            data:
+              tag: "soil_mate_{{ task.key }}"
+              actions: "{{ task.actions }}"
