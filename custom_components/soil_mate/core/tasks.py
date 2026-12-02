@@ -127,6 +127,16 @@ def is_visible(candidate: TaskCandidate, state: TaskState | None, today: date) -
     return True
 
 
+# At the same severity, watering comes first, then checking the soil, then the sensor (D-068).
+KIND_ORDER: Final = (TaskType.WATER, TaskType.CHECK_SOIL, TaskType.CHECK_SENSOR)
+
+
+def task_order(task: TaskCandidate) -> tuple[int, int, date, str]:
+    """Most urgent first; then by kind of action; then the oldest; then stable by key."""
+    kind = KIND_ORDER.index(task.task_type) if task.task_type in KIND_ORDER else len(KIND_ORDER)
+    return (-task.severity, kind, task.due, task.key)
+
+
 def visible(
     candidates: Iterable[TaskCandidate], states: Mapping[str, TaskState], today: date
 ) -> list[TaskCandidate]:
@@ -137,7 +147,7 @@ def visible(
         if kept is None or candidate.severity > kept.severity:
             unique[candidate.key] = candidate
     shown = [c for c in unique.values() if is_visible(c, states.get(c.key), today)]
-    return sorted(shown, key=lambda c: (c.due, -c.severity, c.key))
+    return sorted(shown, key=task_order)
 
 
 def complete(

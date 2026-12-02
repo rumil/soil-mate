@@ -272,3 +272,37 @@ async def test_no_false_sensor_alarm_while_sensors_restore_after_restart(
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(entity(hass, entry, "sensor:status")).state == "check_sensor"
+
+
+async def test_soil_moisture_entity_is_rounded_and_the_live_reading_wins(
+    recorder_mock: Recorder,
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Seen after installing v0.7.0: the entity kept an hourly mean such as 30.0108 from the
+    startup, because the live reading (30) differed from it by less than the publish step."""
+    freezer.move_to("2026-10-11 00:30:00+00:00")
+    probe = make_sensor("a1", moisture="unavailable")
+    hours = await import_curve(hass, probe.entities["moisture"], Scenario(seed=1, days=40))
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    moisture_id = entity(hass, entry, "sensor:soil_moisture")
+    standing_in = hass.states.get(moisture_id).state
+    assert standing_in == str(round(float(standing_in), 1))  # no long fractions
+    live = round(hours[-1].mean)
+    hass.states.async_set(
+        probe.entities["moisture"],
+        str(live),
+        {"device_class": "moisture", "unit_of_measurement": "%"},
+    )
+    freezer.tick(timedelta(seconds=120))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(moisture_id).state == f"{live:.1f}"

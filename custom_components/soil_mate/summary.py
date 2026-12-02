@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .core.tasks import TaskType
+from .core.tasks import TaskType, task_order
 from .knowledge.library import fold
 from .manager import SoilMateManager
 from .overview import STATUS_ACTIONS
@@ -56,7 +56,7 @@ def summary_lines(
     plants = manager.plants()
     grouped: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
     busy: set[str] = set()
-    tasks = sorted(manager.visible_tasks(), key=lambda t: (-t.severity, t.due, t.key))
+    tasks = sorted(manager.visible_tasks(), key=task_order)
     for task in tasks:
         if task.due > today:
             continue

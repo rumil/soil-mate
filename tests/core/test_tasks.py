@@ -63,7 +63,12 @@ def test_sorting() -> None:
         TODAY + timedelta(days=1),
         Severity.CRITICAL,
     )
-    assert visible([later, cand()], {}, TODAY) == [cand(), later]
+    # Most urgent first, even when due later (D-068); at the same severity, watering first.
+    assert visible([cand(), later], {}, TODAY) == [later, cand()]
+    water = TaskCandidate(
+        task_key("p3", TaskType.WATER, "y"), "p3", TaskType.WATER, TODAY, cand().severity
+    )
+    assert visible([cand(), water], {}, TODAY) == [water, cand()]
 
 
 def test_touch_and_prune() -> None:
