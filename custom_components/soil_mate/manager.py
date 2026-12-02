@@ -467,7 +467,7 @@ class SoilMateManager:
             for c in self.all_candidates()
             if tk.is_visible(c, self.store.plant(c.plant_id).tasks.get(c.key), day)
         ]
-        return sorted(shown, key=lambda c: (c.due, -c.severity, c.key))
+        return sorted(shown, key=tk.task_order)  # same order everywhere (D-068)
 
     def all_candidates(self) -> list[tk.TaskCandidate]:
         """Every plant's task candidates, with shared causes merged (one dry-air task per room)."""

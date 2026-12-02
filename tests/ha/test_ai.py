@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date, timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -12,12 +13,13 @@ from homeassistant.components.ai_task import GenDataTaskResult
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.soil_mate.ai import check_generated
 from custom_components.soil_mate.const import DOMAIN
-from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType
-from custom_components.soil_mate.summary import Line, checked_sentences, task_order
+from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType, task_order
+from custom_components.soil_mate.summary import Line, checked_sentences, summary_lines, summary_text
 
 from .conftest import FakeSensor, plant_subentry
 from .test_plants import setup
@@ -245,3 +247,29 @@ def test_summary_puts_watering_first_at_the_same_severity() -> None:
         TaskType.CHECK_SOIL,
         TaskType.ROTATE,
     ]
+
+
+def test_summary_text_lists_watering_before_soil_checks(hass: HomeAssistant) -> None:
+    today = dt_util.now().date()
+    check = TaskCandidate(
+        "plant:a:check_soil:x",
+        "a",
+        TaskType.CHECK_SOIL,
+        today - timedelta(days=2),
+        Severity.WARNING,
+    )
+    water = TaskCandidate("plant:b:water:x", "b", TaskType.WATER, today, Severity.WARNING)
+    manager = SimpleNamespace(
+        visible_tasks=lambda: [check, water],
+        plants=lambda: {
+            "a": SimpleNamespace(name="Fig", custom_name=None),
+            "b": SimpleNamespace(name="Lily", custom_name=None),
+        },
+        coordinators={},
+    )
+    labels = {
+        "component.soil_mate.selector.task_type.options.water": "Water",
+        "component.soil_mate.selector.task_type.options.check_soil": "Check the soil",
+    }
+    lines = summary_lines(hass, manager, labels, "en")  # type: ignore[arg-type]
+    assert summary_text(lines) == "Water: Lily. Check the soil: Fig."

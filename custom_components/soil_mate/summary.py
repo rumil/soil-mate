@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .core.tasks import TaskCandidate, TaskType
+from .core.tasks import TaskType, task_order
 from .knowledge.library import fold
 from .manager import SoilMateManager
 from .overview import STATUS_ACTIONS
@@ -36,16 +36,6 @@ class Line:
     @property
     def text(self) -> str:
         return f"{self.label}: {', '.join(self.items)}." if self.items else f"{self.label}."
-
-
-# At the same severity, watering comes first, then checking the soil, then the sensor (D-068).
-KIND_ORDER = (TaskType.WATER, TaskType.CHECK_SOIL, TaskType.CHECK_SENSOR)
-
-
-def task_order(task: TaskCandidate) -> tuple[int, int, date, str]:
-    """Most urgent first; then by kind of action; then the oldest; then stable by key."""
-    kind = KIND_ORDER.index(task.task_type) if task.task_type in KIND_ORDER else len(KIND_ORDER)
-    return (-task.severity, kind, task.due, task.key)
 
 
 def _label(labels: dict[str, str], key: str, fallback: str) -> str:
