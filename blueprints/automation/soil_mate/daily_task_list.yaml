@@ -59,7 +59,6 @@ variables:
   plants: !input plants
   people: !input people
   title: !input title
-  plant_names: "{{ plants | map('device_attr', 'name') | list }}"
 
 conditions:
   - condition: template
@@ -74,7 +73,7 @@ actions:
       tasks: >-
         {% set ns = namespace(t=[]) %}
         {% for task in status.tasks if task.due <= today %}
-          {% if plant_names | count == 0 or task.plants | select('in', plant_names) | list | count > 0 %}
+          {% if plants | count == 0 or task.device_ids | select('in', plants) | list | count > 0 %}
             {% set ns.t = ns.t + [task] %}
           {% endif %}
         {% endfor %}

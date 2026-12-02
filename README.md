@@ -189,8 +189,8 @@ The sensor itself is not judged: a silent sensor, a low battery or a moved senso
 A sudden sustained drop of the reading still restarts the pot's calibration (attribute `last_reset`
 of *Watering threshold*).
 
-For automations: the bus events `soil_mate_anomaly` (plant, anomaly, severity, details),
-`soil_mate_task_due` (task type, due date, plants) and `soil_mate_event_recorded`, and the event
+For automations: the bus events `soil_mate_anomaly` (plant and its device, anomaly, severity,
+details), `soil_mate_task_due` (task type, due date, plants and their devices) and `soil_mate_event_recorded`, and the event
 entity *Soil Mate Activity* (`task_due`, `anomaly`, `care_event`) that carries the same data.
 
 ## Species photos

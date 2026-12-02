@@ -245,6 +245,15 @@ class SoilMateManager:
             if found and self.gbif_key(self.plant(plant_id)) in found:
                 coordinator.async_recompute()
 
+    def device_ids(self, plant_ids: list[str]) -> list[str]:
+        """The plants' device ids (for automations filtering by device, D-082)."""
+        registry = dr.async_get(self.hass)
+        found = (
+            registry.async_get_device_by_identifier((DOMAIN, p), self.entry.entry_id)
+            for p in plant_ids
+        )
+        return [device.id for device in found if device is not None]
+
     def plant_id_from_device(self, device_id: str) -> str:
         device = dr.async_get(self.hass).async_get(device_id)
         if device is not None:
@@ -539,7 +548,7 @@ class SoilMateManager:
             return False
         if action == "done":
             self.async_complete_task(key, user_id, source)
-        elif action in ("dry", "moist"):
+        elif action in ("dry", "moist") and "estimated_check" in candidate.reasons:
             answer = CheckAnswer.DRY if action == "dry" else CheckAnswer.MOIST
             self.async_record_check(candidate.plant_id, answer, source=source, user_id=user_id)
         else:
@@ -637,6 +646,7 @@ class SoilMateManager:
                     "severity": task.severity.name.lower(),
                     "due": task.due.isoformat(),
                     "plant_ids": members,
+                    "device_ids": self.device_ids(members),
                     "plants": [names[m].name for m in members if m in names],
                 },
             )
@@ -672,6 +682,7 @@ class SoilMateManager:
                 EVENT_ANOMALY,
                 {
                     "plant_id": plant_id,
+                    "device_id": next(iter(self.device_ids([plant_id])), None),
                     "plant": name,
                     "anomaly": anomaly.kind.value,
                     "severity": anomaly.severity.value,

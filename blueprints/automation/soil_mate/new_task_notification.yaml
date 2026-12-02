@@ -68,7 +68,6 @@ variables:
   people: !input people
   quiet_start: !input quiet_start
   quiet_end: !input quiet_end
-  plant_names: "{{ plants | map('device_attr', 'name') | list }}"
   quiet: >-
     {% set t = now().strftime('%H:%M:%S') %}
     {% if quiet_start == quiet_end %}{{ false }}
@@ -80,7 +79,7 @@ conditions:
     value_template: >-
       {% set data = trigger.event.data %}
       {{ not quiet
-         and (plant_names | count == 0 or data.plants | select('in', plant_names) | list | count > 0)
+         and (plants | count == 0 or data.device_ids | select('in', plants) | list | count > 0)
          and (not only_urgent or data.severity == 'critical' or data.task_type == 'water')
          and (people | count == 0 or people | select('is_state', 'home') | list | count > 0) }}
 

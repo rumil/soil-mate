@@ -74,6 +74,16 @@ async def test_notification_buttons_record_who_tapped(
     )
     await setup(hass, entry)
     (item,) = await open_tasks(hass)
+    # Review: "dry" / "moist" answer only a soil check of a plant without a sensor.
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": f"SOIL_MATE_DRY::{item['key']}"},
+        context=Context(user_id="phone-user"),
+    )
+    await hass.async_block_till_done()
+    manager = entry.runtime_data.manager
+    assert ev.last(manager.events("p1"), ev.EventType.WATERING) is None
+    assert manager.checks("p1") == [] and len(await open_tasks(hass)) == 1
     hass.bus.async_fire(
         "mobile_app_notification_action",
         {"action": f"SOIL_MATE_DONE::{item['key']}"},
@@ -112,6 +122,7 @@ async def test_get_status_lists_tasks_with_ready_buttons(
     (task,) = response["tasks"]  # type: ignore[index]
     assert task["summary"] == "Sprawdź ziemię palcem: Lily"
     assert task["plants"] == ["Lily"] and task["severity"] == "warning"
+    assert task["device_ids"] == entry.runtime_data.manager.device_ids(["p1"]) != []
     assert task["since"].startswith("2026-11-30") and task["due"] == "2026-11-30"
     assert task["actions"] == [
         {
@@ -186,19 +197,24 @@ async def test_new_task_blueprint_pushes_the_task_with_its_buttons(
     await _lily(hass, make_sensor, make_entry)
     anna, sent = await _phone(hass, "anna")
     bob, urgent_only = await _phone(hass, "bob")
+    carl, lily_only = await _phone(hass, "carl")
+    dave, other_only = await _phone(hass, "dave")
+    (task,) = await open_tasks(hass)
+    (lily,) = task["device_ids"]
     await automations(
         ("new_task_notification.yaml", {"devices": [anna]}),
         ("new_task_notification.yaml", {"devices": [bob], "only_urgent": True}),
+        ("new_task_notification.yaml", {"devices": [carl], "plants": [lily]}),
+        ("new_task_notification.yaml", {"devices": [dave], "plants": [anna]}),  # not a plant
     )
-    (task,) = await open_tasks(hass)
-    due = {"task_key": task["key"], "plants": ["Lily"], "severity": "warning"}
+    due = {"task_key": task["key"], "device_ids": [lily], "plants": ["Lily"], "severity": "warning"}
     hass.bus.async_fire("soil_mate_task_due", due | {"task_type": "check_soil"})
     await hass.async_block_till_done()
     (push,) = sent
     assert push.data["title"] == "Check the soil with a finger: Lily"
     assert push.data["message"] == task["why"]
     assert [a["title"] for a in push.data["data"]["actions"]] == ["Checked: Lily"]
-    assert urgent_only == []
+    assert urgent_only == [] and len(lily_only) == 1 and other_only == []
     # A task that is already gone sends nothing.
     hass.bus.async_fire("soil_mate_task_due", due | {"task_key": "gone", "task_type": "water"})
     await hass.async_block_till_done()
@@ -236,15 +252,18 @@ async def test_anomaly_blueprint_uses_the_phone_or_a_script(
     make_entry: Callable[..., MockConfigEntry],
     automations: Callable[..., Any],
 ) -> None:
-    await _lily(hass, make_sensor, make_entry, moisture="40")
+    entry = await _lily(hass, make_sensor, make_entry, moisture="40")
     anna, sent = await _phone(hass, "anna")
     scripted = async_mock_service(hass, "script", "alert")
+    (lily,) = entry.runtime_data.manager.device_ids(["p1"])
     await automations(
         ("anomaly_notification.yaml", {"devices": [anna], "kinds": ["wet_too_long"]}),
-        ("anomaly_notification.yaml", {"script": "script.alert"}),
+        ("anomaly_notification.yaml", {"script": "script.alert", "plants": [lily]}),
+        ("anomaly_notification.yaml", {"script": "script.alert", "plants": [anna]}),
     )
     anomaly = {
         "plant_id": "p1",
+        "device_id": lily,
         "plant": "Lily",
         "anomaly": "wet_too_long",
         "severity": "warning",

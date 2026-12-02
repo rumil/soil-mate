@@ -157,3 +157,86 @@ describe("plant card", () => {
     expect(textOf(root)).toContain("Soil Mate nie jest skonfigurowany.");
   });
 });
+
+describe("review fixes", () => {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it("does not claim a button was saved when the call fails or the task was gone", async () => {
+    const { card, root, callWS } = await mount("soil-mate-tasks-card", {});
+    callWS.mockRejectedValueOnce(new Error("connection lost"));
+    (root.querySelector(".btn.primary") as HTMLButtonElement).click();
+    await tick();
+    await card.updateComplete;
+    expect(textOf(root)).toContain("Nie zapisano: Monstera. Spróbuj ponownie.");
+    expect(textOf(root)).not.toContain("Zapisano: Podlane");
+
+    callWS.mockResolvedValueOnce({ done: false });
+    await new Promise((r) => setTimeout(r, 2100));
+    await card.updateComplete;
+    (root.querySelector(".btn.primary") as HTMLButtonElement).click();
+    await tick();
+    await card.updateComplete;
+    expect(textOf(root)).toContain("Już zrobione: Monstera");
+  }, 10000);
+
+  it("subscribes again after a failed subscription and after a reconnect", async () => {
+    vi.useFakeTimers();
+    try {
+      const ready = new Set<() => void>();
+      let calls = 0;
+      const received: CardData[] = [];
+      const hass = {
+        language: "pl",
+        locale: { language: "pl" },
+        states: {},
+        connection: {
+          subscribeMessage: async (callback: (message: never) => void) => {
+            calls += 1;
+            if (calls === 1) throw new Error("unknown_command");
+            callback(structuredClone(fixture) as never);
+            return async () => undefined;
+          },
+          addEventListener: (_event: string, listener: () => void) => ready.add(listener),
+          removeEventListener: (_event: string, listener: () => void) => ready.delete(listener),
+        },
+        callWS: async () => ({}),
+      } as unknown as Hass;
+      const { subscribe } = await import("../src/store");
+      const stop = subscribe(hass, (data) => received.push(data));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(received).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(calls).toBe(2);
+      expect(received).toHaveLength(1);
+      for (const listener of ready) listener();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toBe(3);
+      stop();
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(ready.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("follows a change of the user's language", async () => {
+    const { card } = await mount("soil-mate-tasks-card", {});
+    const languages: unknown[] = [];
+    const hass = {
+      ...card.hass,
+      language: "en",
+      locale: { language: "en" },
+      connection: {
+        subscribeMessage: async (callback: (message: never) => void, message: Record<string, unknown>) => {
+          languages.push(message.language);
+          callback(structuredClone(fixture) as never);
+          return async () => undefined;
+        },
+      },
+    } as Hass;
+    card.hass = hass;
+    await card.updateComplete;
+    await tick();
+    expect(languages).toEqual(["en"]);
+  });
+});

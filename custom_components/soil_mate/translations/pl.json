@@ -501,6 +501,8 @@
         "nothing_coming": "Na te dni nic nie zaplanowano.",
         "details": "Szczegóły",
         "saved": "Zapisano: {button}, {target}",
+        "not_saved": "Nie zapisano: {target}. Spróbuj ponownie.",
+        "already_done": "Już zrobione: {target}",
         "tasks_one": "{count} zadanie",
         "tasks_few": "{count} zadania",
         "tasks_many": "{count} zadań",

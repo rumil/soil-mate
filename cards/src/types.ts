@@ -88,7 +88,13 @@ export interface Hass {
   locale?: { language: string };
   states: Record<string, HassEntity>;
   connection: {
-    subscribeMessage<T>(callback: (message: T) => void, message: Record<string, unknown>): Promise<() => Promise<void>>;
+    subscribeMessage<T>(
+      callback: (message: T) => void,
+      message: Record<string, unknown>,
+      options?: { resubscribe?: boolean },
+    ): Promise<() => Promise<void>>;
+    addEventListener?(event: "ready", listener: () => void): void;
+    removeEventListener?(event: "ready", listener: () => void): void;
   };
   callWS<T>(message: Record<string, unknown>): Promise<T>;
 }

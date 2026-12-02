@@ -3,12 +3,14 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 
 import { taskIcon, text } from "./logic";
-import { pressButton, subscribe } from "./store";
+import { cardLanguage, pressButton, subscribe } from "./store";
 import type { Button, CardData, Hass, TaskData } from "./types";
 
 export const SAVED_FOR_MS = 2000;
 
 interface Saved {
+  /** ``saved`` while the call runs and after it worked; ``gone`` when the task was done already. */
+  outcome: "saved" | "gone" | "failed";
   label: string;
   target: string;
 }
@@ -29,6 +31,7 @@ export abstract class SoilMateElement<C extends object> extends LitElement {
   protected _open = new Set<string>();
   protected _saved = new Map<string, Saved>();
   private _stop?: () => void;
+  private _language?: string;
   // Tasks as last shown, so a pressed task keeps its place while "Saved" shows.
   private _shown: TaskData[] = [];
 
@@ -48,11 +51,17 @@ export abstract class SoilMateElement<C extends object> extends LitElement {
   }
 
   protected override updated(changed: Map<string, unknown>): void {
-    if (changed.has("hass")) this._listen();
+    if (!changed.has("hass") || !this.hass) return;
+    if (this._stop && cardLanguage(this.hass) !== this._language) {
+      this._stop(); // the user changed their language: the cards' words follow
+      this._stop = undefined;
+    }
+    this._listen();
   }
 
   private _listen(): void {
     if (this._stop || !this.hass || !this.isConnected) return;
+    this._language = cardLanguage(this.hass);
     this._stop = subscribe(this.hass, (data) => {
       this._data = data;
     });
@@ -84,9 +93,12 @@ export abstract class SoilMateElement<C extends object> extends LitElement {
     const data = this._data!;
     const saved = this._saved.get(task.key);
     if (saved) {
-      return html`<div class="task saved">
-        <ha-icon icon="mdi:check"></ha-icon>
-        <span>${text(data, "saved", { button: saved.label, target: saved.target })}</span>
+      return html`<div class="task saved ${saved.outcome}">
+        <ha-icon icon=${saved.outcome === "failed" ? "mdi:alert-circle-outline" : "mdi:check"}></ha-icon>
+        <span>${text(data, saved.outcome === "saved" ? "saved" : saved.outcome === "gone" ? "already_done" : "not_saved", {
+          button: saved.label,
+          target: saved.target,
+        })}</span>
       </div>`;
     }
     const open = this._open.has(task.key);
@@ -129,11 +141,16 @@ export abstract class SoilMateElement<C extends object> extends LitElement {
 
   private async _press(task: TaskData, button: Button): Promise<void> {
     if (!this.hass) return;
-    const saved = new Map(this._saved);
-    saved.set(task.key, { label: button.label, target: task.target });
-    this._saved = saved;
+    const show = (outcome: Saved["outcome"]) => {
+      const saved = new Map(this._saved);
+      saved.set(task.key, { outcome, label: button.label, target: task.target });
+      this._saved = saved;
+    };
+    show("saved");
     try {
-      await pressButton(this.hass, task.key, button.action);
+      show((await pressButton(this.hass, task.key, button.action)) ? "saved" : "gone");
+    } catch {
+      show("failed"); // nothing was recorded: the task comes back with its buttons
     } finally {
       setTimeout(() => {
         const next = new Map(this._saved);
@@ -201,6 +218,9 @@ export const cardStyles = css`
     gap: 8px;
     color: var(--sm-ok);
     font-weight: 500;
+  }
+  .task.saved.failed {
+    color: var(--sm-critical);
   }
   .icon {
     width: 36px;

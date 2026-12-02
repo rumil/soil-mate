@@ -66,6 +66,8 @@ async def test_anomaly_task_event_entity_and_once_only(
     assert [e.data["anomaly"] for e in anomalies] == ["wet_too_long"]
     assert anomalies[0].data["severity"] == "warning" and anomalies[0].data["plant"] == "Lily"
     assert [e.data["task_type"] for e in due] == ["check_soil"]
+    devices = entry.runtime_data.manager.device_ids(["p1"])
+    assert due[0].data["device_ids"] == devices and anomalies[0].data["device_id"] == devices[0]
     activity = next(s for s in hass.states.async_all("event"))
     assert activity.attributes["event_type"] in ("task_due", "anomaly")
 

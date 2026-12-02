@@ -248,6 +248,7 @@ def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any
         "due": task.due.isoformat(),
         "since": task.started.isoformat() if task.started else None,
         "plant_ids": members,
+        "device_ids": manager.device_ids(members),
         "plants": [names[m].name for m in members if m in names],
         "actions": actions,
     }

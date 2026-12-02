@@ -259,7 +259,9 @@ def _plant(
         "status_entity": registry.async_get_entity_id("sensor", DOMAIN, f"{plant.plant_id}_status"),
         "has_sensor": Role.SOIL_MOISTURE in plant.sensors,
         "moisture": round(snap.moisture) if snap.moisture is not None else None,
-        "threshold": round(result.check_soil_below) if result.check_soil_below else None,
+        "threshold": round(result.check_soil_below)
+        if result.check_soil_below is not None
+        else None,
         "threshold_kind": result.threshold_kind.value if result.threshold_kind else None,
         "next": {
             "kind": "check" if target == TaskType.CHECK_SOIL.value else "water",
@@ -331,8 +333,18 @@ def _upcoming(
     area_name: Any,
     today: date,
 ) -> list[dict[str, Any]]:
-    """Forecast waterings or checks and routines due after today, within ``UPCOMING_DAYS``."""
+    """Forecast waterings or checks and routines to come, within ``UPCOMING_DAYS``.
+
+    Routines due today are tasks already. A forecast for later today is not a task until the soil
+    gets there, so it shows here as long as the plant has no watering or soil-check task.
+    """
     horizon = today + timedelta(days=UPCOMING_DAYS)
+    soil_tasks = {
+        m
+        for t in manager.visible_tasks(today)
+        if t.task_type in (TaskType.WATER, TaskType.CHECK_SOIL)
+        for m in ([m for m, _ in t.members] or [t.plant_id])
+    }
     items: list[dict[str, Any]] = []
     for plant_id, coordinator in manager.coordinators.items():
         snap = coordinator.data
@@ -342,13 +354,17 @@ def _upcoming(
         forecast = snap.result.forecast
         if forecast is not None:
             target = snap.pot.forecast_target.value if snap.pot.forecast_target else "water"
-            day = dt_util.as_local(forecast.due).date()
-            due.append((day, _future(plant_id, TaskType(target), day, "forecast")))
+            day = max(dt_util.as_local(forecast.due).date(), today)
+            if not (day == today and plant_id in soil_tasks):
+                due.append((day, _future(plant_id, TaskType(target), day, "forecast")))
         for item in snap.scheduled:
-            due.append((item.due, _future(plant_id, item.routine.task_type, item.due, "routine")))
+            if item.due > today:
+                due.append(
+                    (item.due, _future(plant_id, item.routine.task_type, item.due, "routine"))
+                )
         for day, task in due:
-            if not today < day <= horizon:
-                continue  # today's need is a task already
+            if day > horizon:
+                continue
             area_id = _area(devices, plant_id)
             items.append(
                 {

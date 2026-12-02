@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -17,6 +18,8 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.typing import ClientSessionGenerator, WebSocketGenerator
 
+from custom_components.soil_mate.cards import _upcoming
+from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType
 from custom_components.soil_mate.texts import period_text, plural_form
 
 from .conftest import FakeSensor, plant_subentry
@@ -194,3 +197,27 @@ def test_every_text_the_cards_use_is_translated() -> None:
     used |= {f"threshold_{k}" for k in ("learned", "manual", "fallback")}
     used |= {"tasks_one", "tasks_few", "tasks_many"}
     assert used <= known, used - known
+
+
+def test_a_watering_expected_later_today_is_upcoming_until_it_is_a_task() -> None:
+    """Review: a forecast due later today was neither a task nor on the upcoming card."""
+    today = date(2026, 11, 30)
+    snap = SimpleNamespace(
+        plant=SimpleNamespace(archived=False),
+        result=SimpleNamespace(
+            forecast=SimpleNamespace(due=datetime(2026, 11, 30, 18, tzinfo=UTC))
+        ),
+        pot=SimpleNamespace(forecast_target=None),
+        scheduled=(),
+    )
+    tasks: list[TaskCandidate] = []
+    manager = SimpleNamespace(
+        coordinators={"p1": SimpleNamespace(data=snap)},
+        plants=lambda: {"p1": SimpleNamespace(name="Monstera", custom_name=None)},
+        visible_tasks=lambda day=None: tasks,
+    )
+    labels: dict[str, str] = {}
+    (item,) = _upcoming(manager, labels, {}, lambda _: None, today)  # type: ignore[arg-type]
+    assert item["date"] == "2026-11-30" and item["type"] == "water"
+    tasks.append(TaskCandidate("plant:p1:water:x", "p1", TaskType.WATER, today, Severity.CRITICAL))
+    assert _upcoming(manager, labels, {}, lambda _: None, today) == []  # type: ignore[arg-type]

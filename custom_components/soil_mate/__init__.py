@@ -112,6 +112,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     await manager.photos.async_load()
     manager.async_sync_plants(dt_util.utcnow())
 
+    # Devices get their area before their entities exist, so entity IDs are generated the same
+    # way for every entity of a plant (HA builds them from area + device + entity name; D-044).
+    # They also exist before the first refresh, whose events carry the plants' device ids.
+    _async_sync_devices(hass, entry, manager)
     for plant_id in manager.plants():
         coordinator = PlantCoordinator(hass, manager, plant_id)
         await coordinator.async_config_entry_first_refresh()
@@ -119,9 +123,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
         manager.coordinators[plant_id] = coordinator
 
     entry.runtime_data = SoilMateData(manager)
-    # Devices get their area before their entities exist, so entity IDs are generated the same
-    # way for every entity of a plant (HA builds them from area + device + entity name; D-044).
-    _async_sync_devices(hass, entry, manager)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     manager.async_coordinator_updated()  # announce tasks already due at startup (once each)
     from . import llm_api  # noqa: PLC0415 (platform-style module; avoids an import cycle)

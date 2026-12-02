@@ -62,14 +62,13 @@ variables:
   kinds: !input kinds
   plants: !input plants
   script: !input script
-  plant_names: "{{ plants | map('device_attr', 'name') | list }}"
   data: "{{ trigger.event.data }}"
   notification_id: "soil_mate_{{ data.anomaly }}_{{ data.plant_id }}"
 
 conditions:
   - condition: template
     value_template: >-
-      {{ data.anomaly in kinds and (plant_names | count == 0 or data.plant in plant_names) }}
+      {{ data.anomaly in kinds and (plants | count == 0 or data.device_id in plants) }}
 
 actions:
   - if:

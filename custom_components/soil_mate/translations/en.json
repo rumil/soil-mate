@@ -501,6 +501,8 @@
         "nothing_coming": "Nothing planned for these days.",
         "details": "Details",
         "saved": "Saved: {button}, {target}",
+        "not_saved": "Not saved: {target}. Try again.",
+        "already_done": "Already done: {target}",
         "tasks_one": "{count} task",
         "tasks_few": "{count} tasks",
         "tasks_many": "{count} tasks",
