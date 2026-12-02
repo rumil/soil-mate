@@ -448,3 +448,31 @@ def test_room_advice_splits_by_humidifier_choice() -> None:
     merged = merge_groups(found)
     assert sorted(t.reasons for t in merged) == [("air_too_dry",), ("air_too_dry", "no_humidifier")]
     assert len({t.key for t in merged}) == 2
+
+
+def test_a_weak_watering_starts_the_task_at_the_new_cycle() -> None:
+    """Seen after installing v0.7.0: a weak watering did not end the old dry spell, so the
+    "check the soil" task of the new cycle was dated two days before the watering."""
+    old_spell = NOW - timedelta(days=2)
+    watered = NOW - timedelta(hours=6)
+    calibrated = {"learned_threshold": 23.0, "cycles": 3, "cycle_start": watered}
+    check = evaluate(inputs(moisture=22.0, dry_since=old_spell, **calibrated)).tasks[0]
+    assert check.reasons == ("low_after_watering",)
+    assert check.started == watered and check.due == watered.date()
+    # A day later still low: "water", dated from the watering, not from the old spell.
+    tomorrow = NOW + timedelta(days=1)
+    later = evaluate(
+        inputs(
+            now=tomorrow,
+            moisture=21.0,
+            moisture_reported_at=tomorrow,
+            dry_since=old_spell,
+            **calibrated,
+        )
+    ).tasks[0]
+    assert later.task_type is TaskType.WATER and later.started == watered
+    # Without a new cycle the old spell still dates the task.
+    same_cycle = {**calibrated, "cycle_start": NOW - timedelta(days=9)}
+    assert evaluate(inputs(moisture=19.0, dry_since=old_spell, **same_cycle)).tasks[0].started == (
+        old_spell
+    )

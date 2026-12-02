@@ -267,7 +267,12 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912, PLR
 
     def soil_task(task_type: TaskType, severity: Severity, reason: str) -> TaskCandidate:
         """Water or check task with the numbers its text shows (reading, level, floor)."""
-        base = task(task_type, occurrence, severity, reason, dry_since)
+        # The need began with the dry spell, but not before the running cycle: a weak watering
+        # may leave the old spell open, and its task must not be dated before the watering.
+        started = dry_since
+        if inputs.calibrated and inputs.cycle_start is not None and dry_since is not None:
+            started = max(dry_since, inputs.cycle_start)
+        base = task(task_type, occurrence, severity, reason, started)
         reasons = (reason, kind.value) if reason == "below_threshold" else (reason,)
         details = (("moisture", moisture), ("threshold", level), ("floor", floor))
         return replace(base, reasons=reasons, details=details)
