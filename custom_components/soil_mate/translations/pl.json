@@ -253,6 +253,15 @@
       },
       "days_to_watering": {
         "name": "Dni do podlewania"
+      },
+      "fertilizer_level": {
+        "name": "Nawóz w ziemi",
+        "state": {
+          "ok": "Wystarczająco",
+          "low": "Kończy się",
+          "empty": "Brak",
+          "unknown": "Nieznany"
+        }
       }
     },
     "binary_sensor": {
@@ -388,7 +397,10 @@
         "air_too_dry_no_humidifier": "Wilgotność powietrza od tygodnia ok. {value}%; ten gatunek potrzebuje co najmniej {limit}%. Bez nawilżacza: odsuń roślinę od kaloryfera i postaw blisko innych roślin; tacka z mokrym keramzytem pod doniczką (doniczka nad wodą) trochę pomaga. Zraszanie nie pomaga: działa kilka minut.",
         "spider_mites": "Suche powietrze sprzyja przędziorkom. Obejrzyj spód liści: szukaj delikatnej pajęczynki i drobnych jasnych plamek. Jeśli je znajdziesz, opłucz roślinę pod prysznicem i odstaw ją od innych.",
         "rinse_leaves": "Opłucz liście letnią wodą pod prysznicem albo przetrzyj je wilgotną ściereczką, także od spodu: usuwa to kurz i przędziorki.",
-        "brush_leaves": "Liście tej rośliny muszą pozostać suche: zmieć kurz miękkim, suchym pędzelkiem."
+        "brush_leaves": "Liście tej rośliny muszą pozostać suche: zmieć kurz miękkim, suchym pędzelkiem.",
+        "with_fertilizer": "Nawóz rozpuść w wodzie do podlewania, w dawce z etykiety.",
+        "fertilize_liquid": "Rozpuść w wodzie w dawce z etykiety i podlej nim wilgotną ziemię, nigdy przesuszoną: najlepiej przy najbliższym podlewaniu.",
+        "fertilize_long_acting": "Wciśnij nowe pałeczki w wilgotną ziemię przy brzegu doniczki, z dala od łodygi (ile sztuk: według etykiety i wielkości doniczki), potem podlej. Działają ok. {interval} dni."
       }
     },
     "pot_material": {
@@ -444,12 +456,16 @@
         "repotted": "Przesadzone",
         "pruned": "Przycięte",
         "rotated": "Obrócone",
-        "checked": "Sprawdzone"
+        "checked": "Sprawdzone",
+        "watered_fed": "Podlane z nawozem",
+        "watered_plain": "Podlane bez nawozu"
       }
     },
     "task_label": {
       "options": {
-        "check_drainage": "Sprawdź odpływ"
+        "check_drainage": "Sprawdź odpływ",
+        "water_with_fertilizer": "Podlej z nawozem",
+        "replace_sticks": "Wymień pałeczki nawozowe"
       }
     },
     "task_why": {
@@ -533,7 +549,13 @@
         "close": "Zamknij",
         "editor_on_click": "Kliknięcie rośliny",
         "on_click_expand": "Pokaż szczegóły pod kafelkiem",
-        "on_click_more_info": "Otwórz okno Home Assistanta"
+        "on_click_more_info": "Otwórz okno Home Assistanta",
+        "fertilizer_left_one": "jeszcze ok. {count} dzień",
+        "fertilizer_left_few": "jeszcze ok. {count} dni",
+        "fertilizer_left_many": "jeszcze ok. {count} dni",
+        "fertilizer_resting": "spoczynek, teraz nie nawozić",
+        "fertilizer_unknown": "brak zapisu nawożenia w Soil Mate",
+        "fertilizer_with_ec": "EC to potwierdza"
       }
     }
   },

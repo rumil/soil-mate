@@ -6,6 +6,7 @@ import {
   byDay,
   countText,
   dayHeading,
+  fertilizerNote,
   filterTasks,
   filterUpcoming,
   matches,
@@ -88,5 +89,23 @@ describe("helpers", () => {
     expect(percent(21, 6, 39)).toBeCloseTo(45.45, 1);
     expect(percent(-5, 0, 10)).toBe(0);
     expect(percent(50, 10, 10)).toBe(0);
+  });
+});
+
+describe("fertilizer", () => {
+  const base = { level: "low", label: "Kończy się", share: 0.3, days_left: 6, resting: false, kind: "liquid", ec: "no_response" } as const;
+
+  it("says how long it lasts and whether EC agrees", () => {
+    expect(fertilizerNote(data, base)).toBe("jeszcze ok. 6 dni");
+    expect(fertilizerNote(data, { ...base, days_left: 1, ec: "used" })).toBe("jeszcze ok. 1 dzień · EC to potwierdza");
+    expect(fertilizerNote(data, { ...base, days_left: 3 })).toBe("jeszcze ok. 3 dni");
+  });
+
+  it("explains resting, used up and unknown", () => {
+    expect(fertilizerNote(data, { ...base, resting: true })).toBe("spoczynek, teraz nie nawozić");
+    expect(fertilizerNote(data, { ...base, level: "empty", days_left: 0 })).toBeNull();
+    expect(fertilizerNote(data, { ...base, level: "unknown", share: null, days_left: null })).toBe(
+      "brak zapisu nawożenia w Soil Mate",
+    );
   });
 });

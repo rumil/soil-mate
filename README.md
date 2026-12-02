@@ -50,6 +50,7 @@ On the Soil Mate entry choose **Add plant**:
 
 Each plant is a device with: `status`, `soil moisture` (the reading, on the plant's own device),
 `next watering`, `days to watering` (0 = today), `drying rate`, `last watered`, `last fertilized`,
+`fertilizer in soil` (when fertilizing is on),
 `needs attention`, `learning` and `watering threshold` (diagnostic), and buttons
 *mark watered* / *mark fertilized*. Use **Reconfigure** on the plant to change sensors,
 species, care profile overrides, the threshold, the safety floor, or to archive it.
@@ -150,7 +151,24 @@ while learning, water once calibrated) and is never below the floor.
 Besides watering, each plant can have routine tasks, set in **Reconfigure → Routine tasks**:
 
 - **Fertilizing**: liquid (with watering, interval from the species) or sticks/granules (90 days),
-  only in the species' season and not during its rest period.
+  only in the species' season and not during its rest period. Each kind follows the usual label
+  instructions:
+  - *Liquid* goes into the watering water. When it is due within 7 days and the plant needs water,
+    the watering task becomes *Water with fertilizer* with the buttons *Watered with fertilizer* and
+    *Watered without fertilizer*. Dried-out soil (below the safety floor) gets plain water first;
+    the fertilizer waits for moist soil. An overdue fertilizing is never held back: without a
+    watering it stays its own task.
+  - *Sticks or granules*: *Replace fertilizer sticks* when their life is over; the details say to
+    push them into moist soil near the edge of the pot and water them in.
+- **Fertilizer in soil**: an estimate of how much fertilizer is left, shown as a bar with a word on
+  the plant card (*Enough*, *Running low*, *Used up*, *Unknown*, or "resting" outside the season)
+  and as the `fertilizer in soil` entity (attributes: share, days left, resting, EC use). It comes
+  from the last recorded fertilizing: full when given, used up over the interval (liquid) or the
+  sticks' life, at half the pace in the rest period. When a soil conductivity (EC) sensor is
+  assigned, EC also counts where it clearly showed the last fertilizing: the pot is compared with
+  itself at the same soil moisture before the fertilizing. EC never adds a task or records an
+  event, because in real pots it shows some fertilizings and misses others; with very low EC
+  (below about 50 µS/cm) it is not used at all.
 - **Repotting** (interval from the species, never suggested during the rest period), **rotating**,
   **cleaning leaves** and one **own task** with a name, each with its own interval (0 = off).
 - The next date counts from the last time the task was done, so checking it off early or late moves
@@ -261,7 +279,7 @@ appear in the card picker as *Soil Mate: …*; each has a settings form. Put the
 | `custom:soil-mate-tasks-card` | What to do for the plants, most urgent first, with buttons | title, plants, short reason on/off, most tasks shown |
 | `custom:soil-mate-upcoming-card` | Care coming up, grouped by day (no buttons) | title, plants, days ahead (1-14, default 7) |
 | `custom:soil-mate-plants-card` | A tile per plant: photo, status, soil moisture with the threshold, next watering | title, plants, columns, photo on/off, what a click does |
-| `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture and air (with the species' range), last care, its tasks | plant (required), full or compact, bars, facts, tasks, photo, species |
+| `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture, air (with the species' range) and fertilizer in soil, last care, its tasks | plant (required), full or compact, bars, facts, tasks, photo, species |
 
 Each task shows a short action, the plant, one short reason and buttons named by what
 they record: *Watered*, *Fertilized*, *Checked*, or *Dry, watered* / *Still moist* for a plant

@@ -34,7 +34,13 @@
     "on_click_more_info": "Otwórz okno Home Assistanta",
     "choose_plant": "Wybierz roślinę w ustawieniach karty.",
     "plant_missing": "Tej rośliny nie ma w Soil Mate.",
-    "not_set_up": "Soil Mate nie jest skonfigurowany."
+    "not_set_up": "Soil Mate nie jest skonfigurowany.",
+    "fertilizer_left_one": "jeszcze ok. {count} dzień",
+    "fertilizer_left_few": "jeszcze ok. {count} dni",
+    "fertilizer_left_many": "jeszcze ok. {count} dni",
+    "fertilizer_resting": "spoczynek, teraz nie nawozić",
+    "fertilizer_unknown": "brak zapisu nawożenia w Soil Mate",
+    "fertilizer_with_ec": "EC to potwierdza"
   },
   "plants": [
     {
@@ -58,6 +64,16 @@
         { "kind": "air_temperature", "entity_id": "sensor.room_a_temperature", "min": 16, "max": 29 },
         { "kind": "air_humidity", "entity_id": "sensor.room_a_humidity", "min": 50 }
       ],
+      "fertilizer": {
+        "level": "low",
+        "label": "Kończy się",
+        "share": 0.3,
+        "days_left": 6,
+        "resting": false,
+        "kind": "liquid",
+        "ec": "used",
+        "entity_id": "sensor.monstera_fertilizer_in_soil"
+      },
       "photo": {
         "url": "/soil_mate/photos/opb-1a2b3c4d5e6f7a8b.jpg?v=0123456789",
         "source": "OpenPlantbook"

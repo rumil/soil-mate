@@ -29,6 +29,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .core.assignments import Role
 from .core.events import EventSource
+from .core.fertilizer import FertilizerState
 from .core.status import PlantStatus
 from .core.tasks import Severity, TaskCandidate, TaskType
 from .texts import task_action, task_advice, task_buttons, task_target, task_why
@@ -128,7 +129,7 @@ async def ws_subscribe(
     {
         vol.Required("type"): f"{DOMAIN}/cards/action",
         vol.Required("key"): str,
-        vol.Required("action"): vol.In(["done", "dry", "moist"]),
+        vol.Required("action"): vol.In(["done", "fed", "dry", "moist"]),
     }
 )
 @callback
@@ -253,6 +254,12 @@ def _plant(
         "last_watered": snap.last_watering.at.isoformat() if snap.last_watering else None,
         "next_fertilizing": _iso(scheduled.get("fertilize")),
         "next_repotting": _iso(scheduled.get("repot")),
+        "fertilizer": _fertilizer(
+            snap.fertilizer,
+            plant.fertilizing_mode,
+            ui,
+            registry.async_get_entity_id("sensor", DOMAIN, f"{plant.plant_id}_fertilizer_level"),
+        ),
         "bars": bars,
         "photo": {
             "url": photo.url,
@@ -260,6 +267,25 @@ def _plant(
         }
         if photo
         else None,
+    }
+
+
+def _fertilizer(
+    state: FertilizerState | None, mode: str, ui: dict[str, str], entity_id: str | None
+) -> dict[str, Any] | None:
+    """The fertilizer bar (D-093): share left, a word for it and the days it should last."""
+    if state is None:
+        return None
+    prefix = f"component.{DOMAIN}.entity.sensor.fertilizer_level.state."
+    return {
+        "level": state.level.value,
+        "label": ui.get(f"{prefix}{state.level.value}", state.level.value),
+        "share": state.fraction,
+        "days_left": state.days_left,
+        "resting": state.resting,
+        "kind": mode,
+        "ec": state.ec.value,
+        "entity_id": entity_id,
     }
 
 

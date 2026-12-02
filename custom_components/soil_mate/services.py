@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .core.events import CareEvent, EventSource, EventType
+from .core.fertilizer import FertilizerState
 from .core.manual import CheckAnswer
 from .core.tasks import TaskCandidate
 from .manager import SoilMateManager
@@ -139,6 +140,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     "last_fertilized": snap.last_fertilizing.at.isoformat()
                     if snap.last_fertilizing
                     else None,
+                    "fertilizer": fertilizer_info(snap.fertilizer),
                     "tasks": [
                         {
                             "key": t.key,
@@ -212,6 +214,20 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
+def fertilizer_info(state: FertilizerState | None) -> dict[str, Any] | None:
+    """The estimated fertilizer level (D-093), or None when fertilizing is off."""
+    if state is None:
+        return None
+    return {
+        "level": state.level.value,
+        "share": state.fraction,
+        "days_left": state.days_left,
+        "resting": state.resting,
+        "ec": state.ec.value,
+        "ec_change": state.ec_change,
+    }
+
+
 def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any]:
     """A task as automations need it: texts in the task language and ready push buttons (D-063).
 
@@ -223,7 +239,7 @@ def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any
     members = [task.plant_id]
     summary = task_summary(labels, manager, task)
     target = task_target(manager, task)
-    kinds = {"done": "DONE", "dry": "DRY", "moist": "MOIST"}
+    kinds = {"done": "DONE", "fed": "FED", "dry": "DRY", "moist": "MOIST"}
     actions = [
         {
             "action": f"SOIL_MATE_{kinds[button['action']]}::{task.key}",
