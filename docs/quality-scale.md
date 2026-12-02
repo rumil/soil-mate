@@ -1,7 +1,7 @@
 # Integration Quality Scale review
 
 Self-assessment against the Home Assistant Integration Quality Scale (target in the brief: Silver,
-where the rules make sense for a custom integration). Status as of v0.8.0.
+where the rules make sense for a custom integration). Status as of v0.9.0.
 
 ## Bronze
 
