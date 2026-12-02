@@ -78,6 +78,7 @@
           "title": "Czujniki",
           "description": "Sprawdź przypisanie. Proponowane są czujniki powietrza w pobliżu czujnika gleby.",
           "data": {
+            "device_area": "Obszar",
             "soil_moisture": "Wilgotność gleby",
             "conductivity": "Przewodność gleby (EC)",
             "soil_temperature": "Temperatura gleby",
@@ -85,6 +86,9 @@
             "air_humidity": "Wilgotność powietrza",
             "air_temperature": "Temperatura powietrza",
             "allow_shared": "Pozwól użyć czujnika gleby, którego używa już inna roślina"
+          },
+          "data_description": {
+            "device_area": "Pomieszczenie urządzenia rośliny w Home Assistant, jak przy każdym nowym urządzeniu. Wpływa na identyfikatory encji nowej rośliny; Soil Mate sam z niego nie korzysta."
           }
         },
         "reconfigure": {
@@ -668,6 +672,32 @@
           "description": "Urządzenie rośliny."
         }
       }
+    },
+    "press_task_button": {
+      "name": "Naciśnij przycisk zadania",
+      "description": "Naciska przycisk otwartego zadania rośliny, tak jak na kartach Soil Mate, i zapisuje, kto nacisnął. Dla dashboardów i skryptów: otwarte zadania i ich przyciski są w atrybutach encji Wymaga uwagi.",
+      "fields": {
+        "plant": {
+          "name": "Roślina",
+          "description": "Urządzenie rośliny albo dowolna jej encja (np. this.entity_id w auto-entities)."
+        },
+        "task": {
+          "name": "Zadanie",
+          "description": "Które otwarte zadanie: 1 = najpilniejsze (task_1_… w atrybutach)."
+        },
+        "button": {
+          "name": "Przycisk",
+          "description": "1 = pierwszy przycisk (task_N_button_1), 2 = drugi."
+        },
+        "task_key": {
+          "name": "Klucz zadania",
+          "description": "Zamiast rośliny i numeru: klucz zadania z atrybutów albo z get_status."
+        },
+        "task_type": {
+          "name": "Oczekiwane zadanie",
+          "description": "Opcjonalnie: odmów, jeśli zadanie jest teraz innego rodzaju (dashboard pokazywał starsze)."
+        }
+      }
     }
   },
   "issues": {
@@ -697,6 +727,15 @@
     },
     "profile_in_library": {
       "message": "Gatunek tej rośliny jest w bibliotece; nie ma czego generować."
+    },
+    "no_task": {
+      "message": "Ta roślina nie ma takiego otwartego zadania (może jest już zrobione)."
+    },
+    "no_button": {
+      "message": "To zadanie nie ma takiego przycisku."
+    },
+    "task_changed": {
+      "message": "Zadanie zmieniło się w międzyczasie, teraz to: {task}."
     }
   }
 }

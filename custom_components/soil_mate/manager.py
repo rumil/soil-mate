@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
@@ -25,6 +26,7 @@ from .const import (
     CONF_CLEAN_DAYS,
     CONF_CUSTOM_DAYS,
     CONF_CUSTOM_NAME,
+    CONF_DEVICE_AREA,
     CONF_EXTERNAL_ACCEPTED,
     CONF_FERTILIZING_DAYS,
     CONF_FERTILIZING_MODE,
@@ -118,6 +120,7 @@ class PlantConfig:
     photo: bool = True
     gbif_key: int | None = None
     pot: Pot = field(default_factory=Pot)
+    device_area: str | None = None  # only for creating the device (D-097)
 
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> PlantConfig:
@@ -131,6 +134,7 @@ class PlantConfig:
             species_id=data.get(CONF_SPECIES_ID),
             scientific_name=data.get(CONF_SCIENTIFIC_NAME),
             sensors=sensors,
+            device_area=data.get(CONF_DEVICE_AREA) or None,
             archived=bool(data.get(CONF_ARCHIVED, False)),
             overrides=dict(data.get(CONF_OVERRIDES) or {}),
             manual_threshold=data.get(CONF_MANUAL_THRESHOLD),
@@ -289,6 +293,9 @@ class SoilMateManager:
         return [device.id for device in found if device is not None]
 
     def plant_id_from_device(self, device_id: str) -> str:
+        """The plant of a device id, or of any entity id on the plant's device (D-096)."""
+        if "." in device_id and (entry := er.async_get(self.hass).async_get(device_id)):
+            device_id = entry.device_id or ""
         device = dr.async_get(self.hass).async_get(device_id)
         if device is not None:
             for domain, identifier in device.identifiers:

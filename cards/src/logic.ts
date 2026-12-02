@@ -1,6 +1,6 @@
 // Pure helpers of the cards: filters, texts, dates. No DOM, unit tested.
 
-import type { CardData, FertilizerData, FilterConfig, PlantData, TaskData, UpcomingData } from "./types";
+import type { CardData, FertilizerData, FilterConfig, Hass, PlantData, TaskData, UpcomingData } from "./types";
 
 export function list(value: string | string[] | undefined | null): string[] {
   if (!value) return [];
@@ -37,6 +37,14 @@ export function countText(data: CardData, count: number): string {
   const form = new Intl.PluralRules(data.language).select(count);
   const key = form === "one" ? "tasks_one" : form === "few" ? "tasks_few" : "tasks_many";
   return text(data, key, { count });
+}
+
+/** The plant a card shows: ``plant`` is the plant's device id, or any entity of the plant
+ * (e.g. ``this.entity_id`` from auto-entities), D-096. */
+export function findPlant(data: CardData, plant: string | undefined, hass?: Hass): PlantData | undefined {
+  if (!plant) return undefined;
+  const device = plant.includes(".") ? (hass?.entities?.[plant]?.device_id ?? undefined) : plant;
+  return data.plants?.find((p) => (device !== undefined && p.device_id === device) || p.id === plant);
 }
 
 /** The fertilizer bar's note: how long it lasts, or why there is nothing to show (D-093). */

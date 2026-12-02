@@ -8,6 +8,9 @@ from datetime import timedelta
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
@@ -59,10 +62,13 @@ async def test_add_plant_from_library_with_device(
     assert suggested["soil_moisture"] == probe.entities["moisture"]
     assert suggested["conductivity"] == probe.entities["conductivity"]
     assert suggested["soil_temperature"] == probe.entities["temperature"]
-    assert "area_id" not in {str(k) for k in result["data_schema"].schema}  # no area (D-091)
+    # The device's area is asked like for any new device, not used by Soil Mate (D-097).
+    studio = ar.async_get(hass).async_get_area_by_name("Studio")
+    assert studio is not None and suggested["device_area"] == studio.id
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
         {
+            "device_area": studio.id,
             "soil_moisture": probe.entities["moisture"],
             "conductivity": probe.entities["conductivity"],
         },
@@ -75,6 +81,13 @@ async def test_add_plant_from_library_with_device(
         "soil_moisture": probe.entities["moisture"],
         "conductivity": probe.entities["conductivity"],
     }
+    # The device got its area when it was created, so every entity id carries it alike.
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, plants[0].subentry_id), entry.entry_id
+    )
+    assert device is not None and device.area_id == studio.id
+    ids = [e.entity_id for e in er.async_entries_for_device(er.async_get(hass), device.id)]
+    assert ids and all(i.split(".", 1)[1].startswith("studio_lily_") for i in ids), ids
 
 
 async def test_shared_sensor_needs_confirmation(

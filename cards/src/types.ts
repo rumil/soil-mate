@@ -94,6 +94,8 @@ export interface Hass {
   language: string;
   locale?: { language: string };
   states: Record<string, HassEntity>;
+  // The entity registry as the frontend sees it (also for users without admin rights).
+  entities?: Record<string, { device_id?: string | null }>;
   connection: {
     subscribeMessage<T>(
       callback: (message: T) => void,

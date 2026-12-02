@@ -7,6 +7,7 @@ import {
   countText,
   dayHeading,
   fertilizerNote,
+  findPlant,
   filterTasks,
   filterUpcoming,
   matches,
@@ -107,5 +108,17 @@ describe("fertilizer", () => {
     expect(fertilizerNote(data, { ...base, level: "unknown", share: null, days_left: null })).toBe(
       "brak zapisu nawożenia w Soil Mate",
     );
+  });
+});
+
+describe("plant of a card", () => {
+  const hass = { entities: { "sensor.monstera_status": { device_id: "dev1" }, "sensor.other": { device_id: "x" } } };
+
+  it("takes the device id or any entity of the plant", () => {
+    expect(findPlant(data, "dev1")?.name).toBe("Monstera");
+    expect(findPlant(data, "sensor.monstera_status", hass as never)?.name).toBe("Monstera");
+    expect(findPlant(data, "sensor.other", hass as never)).toBeUndefined();
+    expect(findPlant(data, "sensor.unknown", hass as never)).toBeUndefined();
+    expect(findPlant(data, undefined)).toBeUndefined();
   });
 });

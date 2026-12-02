@@ -33,7 +33,7 @@ from .const import (
 from .coordinator import PlantCoordinator
 from .core.anomalies import AnomalyType
 from .core.events import EventSource
-from .entity import plant_device_info
+from .entity import area_name, plant_device_info
 from .issues import async_check_issues
 from .knowledge.library import Library
 from .manager import SoilMateManager
@@ -205,12 +205,18 @@ def _async_schedule_summary(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
 def _async_sync_devices(
     hass: HomeAssistant, entry: SoilMateConfigEntry, manager: SoilMateManager
 ) -> None:
-    """Create plant devices and apply the archive state (D-009; the area is the user's, D-091)."""
+    """Create plant devices and apply the archive state (D-009). A new plant's device gets the
+    area chosen when adding it; after that the area is the user's (D-091, D-097)."""
     registry = dr.async_get(hass)
     for plant_id, plant in manager.plants().items():
         device = registry.async_get_device_by_identifier((DOMAIN, plant_id), entry.entry_id)
         if device is None:
-            info = plant_device_info(plant_id, plant.name, manager.profile(plant).scientific_name)
+            info = plant_device_info(
+                plant_id,
+                plant.name,
+                manager.profile(plant).scientific_name,
+                area_name(hass, plant.device_area),
+            )
             device = registry.async_get_or_create(
                 config_entry_id=entry.entry_id, config_subentry_id=plant_id, **info
             )

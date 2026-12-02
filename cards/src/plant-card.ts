@@ -2,11 +2,12 @@ import { html } from "lit";
 
 import { cardStyles } from "./common";
 import { PlantDetailsElement, detailStyles } from "./details";
+import { findPlant } from "./logic";
 import type { PlantData } from "./types";
 
 export interface PlantConfig {
   type: string;
-  plant?: string; // the plant's device
+  plant?: string; // the plant's device, or any entity of the plant (D-096)
   name?: string;
   display?: "full" | "compact";
   show_bars?: boolean;
@@ -34,8 +35,7 @@ export class SoilMatePlantCard extends PlantDetailsElement<PlantConfig> {
   }
 
   private _plant(): PlantData | undefined {
-    const id = this._config?.plant;
-    return this._data?.plants?.find((p) => p.device_id === id || p.id === id);
+    return this._data ? findPlant(this._data, this._config?.plant, this.hass) : undefined;
   }
 
   override render() {

@@ -34,6 +34,7 @@ from .const import (
     CONF_CLEAN_DAYS,
     CONF_CUSTOM_DAYS,
     CONF_CUSTOM_NAME,
+    CONF_DEVICE_AREA,
     CONF_EXTERNAL_ACCEPTED,
     CONF_FERTILIZING_DAYS,
     CONF_FERTILIZING_MODE,
@@ -176,8 +177,10 @@ def suggest_air_sensors(
     return found
 
 
-def _sensor_schema() -> probatio.Schema:
+def _sensor_schema(*, area: bool = False) -> probatio.Schema:
     fields: dict[Any, Any] = {}
+    if area:  # only when adding: the area of the new plant's device (D-097)
+        fields[probatio.Optional(CONF_DEVICE_AREA)] = selector.AreaSelector()
     for role in Role:
         fields[probatio.Optional(role.value)] = selector.EntitySelector(
             selector.EntitySelectorConfig(filter=ROLE_FILTERS[role])
@@ -467,6 +470,8 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 placeholders["plant"] = other
             else:
                 self._data |= {CONF_SENSORS: sensors}
+                if self.source != SOURCE_RECONFIGURE:
+                    self._data[CONF_DEVICE_AREA] = user_input.get(CONF_DEVICE_AREA) or None
                 if self.source == SOURCE_RECONFIGURE:
                     return self.async_update_and_abort(
                         self._get_entry(), self._get_reconfigure_subentry(), data_updates=self._data
@@ -490,11 +495,15 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 area_id = device.area_id if device else None
                 air = suggest_air_sensors(self.hass, area_id, self._device_id)
                 suggested = {r.value: e for r, e in (device_roles | air).items()}
+                if area_id:  # like Home Assistant asks for a new device's room
+                    suggested[CONF_DEVICE_AREA] = area_id
         else:
             suggested = user_input
         return self.async_show_form(
             step_id="sensors",
-            data_schema=self.add_suggested_values_to_schema(_sensor_schema(), suggested),
+            data_schema=self.add_suggested_values_to_schema(
+                _sensor_schema(area=self.source != SOURCE_RECONFIGURE), suggested
+            ),
             errors=errors,
             description_placeholders=placeholders,
         )
