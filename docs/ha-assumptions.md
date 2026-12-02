@@ -19,8 +19,8 @@ changes. Update with every change; review against each HA release.
 | Issue registry `async_create_issue` takes `config_entry_id` but no subentry id (2026.11.3) | `issues.py` | `tests/ha/test_issues_diagnostics.py` |
 | `ImageEntity` rotates its access token every 5 min (`TOKEN_CHANGE_INTERVAL`) and writes its state each time | `image.py` (disabled by default, D-077) | installed HA 2026.11.3 source |
 | `hass.config.cache_path(...)` is `<config>/.cache/...`, excluded from backups; `hass.http.async_register_static_paths([StaticPathConfig(url, dir, cache_headers=True)])` serves files without auth, once per run (no unregister) | `photos.py` | installed HA 2026.11.3 source, `tests/ha/test_photos.py` |
-| Entity service calls set the entity context, so `self._context.user_id` identifies who pressed a button or checked off a to-do item | `button.py`, `todo.py` | `tests/ha/test_plants.py` |
-| `async_get_translations(hass, language, "selector", [domain])` returns flattened `component.<domain>.selector.<key>.options.<value>` keys | `todo.py` | `tests/ha/test_plants.py` (task summary) |
+| Entity service calls set the entity context, so `self._context.user_id` identifies who pressed a button | `button.py` | `tests/ha/test_plants.py` |
+| `async_get_translations(hass, language, "selector", [domain])` returns flattened `component.<domain>.selector.<key>.options.<value>` keys | `manager.py`, `texts.py` | `tests/ha/test_plants.py` (task summary) |
 | Setting a device `disabled_by=INTEGRATION` disables its entities; clearing it re-enables them | archiving in `__init__.py` | `tests/ha/test_plants.py::test_archive_disables_device_and_hides_tasks` |
 | `device_registry.async_get_device` raises for custom integrations; use `async_get_device_by_identifier(identifier, config_entry_id)` | `__init__.py` | all HA tests |
 | LLM tools return `llm.ToolResult` and set `integration` | M5 | to be covered by tests in M5 |
@@ -30,3 +30,4 @@ changes. Update with every change; review against each HA release.
 | `frontend.add_extra_js_url` needs the frontend loaded (it is in `after_dependencies`); the cards are registered only when `frontend` is set up, served from `/soil_mate/frontend/` | `cards.py` | `tests/ha/test_cards.py` |
 | Websocket subscriptions: `websocket_api.async_register_command`, `connection.subscriptions[msg_id]` holds the unsubscribe callback, `event_message` pushes updates | `cards.py` | `tests/ha/test_cards.py` |
 | Cards: `ha-card`, `ha-icon` and `ha-form` with `device`, `area`, `select`, `number` and `boolean` selectors exist in the frontend; `hass-more-info` with `entityId` opens an entity's dialog; `window.customCards` lists cards in the picker | `cards/src/` | not testable in CI; check on the first install |
+| Removing an entity from the entity registry in `async_migrate_entry` (before platforms load) leaves no orphaned entity | `__init__.py` | `tests/ha/test_migration.py` |

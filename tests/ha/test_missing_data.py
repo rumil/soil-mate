@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from .conftest import FakeSensor, plant_subentry
-from .test_plants import entity, setup, todo_items
+from .test_plants import entity, open_tasks, setup
 
 MOISTURE = {"device_class": "moisture", "unit_of_measurement": "%"}
 
@@ -67,7 +67,7 @@ async def test_an_old_steady_reading_counts_as_it_is(
     assert status.state == "ok" and status.attributes["reasons"] == []
     assert "freshness" not in status.attributes
     assert status.attributes.get("no_data_since") is None
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
     assert anomalies == []
 
 
@@ -81,13 +81,13 @@ async def test_a_missing_value_keeps_the_last_level_and_its_task(
     probe, entry = await _plant(hass, make_sensor, make_entry, freezer, "12")
     status_id = entity(hass, entry, "p1", "sensor:status")
     assert hass.states.get(status_id).state == "check_soil"
-    assert len(await todo_items(hass)) == 1
+    assert len(await open_tasks(hass)) == 1
     hass.states.async_set(probe.entities["moisture"], "unavailable")
     await _later(hass, freezer, 30)
     status = hass.states.get(status_id)
     assert status.state == "check_soil"
     assert status.attributes["no_data_since"].startswith("2026-11-30T10:00")
-    assert len(await todo_items(hass)) == 1
+    assert len(await open_tasks(hass)) == 1
     assert (await _plant_status(hass))["no_data_since"].startswith("2026-11-30T10:00")
     moisture_id = entity(hass, entry, "p1", "sensor:soil_moisture")
     assert hass.states.get(moisture_id).state == "12.0"
@@ -112,4 +112,4 @@ async def test_nothing_known_is_no_data_without_alarm(
         assert status.state == "no_data" and status.attributes["reasons"] == ["no_data"]
         attention = entity(hass, entry, "p1", "binary_sensor:needs_attention")
         assert hass.states.get(attention).state == "off"
-        assert await todo_items(hass) == []
+        assert await open_tasks(hass) == []

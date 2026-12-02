@@ -275,11 +275,6 @@
         "name": "Ziemia jeszcze wilgotna"
       }
     },
-    "todo": {
-      "tasks": {
-        "name": "Zadania roślin"
-      }
-    },
     "calendar": {
       "plant_care": {
         "name": "Pielęgnacja roślin"
@@ -601,24 +596,6 @@
         }
       }
     },
-    "snooze_task": {
-      "name": "Odłóż zadanie",
-      "description": "Ukrywa jedno wystąpienie zadania do podanej daty. Wróci wcześniej tylko, jeśli stanie się pilniejsze.",
-      "fields": {
-        "plant": {
-          "name": "Roślina",
-          "description": "Urządzenie rośliny."
-        },
-        "task_type": {
-          "name": "Zadanie",
-          "description": "Które zadanie."
-        },
-        "until": {
-          "name": "Do",
-          "description": "Pokaż ponownie tego dnia."
-        }
-      }
-    },
     "get_status": {
       "name": "Pobierz stan roślin",
       "description": "Zwraca stan i zadania wszystkich roślin lub jednej.",
@@ -676,9 +653,6 @@
     },
     "event_in_future": {
       "message": "Czynność nie może być w przyszłości."
-    },
-    "snooze_in_past": {
-      "message": "Odłóż na dzień po dzisiejszym."
     },
     "not_loaded": {
       "message": "Soil Mate nie jest załadowany."

@@ -1,4 +1,4 @@
-"""Task visibility: no duplicates, no returning after check-off, snooze and escalation."""
+"""Task visibility: no duplicates, no returning after check-off, nothing else hides a task."""
 
 from datetime import UTC, date, datetime, timedelta
 
@@ -10,9 +10,7 @@ from custom_components.soil_mate.core.tasks import (
     TaskStatus,
     TaskType,
     complete,
-    dismiss,
     merge_groups,
-    snooze,
     task_key,
     touch_and_prune,
     visible,
@@ -39,18 +37,16 @@ def test_completed_task_never_returns_but_next_occurrence_does() -> None:
     assert visible([cand("e2")], states, TODAY) == [cand("e2")]
 
 
-def test_dismiss_snoozes_until_next_day_unless_escalated() -> None:
-    states = dismiss({}, cand().key, TODAY, Severity.WARNING)
-    assert visible([cand()], states, TODAY) == []
-    assert visible([cand(sev=Severity.CRITICAL)], states, TODAY) != []
-    assert visible([cand()], states, TODAY + timedelta(days=1)) == [cand()]
-
-
-def test_snooze_and_state_roundtrip() -> None:
-    states = snooze({}, cand().key, TODAY + timedelta(days=3), Severity.INFO)
-    assert visible([cand(sev=Severity.INFO)], states, TODAY + timedelta(days=2)) == []
-    state = states[cand().key]
-    assert TaskState.from_dict(state.as_dict()) == state
+def test_open_task_stays_visible_and_state_roundtrips() -> None:
+    """A needed task stays until it is done (D-081); old snooze fields are ignored."""
+    old = {
+        "key": cand().key,
+        "status": "open",
+        "snoozed_until": "2099-01-01",
+        "snoozed_severity": 3,
+    }
+    states = {cand().key: TaskState.from_dict(old)}
+    assert visible([cand()], states, TODAY) == [cand()]
     done = complete(states, cand().key, datetime(2026, 11, 30, tzinfo=UTC), None)[cand().key]
     assert TaskState.from_dict(done.as_dict()) == done
 

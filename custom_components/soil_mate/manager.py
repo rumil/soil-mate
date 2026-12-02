@@ -587,29 +587,6 @@ class SoilMateManager:
                 self._async_plant_changed(plant_id)
         self.store.async_schedule_save()
 
-    @callback
-    def async_dismiss_task(self, key: str) -> None:
-        candidate = self._candidate(key)
-        record = self.store.plant(candidate.plant_id)
-        record.tasks = tk.dismiss(record.tasks, key, dt_util.now().date(), candidate.severity)
-        self.store.async_schedule_save()
-        self._async_tasks_changed()
-
-    @callback
-    def async_snooze(self, plant_id: str, task_type: tk.TaskType, until: date) -> int:
-        """Snooze visible tasks of one type for a plant; returns how many."""
-        count = 0
-        for candidate in self.visible_tasks():
-            plants = {m for m, _ in candidate.members} or {candidate.plant_id}
-            if plant_id in plants and candidate.task_type is task_type:
-                record = self.store.plant(candidate.plant_id)  # where the task's state lives
-                record.tasks = tk.snooze(record.tasks, candidate.key, until, candidate.severity)
-                count += 1
-        if count:
-            self.store.async_schedule_save()
-            self._async_tasks_changed()
-        return count
-
     # ----- listeners ----------------------------------------------------------------------
 
     @callback

@@ -61,23 +61,6 @@ delete_event:
       required: true
       selector:
         text:
-snooze_task:
-  fields:
-    plant:
-      required: true
-      selector:
-        device:
-          integration: soil_mate
-    task_type:
-      required: true
-      selector:
-        select:
-          translation_key: task_type
-          options: [water, check_soil, fertilize, mist, clean, repot, prune, rotate, custom]
-    until:
-      required: true
-      selector:
-        date:
 get_status:
   fields:
     plant:

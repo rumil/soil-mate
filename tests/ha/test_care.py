@@ -10,7 +10,6 @@ from homeassistant.components.recorder import Recorder
 from homeassistant.components.recorder.models import StatisticData, StatisticMetaData
 from homeassistant.components.recorder.models.statistics import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
-from homeassistant.components.todo import TodoItemStatus
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar
@@ -24,7 +23,7 @@ from custom_components.soil_mate.const import DOMAIN
 from custom_components.soil_mate.core import events as ev
 
 from .conftest import FakeSensor, plant_subentry
-from .test_plants import entity, setup, todo_items
+from .test_plants import complete_task, entity, open_tasks, setup
 
 OPTIONS: dict[str, object] = {}
 
@@ -36,17 +35,6 @@ def _report(hass: HomeAssistant, probe: FakeSensor) -> None:
         "40",
         {"device_class": "moisture", "unit_of_measurement": "%"},
         force_update=True,
-    )
-
-
-async def _complete(hass: HomeAssistant, uid: str) -> None:
-    todo_id = next(s.entity_id for s in hass.states.async_all("todo"))
-    await hass.services.async_call(
-        "todo",
-        "update_item",
-        {"item": uid, "status": TodoItemStatus.COMPLETED},
-        target={"entity_id": todo_id},
-        blocking=True,
     )
 
 
@@ -88,14 +76,14 @@ async def test_routines_due_complete_and_move(
         note="Check for pests",
     )
     await hass.async_block_till_done()
-    items = {i["summary"]: i for i in await todo_items(hass)}
+    items = {i["summary"]: i for i in await open_tasks(hass)}
     assert set(items) == {"Rotate: Lily", "Check for pests: Lily"}
     assert items["Rotate: Lily"]["due"] == "2026-11-24"
 
-    await _complete(hass, items["Check for pests: Lily"]["uid"])
-    await _complete(hass, items["Rotate: Lily"]["uid"])
+    await complete_task(hass, items["Check for pests: Lily"]["key"])
+    await complete_task(hass, items["Rotate: Lily"]["key"])
     await hass.async_block_till_done()
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
     events = manager.events("p1")
     assert any(
         e.event_type is ev.EventType.CUSTOM
@@ -128,7 +116,7 @@ async def test_routines_due_complete_and_move(
     _report(hass, probe)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
 
 
 async def test_dry_air_gives_one_task_with_advice_per_episode(
@@ -187,7 +175,7 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
     assert status.state == "air_too_dry" and "air_too_dry" in status.attributes["reasons"]
     assert hass.states.get(entity(hass, entry, "p2", "sensor:status")).state == "air_too_dry"
     # One task for the room, listing what each plant needs (brief 6.6 advice, owner's choice).
-    (item,) = await todo_items(hass)
+    (item,) = await open_tasks(hass)
     assert item["summary"] == "Air too dry: Living room"
     assert item["description"].startswith("Air humidity has averaged about 36% for a week.")
     assert "Anthurium (60%); Lily (40%)" in item["description"]
@@ -195,13 +183,13 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
 
     # Acknowledged once: it does not come back while the air stays dry, and the episode no
     # longer drives the status of the plants in the room (D-060).
-    await _complete(hass, item["uid"])
+    await complete_task(hass, item["key"])
     freezer.tick(timedelta(days=1))
     _report(hass, probe)
     _report(hass, other)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
     status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
     assert status.state == "ok" and "air_too_dry" in status.attributes["reasons"]
     assert hass.states.get(entity(hass, entry, "p2", "sensor:status")).state == "ok"
@@ -215,7 +203,7 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
     _report(hass, other)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
-    (mites,) = await todo_items(hass)
+    (mites,) = await open_tasks(hass)
     assert mites["summary"] == "Check for spider mites: Living room"
     assert "Anthurium, Lily" in mites["description"]
 
@@ -301,26 +289,26 @@ async def test_plant_without_sensor_checks_and_learns(
 
     await tick(61)
     assert hass.states.get(status_id).state == "check_soil"
-    (item,) = await todo_items(hass)
+    (item,) = await open_tasks(hass)
     assert item["summary"] == "Check the soil with a finger: Lily"
     assert "Water when the surface just starts to dry" in item["description"]
 
     await press("soil_still_moist")
-    assert await todo_items(hass) == [] and hass.states.get(status_id).state == "ok"
+    assert await open_tasks(hass) == [] and hass.states.get(status_id).state == "ok"
     await tick(25)
-    (again,) = await todo_items(hass)
-    assert again["uid"] != item["uid"]
+    (again,) = await open_tasks(hass)
+    assert again["key"] != item["key"]
 
     await press("soil_dry_watered")
     manager = entry.runtime_data.manager
     assert ev.last(manager.events("p1"), ev.EventType.WATERING).at == dt_util.utcnow()  # type: ignore[union-attr]
     assert [c.answer.value for c in manager.checks("p1")] == ["moist", "dry"]
-    assert hass.states.get(status_id).state == "ok" and await todo_items(hass) == []
+    assert hass.states.get(status_id).state == "ok" and await open_tasks(hass) == []
 
     # Checked off without an answer: a new cycle, nothing learned.
     await tick(24 * 4)
-    (done,) = await todo_items(hass)
-    await _complete(hass, done["uid"])
+    (done,) = await open_tasks(hass)
+    await complete_task(hass, done["key"])
     assert manager.checks("p1")[-1].answer.value == "done"
 
     # The record_check action works like the buttons (for notifications and Assist).

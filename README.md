@@ -14,8 +14,8 @@ interval), when to fertilize, when the air is too dry, and when a sensor needs a
 - Plant health first. Recommendations never adapt to past watering habits.
 - Honest about uncertainty: when unsure, the task is "check the soil", not "water".
 - Overwatering is treated as seriously as drying out.
-- Everything native to Home Assistant: entities, a to-do list, actions and (later) a calendar and
-  an Assist tool. Configured entirely in the UI.
+- Native to Home Assistant: entities, events, actions, a calendar, Assist and its own dashboard
+  cards. Configured entirely in the UI.
 - Every smart feature can be turned off, with a simple, predictable fallback.
 
 ## Requirements
@@ -251,19 +251,43 @@ opens its status, which also shows the photo's author and licence.
 Task texts use the language of task texts (below); the cards' own words follow your profile's
 language. Example layout: [docs/dashboard.md](docs/dashboard.md).
 
-## Tasks (to-do list)
+## Tasks
 
-Task texts use Home Assistant's language by default. Because a to-do list is shared by
-everyone, you can choose the language of task texts in the integration options (English or
-Polish) when people in the household read another language than the one HA runs in.
+Tasks are shown on the cards, in notifications and by Assist. Task texts use Home Assistant's
+language by default. Because tasks are shared by everyone, you can choose the language of task texts
+in the integration options (English or Polish) when people in the household read another language
+than the one HA runs in.
 
-`todo.soil_mate_plant_tasks` holds generated tasks and your own items.
-
-- **Checking off** a generated task completes that occurrence. Watering, fertilizing and similar
-  tasks also record the care event, with the person who checked it off. A task never comes back for
+- A task's button (*Watered*, *Checked*, ...) completes that occurrence. Watering, fertilizing and
+  similar tasks also record the care event, with the person who tapped. A task never comes back for
   the same occurrence, also after a restart.
-- **Deleting** a generated task snoozes it until the next day. It returns earlier only if it gets
-  more urgent. Items you add yourself are ordinary to-do items and are never changed by Soil Mate.
+- A needed task stays until it is done or no longer needed: there is no snoozing.
+
+### Moving from the to-do list (before 0.8)
+
+Up to 0.7 the tasks were also a to-do list, `todo.soil_mate_plant_tasks`. Version 0.8 removes it,
+together with `soil_mate.snooze_task` and "deleting an item snoozes it", and deletes your own items
+on that list. Automations that read the list should call `soil_mate.get_status` instead and use its
+`tasks`, which come with their texts and ready notification buttons (`actions`). As a trigger, use
+the *Tasks today* sensor or the `soil_mate_task_due` event.
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: soil_mate_task_due
+actions:
+  - action: soil_mate.get_status
+    response_variable: status
+  - repeat:
+      for_each: "{{ status.tasks | selectattr('key', 'eq', trigger.event.data.task_key) | list }}"
+      sequence:
+        - action: notify.mobile_app_phone
+          data:
+            title: "{{ repeat.item.summary }}"
+            message: "{{ repeat.item.why }}"
+            data:
+              actions: "{{ repeat.item.actions }}"
+```
 
 ## Notifications
 
@@ -289,7 +313,7 @@ GitHub URL. An example dashboard is in [docs/dashboard.md](docs/dashboard.md).
 
 ## Actions
 
-`soil_mate.record_event`, `update_event`, `delete_event`, `snooze_task`, `record_check` (answer
+`soil_mate.record_event`, `update_event`, `delete_event`, `record_check` (answer
 to a soil check), `get_status` (all plants or one, for scripts and dashboards), `generate_summary`
 and `generate_profile` (with an AI Task entity).
 

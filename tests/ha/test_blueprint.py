@@ -26,7 +26,7 @@ from pytest_homeassistant.common import (
 from custom_components.soil_mate.core import events as ev
 
 from .conftest import FakeSensor, plant_subentry
-from .test_plants import setup, todo_items
+from .test_plants import open_tasks, setup
 
 BLUEPRINT = (
     Path(__file__).parents[2] / "blueprints/automation/soil_mate/plant_care_notifications.yaml"
@@ -45,7 +45,6 @@ async def test_blueprint_is_valid(hass: HomeAssistant) -> None:
                 "path": "soil_mate/plant_care_notifications.yaml",
                 "input": {
                     "devices": ["dev1"],
-                    "todo_entity": "todo.soil_mate_plant_tasks",
                     "people": ["person.someone"],
                 },
             }
@@ -75,15 +74,15 @@ async def test_notification_buttons_record_who_tapped(
         plant_subentry("Snake", species_id="dracaena_trifasciata", subentry_id="p2"),
     )
     await setup(hass, entry)
-    (item,) = await todo_items(hass)
+    (item,) = await open_tasks(hass)
     hass.bus.async_fire(
         "mobile_app_notification_action",
-        {"action": f"SOIL_MATE_DONE::{item['uid']}"},
+        {"action": f"SOIL_MATE_DONE::{item['key']}"},
         context=Context(user_id="phone-user"),
     )
     await hass.async_block_till_done()
-    assert await todo_items(hass) == []
-    state = entry.runtime_data.manager.task_states("p1")[item["uid"]]
+    assert await open_tasks(hass) == []
+    state = entry.runtime_data.manager.task_states("p1")[item["key"]]
     assert state.completed_by == "phone-user"
     # Unknown or stale actions are ignored.
     hass.bus.async_fire("mobile_app_notification_action", {"action": "SOIL_MATE_DONE::gone"})

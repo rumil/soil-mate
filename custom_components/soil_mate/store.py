@@ -1,4 +1,4 @@
-"""Persisted data: care events, task state, sensor assignments, user to-do items, knowledge cache.
+"""Persisted data: care events, task state, sensor assignments, knowledge cache.
 
 Versioned ``Store`` subclasses with migration hooks. Writes are coalesced with a short delay and
 flushed by Home Assistant on shutdown, so a restart never loses events.
@@ -20,7 +20,8 @@ from .core.manual import Check, CheckAnswer
 from .core.tasks import TaskState
 
 STORAGE_VERSION: Final = 1
-STORAGE_MINOR: Final = 3  # 1.2: air_acknowledged (D-060); 1.3: removed features dropped (D-075)
+STORAGE_MINOR: Final = 4  # 1.2: air_acknowledged (D-060); 1.3: removed features (D-075)
+# 1.4: to-do list and snoozing removed (D-081)
 KNOWLEDGE_VERSION: Final = 1
 
 
@@ -33,9 +34,12 @@ class _VersionedStore(Store[dict[str, Any]]):
         self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
     ) -> dict[str, Any]:
         # 1.1 -> 1.2 only adds the optional ``air_acknowledged`` (empty when missing).
-        if old_minor_version < 3 and "plants" in old_data:
-            return _drop_removed_features(old_data)
-        return old_data
+        data = old_data
+        if old_minor_version < 3 and "plants" in data:
+            data = _drop_removed_features(data)
+        if old_minor_version < 4:
+            data = _drop_todo_list(data)
+        return data
 
 
 # Removed in 0.8 (D-072, D-073): the sensor checks and their stored traces.
@@ -64,6 +68,24 @@ def _drop_removed_features(data: dict[str, Any]) -> dict[str, Any]:
     return data | {"plants": plants, "assignments": assignments}
 
 
+SNOOZE_FIELDS: Final = ("snoozed_until", "snoozed_severity")
+
+
+def _drop_todo_list(data: dict[str, Any]) -> dict[str, Any]:
+    """1.3 -> 1.4: the user's own to-do items and snoozes go with the to-do list (D-081)."""
+    plants = {
+        plant_id: rec
+        | {
+            "tasks": {
+                key: {k: v for k, v in state.items() if k not in SNOOZE_FIELDS}
+                for key, state in (rec.get("tasks") or {}).items()
+            }
+        }
+        for plant_id, rec in (data.get("plants") or {}).items()
+    }
+    return {k: v for k, v in data.items() if k != "user_items"} | {"plants": plants}
+
+
 @dataclass
 class PlantRecord:
     events: list[CareEvent] = field(default_factory=list)
@@ -80,24 +102,6 @@ class PlantRecord:
     announced: dict[str, str] = field(default_factory=dict)  # key -> ISO date first announced
 
 
-@dataclass
-class UserItem:
-    uid: str
-    summary: str
-    status: str = "needs_action"
-    due: str | None = None
-    description: str | None = None
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "uid": self.uid,
-            "summary": self.summary,
-            "status": self.status,
-            "due": self.due,
-            "description": self.description,
-        }
-
-
 class SoilMateStore:
     """In-memory view of the stored data with typed accessors."""
 
@@ -107,7 +111,6 @@ class SoilMateStore:
         )
         self.plants: dict[str, PlantRecord] = {}
         self.assignments: list[Assignment] = []
-        self.user_items: list[UserItem] = []
         self.summary: dict[str, str] = {}  # {"at": iso, "text": ...}
 
     async def async_load(self) -> None:
@@ -139,7 +142,6 @@ class SoilMateStore:
         self.assignments = [
             Assignment.from_dict(a) for a in data.get("assignments", []) if a.get("role") in Role
         ]
-        self.user_items = [UserItem(**item) for item in data.get("user_items", [])]
         self.summary = dict(data.get("summary") or {})
 
     def plant(self, plant_id: str) -> PlantRecord:
@@ -167,7 +169,6 @@ class SoilMateStore:
                 for plant_id, rec in self.plants.items()
             },
             "assignments": [a.as_dict() for a in self.assignments],
-            "user_items": [i.as_dict() for i in self.user_items],
             "summary": self.summary,
         }
 

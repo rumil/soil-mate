@@ -78,7 +78,6 @@ async def async_get_config_entry_diagnostics(
         "library_species": len(manager.library),
         "plants": plants,
         "assignments": [a.as_dict() for a in manager.store.assignments],
-        "user_items": len(manager.store.user_items),
         "knowledge_cache": sorted(manager.knowledge.items),
     }
     return async_redact_data(data, TO_REDACT)

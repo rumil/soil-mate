@@ -27,7 +27,7 @@ class EventSource(StrEnum):
 
     DETECTED = "detected"
     BUTTON = "button"
-    TODO = "todo"
+    TODO = "todo"  # to-do list until 0.7; kept so older history still loads (D-081)
     SERVICE = "service"
     ASSIST = "assist"
     NOTIFICATION = "notification"

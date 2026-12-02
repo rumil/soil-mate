@@ -55,7 +55,7 @@ EVENT_TASK_DUE: Final = "soil_mate_task_due"
 ANNOUNCE_RETENTION_DAYS: Final = 60
 
 DEFAULT_CALENDAR_DAYS: Final = 14
-# Language of generated task texts (to-do summaries, calendar). Shared by all users of the
+# Language of generated task texts (cards, notifications, calendar). Shared by all users of the
 # instance, so it is an option rather than each user's UI language.
 LANGUAGE_SYSTEM: Final = "system"
 TASK_LANGUAGES: Final = (LANGUAGE_SYSTEM, "en", "pl")

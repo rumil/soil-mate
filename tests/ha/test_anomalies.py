@@ -20,7 +20,7 @@ from custom_components.soil_mate.core.anomalies import (
 )
 
 from .conftest import FakeSensor, plant_subentry
-from .test_plants import entity, setup, todo_items
+from .test_plants import entity, open_tasks, setup
 
 
 @pytest.fixture
@@ -62,7 +62,7 @@ async def test_anomaly_task_event_entity_and_once_only(
     await setup(hass, entry)
     status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
     assert status.state == "too_wet" and "wet_too_long" in status.attributes["reasons"]
-    assert len(await todo_items(hass)) == 1
+    assert len(await open_tasks(hass)) == 1
     assert [e.data["anomaly"] for e in anomalies] == ["wet_too_long"]
     assert anomalies[0].data["severity"] == "warning" and anomalies[0].data["plant"] == "Lily"
     assert [e.data["task_type"] for e in due] == ["check_soil"]
@@ -85,7 +85,7 @@ async def test_anomaly_task_event_entity_and_once_only(
         data=entry.subentries["p1"].data | {"anomaly_warnings": False},
     )
     await hass.async_block_till_done()
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
     assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "ok"
 
 
@@ -106,4 +106,4 @@ async def test_anomaly_switched_off_globally(
     )
     await setup(hass, entry)
     assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "ok"
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []

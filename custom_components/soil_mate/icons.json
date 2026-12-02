@@ -60,11 +60,6 @@
         "default": "mdi:water-alert"
       }
     },
-    "todo": {
-      "tasks": {
-        "default": "mdi:format-list-checks"
-      }
-    },
     "calendar": {
       "plant_care": {
         "default": "mdi:calendar-blank"
@@ -85,9 +80,6 @@
     },
     "delete_event": {
       "service": "mdi:note-remove"
-    },
-    "snooze_task": {
-      "service": "mdi:alarm-snooze"
     },
     "get_status": {
       "service": "mdi:clipboard-text-search"

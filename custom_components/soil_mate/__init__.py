@@ -14,6 +14,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
@@ -48,7 +49,6 @@ PLATFORMS: list[Platform] = [
     Platform.EVENT,
     Platform.IMAGE,
     Platform.SENSOR,
-    Platform.TODO,
 ]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -74,7 +74,7 @@ REMOVED_ROLES = frozenset({"battery"})
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """1.1 -> 1.2: drop the options and sensor roles of removed features (D-075)."""
+    """1.2: drop options and sensor roles of removed features (D-075); 1.3: the to-do list (D-081)."""
     if entry.version > 1:
         return False  # downgrade from a future version
     if entry.minor_version < 2:
@@ -91,6 +91,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 )
         hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
         _LOGGER.debug("Migrated Soil Mate entry to 1.2")
+    if entry.minor_version < 3:
+        registry = er.async_get(hass)
+        if todo_id := registry.async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_tasks"):
+            registry.async_remove(todo_id)
+        hass.config_entries.async_update_entry(entry, minor_version=3)
+        _LOGGER.debug("Migrated Soil Mate entry to 1.3")
     return True
 
 

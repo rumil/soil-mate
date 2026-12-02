@@ -1,8 +1,8 @@
-"""Actions: record, update and delete care events; snooze tasks; get status."""
+"""Actions: record, update and delete care events; record checks; get status."""
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Any, cast
 
 import probatio
@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .core.events import CareEvent, EventSource, EventType
 from .core.manual import CheckAnswer
-from .core.tasks import TaskCandidate, TaskType
+from .core.tasks import TaskCandidate
 from .manager import SoilMateManager
 from .texts import task_action, task_advice, task_buttons, task_summary, task_target, task_why
 
@@ -30,8 +30,6 @@ ATTR_EVENT_TYPE = "event_type"
 ATTR_EVENT_ID = "event_id"
 ATTR_AT = "at"
 ATTR_NOTE = "note"
-ATTR_TASK_TYPE = "task_type"
-ATTR_UNTIL = "until"
 
 RECORD_SCHEMA = probatio.Schema(
     {
@@ -50,13 +48,6 @@ UPDATE_SCHEMA = probatio.Schema(
     }
 )
 DELETE_SCHEMA = probatio.Schema({probatio.Required(ATTR_EVENT_ID): cv.string})
-SNOOZE_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(ATTR_PLANT): cv.string,
-        probatio.Required(ATTR_TASK_TYPE): probatio.In([t.value for t in TaskType]),
-        probatio.Required(ATTR_UNTIL): cv.date,
-    }
-)
 STATUS_SCHEMA = probatio.Schema({probatio.Optional(ATTR_PLANT): cv.string})
 ATTR_RESULT = "result"
 CHECK_SCHEMA = probatio.Schema(
@@ -111,17 +102,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def delete_event(call: ServiceCall) -> None:
         _manager(hass).async_delete_event(call.data[ATTR_EVENT_ID])
-
-    async def snooze_task(call: ServiceCall) -> ServiceResponse:
-        manager = _manager(hass)
-        until: date = call.data[ATTR_UNTIL]
-        if until <= dt_util.now().date():
-            raise ServiceValidationError(
-                translation_domain=DOMAIN, translation_key="snooze_in_past"
-            )
-        plant_id = manager.plant_id_from_device(call.data[ATTR_PLANT])
-        count = manager.async_snooze(plant_id, TaskType(call.data[ATTR_TASK_TYPE]), until)
-        return {"snoozed": count}
 
     async def get_status(call: ServiceCall) -> ServiceResponse:
         manager = _manager(hass)
@@ -193,9 +173,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
         DOMAIN, "update_event", update_event, UPDATE_SCHEMA, SupportsResponse.OPTIONAL
     )
     hass.services.async_register(DOMAIN, "delete_event", delete_event, DELETE_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, "snooze_task", snooze_task, SNOOZE_SCHEMA, SupportsResponse.OPTIONAL
-    )
     hass.services.async_register(
         DOMAIN, "get_status", get_status, STATUS_SCHEMA, SupportsResponse.ONLY
     )

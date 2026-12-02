@@ -1,15 +1,15 @@
-"""Plant lifecycle: entities, status, events, todo, restart and archiving."""
+"""Plant lifecycle: entities, status, events, tasks, restart and archiving."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.components.todo import TodoItemStatus
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -35,12 +35,22 @@ async def setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.async_block_till_done()
 
 
-async def todo_items(hass: HomeAssistant) -> list[dict]:
-    todo_id = next(s.entity_id for s in hass.states.async_all("todo"))
-    result = await hass.services.async_call(
-        "todo", "get_items", {}, target={"entity_id": todo_id}, blocking=True, return_response=True
+async def open_tasks(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """The tasks shown to the user, as automations read them (D-081)."""
+    status = await hass.services.async_call(
+        DOMAIN, "get_status", {}, blocking=True, return_response=True
     )
-    return result[todo_id]["items"]  # type: ignore[index]
+    return status["tasks"]  # type: ignore[index, no-any-return]
+
+
+async def complete_task(hass: HomeAssistant, key: str, user_id: str | None = None) -> None:
+    """Tap the task's done button on a notification."""
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": f"SOIL_MATE_DONE::{key}"},
+        context=Context(user_id=user_id),
+    )
+    await hass.async_block_till_done()
 
 
 async def test_plant_entities_and_ok_status(
@@ -69,7 +79,7 @@ async def test_plant_entities_and_ok_status(
     assert device and device.name == "Peace lily"
     ent = er.async_get(hass).async_get(entity(hass, entry, "p1", "sensor:status"))
     assert ent and ent.config_subentry_id == "p1"
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
 
 
 async def test_safety_floor_water_now_survives_restart(
@@ -113,9 +123,9 @@ async def test_safety_floor_water_now_survives_restart(
     await hass.async_block_till_done()
     status = hass.states.get(status_id)
     assert status.state == "water_now" and status.attributes["reasons"] == ["below_safety_floor"]
-    items = await todo_items(hass)
+    items = await open_tasks(hass)
     assert len(items) == 1 and items[0]["summary"].endswith(": Peace lily")
-    assert items[0]["uid"].startswith("plant:p1:water:")
+    assert items[0]["key"].startswith("plant:p1:water:")
 
 
 async def test_low_moisture_check_soil_task_lifecycle(
@@ -140,28 +150,20 @@ async def test_low_moisture_check_soil_task_lifecycle(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "check_soil"
-    items = await todo_items(hass)
+    items = await open_tasks(hass)
     assert len(items) == 1 and items[0]["summary"] == "Check the soil with a finger: Peace lily"
-    todo_id = next(s.entity_id for s in hass.states.async_all("todo"))
-    assert hass.states.get(todo_id).state == "1"
 
     # Check it off: it must not come back, also after a restart.
-    await hass.services.async_call(
-        "todo",
-        "update_item",
-        {"item": items[0]["uid"], "status": TodoItemStatus.COMPLETED},
-        target={"entity_id": todo_id},
-        blocking=True,
-    )
-    assert await todo_items(hass) == []
+    await complete_task(hass, items[0]["key"])
+    assert await open_tasks(hass) == []
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
 
     # Recording a watering alone does not reopen it (the sensor will follow).
     button = entity(hass, entry, "p1", "button:mark_watered")
     await hass.services.async_call("button", "press", target={"entity_id": button}, blocking=True)
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
     # Wet soil ends the dry spell; the next dry spell is a new occurrence, even without the button.
     for value in ("45", "12"):
         hass.states.async_set(
@@ -172,27 +174,13 @@ async def test_low_moisture_check_soil_task_lifecycle(
         freezer.tick(timedelta(hours=2))
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
-    items = await todo_items(hass)
+    items = await open_tasks(hass)
     assert len(items) == 1
-    # Deleting a generated task snoozes it until tomorrow.
-    await hass.services.async_call(
-        "todo",
-        "remove_item",
-        {"item": [items[0]["uid"]]},
-        target={"entity_id": todo_id},
-        blocking=True,
-    )
-    assert await todo_items(hass) == []
+    # A needed task stays until it is done: nothing hides it (D-081).
     freezer.move_to("2026-12-01 10:00:00+00:00")
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    hass.states.async_set(
-        probe.entities["moisture"], "11", {"device_class": "moisture", "unit_of_measurement": "%"}
-    )
-    freezer.tick(timedelta(seconds=120))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert len(await todo_items(hass)) == 1
+    assert len(await open_tasks(hass)) == 1  # still dry a day later: still a task
 
 
 async def test_all_plant_entity_ids_include_the_area(
@@ -228,7 +216,7 @@ async def test_task_texts_follow_the_language_option(
     make_sensor: Callable[..., FakeSensor],
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
-    """To-do texts are shared by everyone, so their language is an option (default: HA's)."""
+    """Task texts are shared by everyone, so their language is an option (default: HA's)."""
     assert hass.config.language == "en"
     probe = make_sensor("a1", moisture="12")
     entry = make_entry(
@@ -238,13 +226,13 @@ async def test_task_texts_follow_the_language_option(
         options={"task_language": "pl"},
     )
     await setup(hass, entry)
-    (item,) = await todo_items(hass)
+    (item,) = await open_tasks(hass)
     assert item["summary"] == "Sprawdź ziemię palcem: Lily"
     hass.config_entries.async_update_entry(
         entry, options=entry.options | {"task_language": "system"}
     )
     await hass.async_block_till_done()
-    (item,) = await todo_items(hass)
+    (item,) = await open_tasks(hass)
     assert item["summary"] == "Check the soil with a finger: Lily"
 
 
@@ -325,17 +313,7 @@ async def test_services(
     plant = status["plants"][0]  # type: ignore[index]
     assert plant["name"] == "Pilea" and plant["status"] == "check_soil" and plant["last_watered"]
     assert plant["tasks"][0]["type"] == "check_soil"
-
-    tomorrow = (dt_util.now() + timedelta(days=2)).date().isoformat()
-    resp = await hass.services.async_call(
-        DOMAIN,
-        "snooze_task",
-        {"plant": device.id, "task_type": "check_soil", "until": tomorrow},
-        blocking=True,
-        return_response=True,
-    )
-    assert resp == {"snoozed": 1}
-    assert await todo_items(hass) == []
+    assert not hass.services.has_service(DOMAIN, "snooze_task")
 
     await hass.services.async_call(DOMAIN, "delete_event", {"event_id": event_id}, blocking=True)
     status = await hass.services.async_call(
@@ -360,53 +338,6 @@ async def test_services(
             {"plant": device.id, "event_type": "watering", "at": future},
             blocking=True,
         )
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "snooze_task",
-            {
-                "plant": device.id,
-                "task_type": "check_soil",
-                "until": dt_util.now().date().isoformat(),
-            },
-            blocking=True,
-        )
-
-
-async def test_user_todo_items(
-    hass: HomeAssistant, make_entry: Callable[..., MockConfigEntry]
-) -> None:
-    entry = make_entry()
-    await setup(hass, entry)
-    todo_id = next(s.entity_id for s in hass.states.async_all("todo"))
-    await hass.services.async_call(
-        "todo",
-        "add_item",
-        {"item": "Buy soil", "due_date": "2026-12-05"},
-        target={"entity_id": todo_id},
-        blocking=True,
-    )
-    items = await todo_items(hass)
-    assert items[0]["summary"] == "Buy soil" and items[0]["due"] == "2026-12-05"
-    await hass.services.async_call(
-        "todo",
-        "update_item",
-        {"item": items[0]["uid"], "status": "completed", "description": "done"},
-        target={"entity_id": todo_id},
-        blocking=True,
-    )
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-    items = await todo_items(hass)
-    assert items[0]["status"] == "completed"
-    await hass.services.async_call(
-        "todo",
-        "remove_item",
-        {"item": [items[0]["uid"]]},
-        target={"entity_id": todo_id},
-        blocking=True,
-    )
-    assert await todo_items(hass) == []
 
 
 async def test_archive_disables_device_and_hides_tasks(
@@ -421,7 +352,7 @@ async def test_archive_disables_device_and_hides_tasks(
         )
     )
     await setup(hass, entry)
-    assert len(await todo_items(hass)) == 1
+    assert len(await open_tasks(hass)) == 1
     subentry = entry.subentries["p1"]
     hass.config_entries.async_update_subentry(
         entry, subentry, data=subentry.data | {"archived": True}
@@ -429,7 +360,7 @@ async def test_archive_disables_device_and_hides_tasks(
     await hass.async_block_till_done()
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, "p1"), entry.entry_id)
     assert device and device.disabled_by is dr.DeviceEntryDisabler.INTEGRATION
-    assert await todo_items(hass) == []
+    assert await open_tasks(hass) == []
     hass.config_entries.async_update_subentry(
         entry, entry.subentries["p1"], data=subentry.data | {"archived": False}
     )
@@ -534,7 +465,7 @@ async def test_water_task_says_reading_level_and_since_when(
         hass.states.async_set(probe.entities["moisture"], "12", attrs, force_update=True)
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
-    [item] = await todo_items(hass)
+    [item] = await open_tasks(hass)
     assert item["summary"] == "Podlej: Monstera"
     assert item["due"] == "2026-11-30"
     assert item["description"].startswith(

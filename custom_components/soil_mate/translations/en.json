@@ -275,11 +275,6 @@
         "name": "Soil still moist"
       }
     },
-    "todo": {
-      "tasks": {
-        "name": "Plant tasks"
-      }
-    },
     "calendar": {
       "plant_care": {
         "name": "Plant care"
@@ -601,24 +596,6 @@
         }
       }
     },
-    "snooze_task": {
-      "name": "Snooze task",
-      "description": "Hides one occurrence of a task until a date. It returns earlier only if it gets more urgent.",
-      "fields": {
-        "plant": {
-          "name": "Plant",
-          "description": "The plant device."
-        },
-        "task_type": {
-          "name": "Task",
-          "description": "Which task."
-        },
-        "until": {
-          "name": "Until",
-          "description": "Show it again on this day."
-        }
-      }
-    },
     "get_status": {
       "name": "Get plant status",
       "description": "Returns the status and tasks of all plants or one plant.",
@@ -676,9 +653,6 @@
     },
     "event_in_future": {
       "message": "A care event cannot be in the future."
-    },
-    "snooze_in_past": {
-      "message": "Snooze until a day after today."
     },
     "not_loaded": {
       "message": "Soil Mate is not loaded."

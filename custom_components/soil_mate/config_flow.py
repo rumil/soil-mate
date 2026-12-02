@@ -192,7 +192,7 @@ class SoilMateConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create the single Soil Mate entry that holds global settings."""
 
     VERSION = 1
-    MINOR_VERSION = 2  # 1.2: options of removed features dropped (D-075)
+    MINOR_VERSION = 3  # 1.2: options of removed features dropped (D-075); 1.3: to-do list (D-081)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:

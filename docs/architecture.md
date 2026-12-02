@@ -23,7 +23,7 @@ Home Assistant
  │    ├─ PlantSource                   SensorSource; EstimatedSource for plants without a sensor (M3, D-047)
  │    ├─ history bootstrap             recorder + long-term statistics (up to 120 days)
  │    └─ core.* (executor)             pure computation, no HA imports
- ├─ TaskManager (global)              todo, calendar, global sensors, events
+ ├─ TaskManager (global)              cards, calendar, global sensors, events
  ├─ KnowledgeResolver                 library → accepted generated profile → user overrides
  │    └─ KnowledgeSource adapters      built-in library, GBIF, OpenPlantbook, AI Task
  ├─ Store (versioned, migrations)     care events, anchors, drying profile, task state, sensor assignments
@@ -51,8 +51,8 @@ and a test.
 
 - Every generated task has a stable key, for example `plant:<id>:water:<cycle start event id>`, so a
   task cannot be duplicated and cannot come back after it was checked off, including after a restart.
-- Deleting a generated to-do item snoozes that occurrence to the next local day unless its severity
-  escalates (D-008). User-created items are left alone.
+- A needed task stays visible until it is done or no longer needed; there is no snoozing (D-081,
+  replaces D-008). Up to 0.7 the tasks were also a to-do list.
 
 ## State of the implementation
 
