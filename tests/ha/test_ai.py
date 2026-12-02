@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.soil_mate.ai import check_generated
 from custom_components.soil_mate.const import DOMAIN
@@ -94,6 +94,36 @@ async def test_ai_rewords_each_line_and_is_checked(
     # Wrong number of sentences, or nothing usable: the plain text stays.
     assert (await generate({"sentences": []}))["reworded"] is False
     assert (await generate("Lily needs a check."))["reworded"] is False
+
+
+async def test_rewording_chosen_in_the_options_runs_at_the_summary_time(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """v0.8.0 did not save `summary_ai`, so the daily rewording never ran."""
+    probe = make_sensor("a1", moisture="12")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    await setup(hass, entry)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], AI | {"summary_ai": True, "summary_time": "07:30:00"}
+    )
+    await hass.async_block_till_done()  # the entry reloads with the new options
+    assert entry.options["summary_ai"] is True
+    reply = {"sentences": ["Lily could use a quick finger test of its soil."]}
+    with patch(TARGET, AsyncMock(return_value=_result(reply))) as gen:
+        now = dt_util.now()
+        at = now.replace(hour=7, minute=30, second=0, microsecond=0)
+        async_fire_time_changed(hass, at if at > now else at + timedelta(days=1))
+        await hass.async_block_till_done()
+    gen.assert_called_once()
+    text = hass.states.get("sensor.soil_mate_summary").attributes["text"]
+    assert text == "Lily could use a quick finger test of its soil."
 
 
 def test_a_merged_sentence_is_rejected() -> None:

@@ -34,7 +34,7 @@ from .core import events as ev
 from .core import manual as mn
 from .core import routines as rt
 from .core import tasks as tk
-from .core.air import AirProblem, AirResult, evaluate_air
+from .core.air import AirResult, evaluate_air
 from .core.anomalies import Anomaly, AnomalyInputs, AnomalyType, detect_anomalies
 from .core.assignments import Role
 from .core.detection import HourStat
@@ -363,12 +363,6 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 temperature_min=profile["temperature_min"],
                 temperature_max=profile["temperature_max"],
             )
-        roles = self.air_roles(plant)
-        air_sensors = {
-            AirProblem.TOO_DRY: roles.get(Role.AIR_HUMIDITY, ""),
-            AirProblem.TOO_COLD: roles.get(Role.AIR_TEMPERATURE, ""),
-            AirProblem.TOO_HOT: roles.get(Role.AIR_TEMPERATURE, ""),
-        }
         result, air_since = add_care(
             result,
             plant_id=self.plant_id,
@@ -376,7 +370,6 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             air=air,
             air_since=manager.store.plant(self.plant_id).air_since,
             routine_tasks=rt.candidates(self.plant_id, scheduled, today),
-            air_sensors={k: v for k, v in air_sensors.items() if v},
             humidity_min=profile["air_humidity_min"],
             temperature_min=profile["temperature_min"],
             temperature_max=profile["temperature_max"],

@@ -23,7 +23,7 @@ from .forecast import Confidence, Forecast
 from .limits import FALLBACK_CHECK_SOIL, SAFETY_FLOOR
 from .manual import CONFIDENT_CYCLES, NextCheck
 from .profile import CareProfile
-from .tasks import Severity, TaskCandidate, TaskType, task_key
+from .tasks import Severity, TaskCandidate, TaskState, TaskStatus, TaskType, task_key
 
 __all__ = ["FALLBACK_CHECK_SOIL", "SAFETY_FLOOR"]
 
@@ -289,7 +289,6 @@ def add_care(
     air: AirResult | None,
     air_since: Mapping[str, datetime],
     routine_tasks: Sequence[TaskCandidate],
-    air_sensors: Mapping[AirProblem, str] | None = None,
     humidity_min: float,
     temperature_min: float,
     temperature_max: float,
@@ -301,11 +300,12 @@ def add_care(
 ) -> tuple[PlantResult, dict[str, datetime]]:
     """Add air problems and routine tasks to the soil result.
 
-    An air problem gives one task per episode (keyed by when it began, persisted in
-    ``air_since``): once checked off it stays hidden until the air was fine again, and the
-    acknowledged episode (``acknowledged``: problem -> episode start) no longer sets the status.
-    Dry air also brings a spider mite check every week and a leaf rinse every two weeks for as
-    long as it lasts (D-060). Returns the combined result and the new ``air_since``.
+    An air problem gives the plant one task per episode (keyed by when it began, persisted in
+    ``air_since``). Once checked off, the episode is acknowledged (``acknowledged``: problem ->
+    episode start): it stays in the reasons, but gives no task and no longer sets the status until
+    the air was fine again (D-060). Dry air also brings a spider mite check every week and a leaf
+    rinse every two weeks for as long as it lasts. Each plant has its own tasks (D-084). Returns
+    the combined result and the new ``air_since``.
     """
     if result.status is PlantStatus.ARCHIVED:
         return result, {}
@@ -317,8 +317,18 @@ def add_care(
     statuses: list[PlantStatus] = [result.status]
     for problem in problems:
         reasons.append(problem.value)
-        if done.get(problem.value) != since[problem.value]:
-            statuses.append(PlantStatus(problem.value))
+        if problem is AirProblem.TOO_DRY:
+            tasks += _dry_air_care(
+                plant_id,
+                now,
+                since[problem.value],
+                humidity_min,
+                local_tz,
+                rinse=None if own_leaf_cleaning else wet_leaves_ok,
+            )
+        if done.get(problem.value) == since[problem.value]:
+            continue  # checked off: no task, no status until the next episode
+        statuses.append(PlantStatus(problem.value))
         occurrence = f"{problem.value}-{since[problem.value].isoformat(timespec='minutes')}"
         if problem is AirProblem.TOO_DRY:
             task_type = TaskType.AIR
@@ -340,20 +350,9 @@ def add_care(
                 if humidifier or problem is not AirProblem.TOO_DRY
                 else (problem.value, "no_humidifier"),
                 details=details,
-                group=(air_sensors or {}).get(problem),
                 started=since[problem.value],
             )
         )
-        if problem is AirProblem.TOO_DRY:
-            tasks += _dry_air_care(
-                plant_id,
-                now,
-                since[problem.value],
-                (air_sensors or {}).get(problem),
-                humidity_min,
-                local_tz,
-                rinse=None if own_leaf_cleaning else wet_leaves_ok,
-            )
     for task in routine_tasks:
         tasks.append(task)
         if task.task_type is TaskType.FERTILIZE:
@@ -371,13 +370,25 @@ def add_care(
 # Dry-air care while an episode lasts (D-060; intervals are assumptions, sources say "regularly").
 MITE_CHECK_EVERY: Final = timedelta(days=7)
 LEAF_RINSE_EVERY: Final = timedelta(days=14)
+DRY_AIR_CARE: Final = {
+    TaskType.CHECK_PESTS: MITE_CHECK_EVERY,
+    TaskType.CLEAN: LEAF_RINSE_EVERY,
+}
 
 
-def _dry_air_care(  # noqa: PLR0917 (private helper of add_care)
+def _care_epoch(local_tz: tzinfo) -> datetime:
+    return datetime(2024, 1, 1, tzinfo=local_tz)  # a Monday
+
+
+def care_period(moment: datetime, every: timedelta, local_tz: tzinfo) -> int:
+    """Number of the fixed calendar period (``every`` long, from a Monday) ``moment`` is in."""
+    return int((moment - _care_epoch(local_tz)) / every)
+
+
+def _dry_air_care(
     plant_id: str,
     now: datetime,
     since: datetime,
-    group: str | None,
     humidity_min: float,
     local_tz: tzinfo,
     *,
@@ -385,12 +396,11 @@ def _dry_air_care(  # noqa: PLR0917 (private helper of add_care)
 ) -> list[TaskCandidate]:
     """The spider mite check and leaf rinse that dry air since ``since`` calls for now.
 
-    Periods follow a fixed calendar (weeks from a Monday), not each plant's own start, so plants
-    in one room share one task per period. The first one comes once the air has been dry for a
-    full period. ``rinse``: True rinse or wipe the leaves, False brush them dry (leaves that must
+    Periods follow a fixed calendar (weeks from a Monday), so plants in one room are due on the
+    same days. The first one comes once the air has been dry for a full period. ``rinse``: True rinse or wipe the leaves, False brush them dry (leaves that must
     stay dry), None no rinse (the plant has its own leaf-cleaning routine).
     """
-    epoch = datetime(2024, 1, 1, tzinfo=local_tz)  # a Monday
+    epoch = _care_epoch(local_tz)
     plans = [(TaskType.CHECK_PESTS, "spider_mites", MITE_CHECK_EVERY)]
     if rinse is not None:
         plans.append(
@@ -400,7 +410,7 @@ def _dry_air_care(  # noqa: PLR0917 (private helper of add_care)
     for task_type, reason, every in plans:
         if now - since < every:
             continue
-        period = int((now - epoch) / every)
+        period = care_period(now, every, local_tz)
         start = max(epoch + period * every, since + every)
         tasks.append(
             TaskCandidate(
@@ -411,11 +421,45 @@ def _dry_air_care(  # noqa: PLR0917 (private helper of add_care)
                 severity=Severity.INFO,
                 reasons=(reason,),
                 details=(("limit", humidity_min),),
-                group=group,
                 started=start,
             )
         )
     return tasks
+
+
+def room_states_per_plant(
+    states: Mapping[str, Mapping[str, TaskState]],
+    humidity_sensors: Mapping[str, str],
+    local_tz: tzinfo,
+) -> dict[str, dict[str, TaskState]]:
+    """Task states of each plant, with the room tasks of 0.8 and older handed to every plant.
+
+    Up to 0.8 the dry-air care of plants sharing a humidity sensor was one task per room, keyed
+    ``room:<type>:<sensor>:<reason>-<start>`` and kept with the first plant (D-051). Since D-084
+    every plant has its own task for the same period, so a room's spider mite check or leaf rinse
+    that was done stays done for each plant using that sensor. Room air tasks are dropped: their
+    episode was acknowledged on every plant already (D-060).
+    """
+    result = {plant_id: dict(plant_states) for plant_id, plant_states in states.items()}
+    for plant_states in result.values():
+        for key in [k for k in plant_states if k.startswith("room:")]:
+            state = plant_states.pop(key)
+            try:
+                _room, kind, sensor, rest = key.split(":", 3)
+                reason, stamp = rest.split("-", 1)
+                task_type = TaskType(kind)
+                started = datetime.fromisoformat(stamp)
+            except ValueError:
+                continue
+            every = DRY_AIR_CARE.get(task_type)
+            if every is None or state.status is not TaskStatus.DONE:
+                continue
+            period = care_period(started, every, local_tz)
+            for plant_id, sensor_id in humidity_sensors.items():
+                if sensor_id == sensor and plant_id in result:
+                    new_key = task_key(plant_id, task_type, f"{reason}-p{period}")
+                    result[plant_id].setdefault(new_key, replace(state, key=new_key))
+    return result
 
 
 def manual_result(

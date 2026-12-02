@@ -71,3 +71,51 @@ async def test_options_flow_validates_openplantbook(hass: HomeAssistant, aioclie
     assert (
         entry.options["calendar_days"] == 7 and entry.options["openplantbook_client_secret"] == "y"
     )
+
+
+async def test_options_flow_saves_every_field(hass: HomeAssistant) -> None:
+    """Every field of the options form is stored, and shown again with its value (v0.8.0 lost
+    `summary_ai`: the form had the field but the saved options did not)."""
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    values = {
+        "calendar_days": 10,
+        "routine_tasks": False,
+        "air_warnings": False,
+        "photos": False,
+        "anomalies": ["weak_watering"],
+        "ai_task_entity": "ai_task.helper",
+        "summary_ai": True,
+        "summary_time": "07:30:00",
+        "task_language": "pl",
+        "openplantbook_client_id": "",
+        "openplantbook_client_secret": "",
+    }
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    fields = {str(key) for key in result["data_schema"].schema}
+    assert fields == set(values)  # a new field needs a value here and a key in the options
+    result = await hass.config_entries.options.async_configure(result["flow_id"], values)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert {key: entry.options[key] for key in values} == values
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in result["data_schema"].schema
+    }
+    assert suggested["summary_ai"] is True and suggested["summary_time"] == "07:30:00"
+
+
+async def test_options_form_shows_summary_ai_off_by_default(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = {
+        str(key): (key.description or {}).get("suggested_value")
+        for key in result["data_schema"].schema
+    }
+    assert suggested["summary_ai"] is False

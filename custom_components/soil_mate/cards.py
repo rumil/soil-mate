@@ -296,10 +296,7 @@ def _task(
     devices: dict[str, dr.DeviceEntry],
     area_name: Any,
 ) -> dict[str, Any]:
-    members = [m for m, _ in task.members] or [task.plant_id]
-    names = manager.plants()
-    room_task = bool(task.group and task.members)
-    area_ids = sorted({a for m in members if (a := _area(devices, m))})
+    area_id = _area(devices, task.plant_id)
     return {
         "key": task.key,
         "type": task.task_type.value,
@@ -309,14 +306,12 @@ def _task(
         "action": task_action(labels, manager, task),
         "target": task_target(manager, task),
         "why": task_why(labels, task, manager),
-        # Under the action: the room of a plant's task, the plants of a room's task.
-        "where": ", ".join(sorted(names[m].name for m in members if m in names))
-        if room_task
-        else area_name(_area(devices, task.plant_id)),
+        # Under the action: the plant's area, as a label (never inside a sentence, D-084).
+        "where": area_name(area_id),
         "description": task_advice(labels, task, manager),
-        "plant_ids": members,
-        "device_ids": [devices[m].id for m in members if m in devices],
-        "area_ids": area_ids,
+        "plant_ids": [task.plant_id],
+        "device_ids": [devices[task.plant_id].id] if task.plant_id in devices else [],
+        "area_ids": [area_id] if area_id else [],
         "buttons": task_buttons(labels, task),
     }
 
@@ -340,10 +335,9 @@ def _upcoming(
     """
     horizon = today + timedelta(days=UPCOMING_DAYS)
     soil_tasks = {
-        m
+        t.plant_id
         for t in manager.visible_tasks(today)
         if t.task_type in (TaskType.WATER, TaskType.CHECK_SOIL)
-        for m in ([m for m, _ in t.members] or [t.plant_id])
     }
     items: list[dict[str, Any]] = []
     for plant_id, coordinator in manager.coordinators.items():

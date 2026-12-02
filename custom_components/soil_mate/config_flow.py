@@ -248,6 +248,7 @@ class SoilMateOptionsFlow(OptionsFlow):
                             user_input.get(CONF_ANOMALIES, [t.value for t in AnomalyType])
                         ),
                         CONF_AI_TASK: user_input.get(CONF_AI_TASK) or None,
+                        CONF_SUMMARY_AI: bool(user_input.get(CONF_SUMMARY_AI, False)),
                         CONF_SUMMARY_TIME: user_input.get(CONF_SUMMARY_TIME) or None,
                         CONF_OPB_CLIENT_ID: client_id,
                         CONF_OPB_CLIENT_SECRET: secret,
@@ -290,6 +291,7 @@ class SoilMateOptionsFlow(OptionsFlow):
             CONF_ROUTINE_TASKS: True,
             CONF_AIR_WARNINGS: True,
             CONF_PHOTOS: True,
+            CONF_SUMMARY_AI: False,
             CONF_ANOMALIES: [t.value for t in AnomalyType],
         } | dict(self.config_entry.options)
         return self.async_show_form(

@@ -30,7 +30,7 @@
         "data_description": {
           "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io.",
           "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania.",
-          "task_language": "Zadania na liście i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno.",
+          "task_language": "Teksty zadań, powiadomienia, podsumowanie i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno.",
           "ai_task_entity": "Pisze podsumowanie roślin i profile gatunków spoza biblioteki. Zostaw puste, by wyłączyć funkcje AI.",
           "photos": "Pokazuje zdjęcie gatunku każdej rośliny z Wikimedia Commons (tylko wolne licencje). Wysyłany jest tylko klucz GBIF gatunku; zdjęcie pobierane jest raz i trzymane w pamięci podręcznej Home Assistanta.",
           "summary_ai": "Wyłączone: podsumowanie to zwykły tekst zbudowany z zadań, zawsze aktualny. Włączone: encja AI Task przeredagowuje je o godzinie poniżej; zdanie, które zmienia rośliny, nie jest używane."
@@ -376,9 +376,6 @@
         "air_too_dry": "Wilgotność powietrza od tygodnia ok. {value}%, ten gatunek potrzebuje co najmniej {limit}%. Pomoże nawilżacz albo zgrupowanie roślin; zraszanie działa tylko na krótko.",
         "too_cold": "W ostatniej dobie temperatura spadła do {value} °C, ten gatunek potrzebuje co najmniej {limit} °C. Sprawdź, czy nie ciągnie od okna lub drzwi.",
         "too_hot": "W ostatniej dobie temperatura wzrosła do {value} °C, ten gatunek znosi do {limit} °C. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca.",
-        "air_too_dry_room": "Wilgotność powietrza od tygodnia ok. {value}%. Potrzebują więcej: {plants}. Pomoże nawilżacz albo zgrupowanie roślin; zraszanie działa tylko na krótko.",
-        "too_cold_room": "W ostatniej dobie temperatura spadła do {value} °C. Za zimno dla: {plants}. Sprawdź, czy nie ciągnie od okna lub drzwi.",
-        "too_hot_room": "W ostatniej dobie temperatura wzrosła do {value} °C. Za gorąco dla: {plants}. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca.",
         "estimated_check_keep_moist": "Szacunek z gatunku i doniczki. Podlej, gdy wierzch zaczyna przesychać. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
         "estimated_check_top_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: wierzchnie 2-3 cm suche w dotyku. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
         "estimated_check_mostly_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
@@ -390,13 +387,9 @@
         "below_fallback_level": "Wilgotność ziemi {moisture}%, poniżej ostrożnego poziomu {threshold}% od {since}. Soil Mate wciąż uczy się tej doniczki, więc prosi o sprawdzenie, a nie o podlanie: podlej, jeśli ziemia jest sucha dla tej rośliny.",
         "low_after_watering": "Podlana mniej niż dobę temu, a czujnik wciąż pokazuje {moisture}% (próg podlewania {threshold}%). Sprawdź, czy woda wsiąkła przy czujniku, czy spłynęła po ściance doniczki.",
         "air_too_dry_no_humidifier": "Wilgotność powietrza od tygodnia ok. {value}%; ten gatunek potrzebuje co najmniej {limit}%. Bez nawilżacza: odsuń roślinę od kaloryfera i postaw blisko innych roślin; tacka z mokrym keramzytem pod doniczką (doniczka nad wodą) trochę pomaga. Zraszanie nie pomaga: działa kilka minut.",
-        "air_too_dry_no_humidifier_room": "Wilgotność powietrza od tygodnia ok. {value}%. Potrzebują więcej: {plants}. Bez nawilżacza: odsuń je od kaloryfera i ustaw razem; tacka z mokrym keramzytem pod doniczką (doniczka nad wodą) trochę pomaga. Zraszanie nie pomaga: działa kilka minut.",
         "spider_mites": "Suche powietrze sprzyja przędziorkom. Obejrzyj spód liści: szukaj delikatnej pajęczynki i drobnych jasnych plamek. Jeśli je znajdziesz, opłucz roślinę pod prysznicem i odstaw ją od innych.",
-        "spider_mites_room": "Suche powietrze sprzyja przędziorkom. Obejrzyj spód liści: {plants}. Szukaj delikatnej pajęczynki i drobnych jasnych plamek. Jeśli je znajdziesz, opłucz tę roślinę pod prysznicem i odstaw ją od innych.",
         "rinse_leaves": "Opłucz liście letnią wodą pod prysznicem albo przetrzyj je wilgotną ściereczką, także od spodu: usuwa to kurz i przędziorki.",
-        "rinse_leaves_room": "Opłucz liście letnią wodą pod prysznicem albo przetrzyj je wilgotną ściereczką, także od spodu: {plants}. Usuwa to kurz i przędziorki.",
-        "brush_leaves": "Liście tej rośliny muszą pozostać suche: zmieć kurz miękkim, suchym pędzelkiem.",
-        "brush_leaves_room": "Liście tych roślin muszą pozostać suche: {plants}. Zmieć kurz miękkim, suchym pędzelkiem."
+        "brush_leaves": "Liście tej rośliny muszą pozostać suche: zmieć kurz miękkim, suchym pędzelkiem."
       }
     },
     "pot_material": {
@@ -469,7 +462,6 @@
         "estimated_check": "Szacunek, brak czujnika",
         "wet_too_long": "Mokro od {days} dni",
         "air_too_dry": "Powietrze ok. {value}%, potrzeba {limit}%",
-        "air_too_dry_room": "Powietrze ok. {value}%",
         "too_cold": "Spadło do {value} °C",
         "too_hot": "Doszło do {value} °C",
         "spider_mites": "Suche powietrze sprzyja przędziorkom",

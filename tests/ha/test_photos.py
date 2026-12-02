@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import aiohttp
 import pytest
@@ -23,6 +27,7 @@ from custom_components.soil_mate.knowledge.photos import (
     WIKIDATA,
     Photo,
     PhotoError,
+    complete_image,
     download,
     find_photo,
     free_licence,
@@ -38,7 +43,7 @@ SPECIES = {
     "monstera_deliciosa": (2868241, "Q161077", "Monstera deliciosa2.jpg"),
     "streptocarpus_ionanthus": (6710927, "Q50870323", "Potted African violet.jpg"),
 }
-JPEG = b"\xff\xd8\xff\xe0" + b"0" * 100
+JPEG = b"\xff\xd8\xff\xe0" + b"0" * 100 + b"\xff\xd9"
 
 
 def fixture(name: str) -> Any:
@@ -170,6 +175,59 @@ async def test_download_checks_type_and_size(
         await download(session, photo)
 
 
+class _Network:
+    """A response body that arrives in pieces over time, as from a real server (the test
+    client of Home Assistant hands over the whole body at once, which hid the v0.8.0 bug)."""
+
+    def __init__(self, body: bytes, piece: int) -> None:
+        self.body, self.piece = body, piece
+        self.content_type = "image/jpeg"
+        self.content = aiohttp.StreamReader(
+            Mock(_reading_paused=False),
+            limit=2**16,
+            loop=asyncio.get_running_loop(),
+        )
+
+    def raise_for_status(self) -> None:
+        return None
+
+    async def send(self) -> None:
+        for start in range(0, len(self.body), self.piece):
+            self.content.feed_data(self.body[start : start + self.piece])
+            await asyncio.sleep(0)
+        self.content.feed_eof()
+
+    @asynccontextmanager
+    async def get(self, *_args: Any, **_kwargs: Any) -> AsyncIterator[_Network]:
+        sending = asyncio.create_task(self.send())
+        await asyncio.sleep(0)  # the first piece has arrived, the rest is on its way
+        yield self
+        await sending
+
+
+async def test_download_reads_the_whole_body_in_pieces(hass: HomeAssistant) -> None:
+    """v0.8.0 kept only the first piece (13.6 KB of a 67.6 KB thumbnail)."""
+    body = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 260 + b"\xff\xd9"
+    photo = Photo("a.jpg", "https://upload.example/a.jpg", "image/jpeg", "CC0", "https://c/a")
+    network = _Network(body, piece=13_646)
+    assert await download(network, photo) == body  # type: ignore[arg-type]
+
+
+async def test_download_rejects_a_cut_off_image(hass: HomeAssistant) -> None:
+    photo = Photo("a.jpg", "https://upload.example/a.jpg", "image/jpeg", "CC0", "https://c/a")
+    with pytest.raises(PhotoError):
+        await download(_Network(JPEG[:-2], piece=10), photo)  # type: ignore[arg-type]
+
+
+def test_complete_images() -> None:
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 20 + b"IEND\xaeB`\x82"
+    webp = b"RIFF" + (12).to_bytes(4, "little") + b"WEBP" + b"VP8 " + b"0000"
+    assert complete_image(JPEG, "image/jpeg") and not complete_image(JPEG[:-2], "image/jpeg")
+    assert complete_image(png, "image/png") and not complete_image(png[:-4], "image/png")
+    assert complete_image(webp, "image/webp") and not complete_image(webp[:-1], "image/webp")
+    assert not complete_image(b"", "image/jpeg") and not complete_image(JPEG, "image/gif")
+
+
 @pytest.mark.parametrize(
     ("code", "free"),
     [
@@ -198,7 +256,7 @@ def test_plain_text() -> None:
 
 # --- The integration: cache, static URL, status picture, toggles (D-077) ---
 
-PHOTO_URL = "/soil_mate/photos/5361899.jpg"
+PHOTO_URL = f"/soil_mate/photos/5361899.jpg?v={hashlib.sha256(JPEG).hexdigest()[:10]}"
 
 
 def thumbnail(species: str) -> str:
@@ -357,6 +415,26 @@ async def test_lost_file_is_fetched_again(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert aioclient_mock.call_count == 8
     assert _status(hass).attributes["entity_picture"] == PHOTO_URL
+
+
+@pytest.mark.photo_requests
+async def test_cut_off_file_from_080_is_fetched_again_under_a_new_url(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """v0.8.0 saved the first ~14 KB of each photo; browsers keep a photo URL for a month."""
+    mock_ficus(aioclient_mock)
+    entry = await _setup_ficus(hass, tmp_path, make_entry)
+    cached = tmp_path / ".cache" / "soil_mate" / "photos" / "5361899.jpg"
+    cached.write_bytes(JPEG[:40])  # what 0.8.0 left behind
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert aioclient_mock.call_count == 8  # looked up and downloaded again
+    assert cached.read_bytes() == JPEG
+    assert _status(hass).attributes["entity_picture"] == PHOTO_URL
+    assert (await _get_status(hass))["photo"]["url"] == PHOTO_URL
 
 
 @pytest.mark.photo_requests

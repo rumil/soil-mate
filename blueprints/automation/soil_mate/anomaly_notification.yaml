@@ -3,7 +3,9 @@ blueprint:
   description: >-
     Example of the `soil_mate_anomaly` event: when Soil Mate notices a problem (soil wet for too
     long, a watering that barely raised the moisture), send its title and message once, to phones
-    or through your own script. The texts are in the language of task texts.
+    or through your own script (all anomalies or only critical ones). Optional quiet hours hold
+    back warnings; critical anomalies are always sent. The texts are in the language of task
+    texts.
   domain: automation
   author: Soil Mate
   source_url: https://github.com/rumil/soil-mate/blob/main/blueprints/automation/soil_mate/anomaly_notification.yaml
@@ -12,7 +14,9 @@ blueprint:
   input:
     devices:
       name: Phones
-      description: Mobile app devices that get the push.
+      description: >-
+        Mobile app devices that get the push. Their notify entities are also passed to the script
+        as `targets`.
       default: []
       selector:
         device:
@@ -42,13 +46,38 @@ blueprint:
     script:
       name: Script (optional)
       description: >-
-        Called with title, message, notification_id and severity instead of the phone push, for
+        Called instead of the phone push with title, message, notification_id, severity
+        (warning or critical), targets (the phones' notify entities), plant and device_id, for
         example your own alert script. Leave empty to push to the phones.
       default: ""
       selector:
         entity:
           filter:
             domain: script
+    script_for:
+      name: Send through the script
+      description: With "only critical", warnings go to the phones as a push.
+      default: all
+      selector:
+        select:
+          options:
+            - label: All anomalies
+              value: all
+            - label: Only critical anomalies
+              value: critical
+    quiet_start:
+      name: Quiet hours start
+      description: >-
+        Warnings are not sent between start and end; critical anomalies always are. Same time for
+        both means no quiet hours.
+      default: "00:00:00"
+      selector:
+        time: {}
+    quiet_end:
+      name: Quiet hours end
+      default: "00:00:00"
+      selector:
+        time: {}
 
 mode: queued
 max_exceeded: silent
@@ -62,18 +91,34 @@ variables:
   kinds: !input kinds
   plants: !input plants
   script: !input script
+  script_for: !input script_for
+  quiet_start: !input quiet_start
+  quiet_end: !input quiet_end
   data: "{{ trigger.event.data }}"
   notification_id: "soil_mate_{{ data.anomaly }}_{{ data.plant_id }}"
+  critical: "{{ data.severity == 'critical' }}"
+  quiet: >-
+    {% set t = now().strftime('%H:%M:%S') %}
+    {% if quiet_start == quiet_end %}{{ false }}
+    {% elif quiet_start < quiet_end %}{{ quiet_start <= t < quiet_end }}
+    {% else %}{{ t >= quiet_start or t < quiet_end }}{% endif %}
+  targets: >-
+    {% set ns = namespace(e=[]) %}
+    {% for d in devices %}
+      {% set ns.e = ns.e + (device_entities(d) | select('match', 'notify[.]') | list) %}
+    {% endfor %}
+    {{ ns.e }}
 
 conditions:
   - condition: template
     value_template: >-
-      {{ data.anomaly in kinds and (plants | count == 0 or data.device_id in plants) }}
+      {{ data.anomaly in kinds and (plants | count == 0 or data.device_id in plants)
+         and (critical or not quiet) }}
 
 actions:
   - if:
       - condition: template
-        value_template: "{{ script != '' }}"
+        value_template: "{{ script != '' and (script_for == 'all' or critical) }}"
     then:
       - action: "{{ script }}"
         data:
@@ -81,6 +126,9 @@ actions:
           message: "{{ data.message }}"
           notification_id: "{{ notification_id }}"
           severity: "{{ data.severity }}"
+          targets: "{{ targets }}"
+          plant: "{{ data.plant }}"
+          device_id: "{{ data.device_id }}"
     else:
       - repeat:
           for_each: >-

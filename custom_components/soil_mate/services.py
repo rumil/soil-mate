@@ -150,13 +150,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
                             "severity": t.severity.name.lower(),
                         }
                         for t in tasks
-                        if plant_id in ({m for m, _ in t.members} or {t.plant_id})
+                        if t.plant_id == plant_id
                     ],
                 }
             )
-        shown = [
-            t for t in tasks if only is None or only in ({m for m, _ in t.members} or {t.plant_id})
-        ]
+        shown = [t for t in tasks if only is None or t.plant_id == only]
         return cast(
             ServiceResponse,
             {
@@ -225,7 +223,7 @@ def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any
     """
     labels = manager.labels
     names = manager.plants()
-    members = [m for m, _ in task.members] or [task.plant_id]
+    members = [task.plant_id]
     summary = task_summary(labels, manager, task)
     target = task_target(manager, task)
     kinds = {"done": "DONE", "dry": "DRY", "moist": "MOIST"}

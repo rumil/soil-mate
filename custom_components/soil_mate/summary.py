@@ -2,7 +2,7 @@
 
 One line per kind of action ("Water: Peace lily."), then what comes up in the next days. AI may
 only reword each line on its own; a reworded sentence is kept only if it names exactly the plants
-and rooms of its line, so two different actions can never be merged into one sentence.
+of its line, so two different actions can never be merged into one sentence.
 """
 
 from __future__ import annotations
@@ -19,14 +19,14 @@ from .core.tasks import TaskType, task_order
 from .knowledge.library import fold
 from .manager import SoilMateManager
 from .overview import STATUS_ACTIONS
-from .texts import MONTHS_EN, place_name
+from .texts import MONTHS_EN
 
 UPCOMING_DAYS = 3
 
 
 @dataclass(frozen=True, slots=True)
 class Line:
-    """One sentence of the summary: a label and the plants (or rooms) it concerns."""
+    """One sentence of the summary: a label and the plants it concerns."""
 
     label: str
     items: tuple[str, ...] = ()
@@ -64,15 +64,9 @@ def summary_lines(
         own = plants.get(task.plant_id)
         if task.task_type is TaskType.CUSTOM and own and own.custom_name:
             label = own.custom_name
-        if task.group and task.members:
-            room = place_name(hass, task.group)
-            members = sorted(plants[m].name for m, _ in task.members if m in plants)
-            busy.update(m for m, _ in task.members)
-            entry = (f"{room} ({', '.join(members)})", (room, *members))
-        else:
-            name = own.name if own else task.plant_id
-            busy.add(task.plant_id)
-            entry = (name, (name,))
+        name = own.name if own else task.plant_id
+        busy.add(task.plant_id)
+        entry = (name, (name,))
         if entry not in grouped.setdefault(label, []):
             grouped[label].append(entry)
     for plant_id, coordinator in manager.coordinators.items():
@@ -135,7 +129,7 @@ def mentions(text: str, name: str) -> bool:
 def checked_sentences(
     sentences: Sequence[str], lines: Sequence[Line], known_names: Sequence[str]
 ) -> str | None:
-    """The reworded summary, or None when a sentence lost or added a plant or room, or lost a
+    """The reworded summary, or None when a sentence lost or added a plant, or lost a
     date. Only names and dates can be checked; the wording of the action is the model's."""
     if len(sentences) != len(lines):
         return None

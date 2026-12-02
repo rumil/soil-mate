@@ -21,6 +21,8 @@ HEADERS: Final = {"User-Agent": "SoilMate (https://github.com/rumil/soil-mate)"}
 TIMEOUT: Final = aiohttp.ClientTimeout(total=20)
 THUMB_WIDTH: Final = 500  # px; a standard Commons size (about 150 KB), sharp on a card tile
 MAX_BYTES: Final = 2_000_000
+CHUNK: Final = 64 * 1024
+PNG_END: Final = b"IEND\xaeB`\x82"  # the last chunk of every PNG, with its CRC
 MIMES: Final = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 MAX_FILES: Final = 3  # images tried per species (an item may list several)
 
@@ -171,15 +173,41 @@ async def find_photo(session: aiohttp.ClientSession, gbif_key: int) -> Photo | N
 
 
 async def download(session: aiohttp.ClientSession, photo: Photo) -> bytes:
-    """The thumbnail's bytes (at most ``MAX_BYTES``)."""
+    """The thumbnail's complete bytes (at most ``MAX_BYTES``).
+
+    The body is read to its end: ``StreamReader.read(n)`` returns only what has arrived so far,
+    which cut every photo of v0.8.0 after its first network chunk (about 14 KB).
+    """
+    body = bytearray()
     try:
         async with session.get(photo.url, headers=HEADERS, timeout=TIMEOUT) as resp:
             resp.raise_for_status()
             if resp.content_type not in MIMES:
                 raise PhotoError(f"not an image: {resp.content_type}")
-            body = await resp.content.read(MAX_BYTES + 1)
+            mime = resp.content_type
+            async for chunk in resp.content.iter_chunked(CHUNK):
+                body += chunk
+                if len(body) > MAX_BYTES:
+                    raise PhotoError("image too large")
     except (aiohttp.ClientError, TimeoutError) as err:
         raise PhotoError(str(err)) from err
-    if len(body) > MAX_BYTES or not body:
-        raise PhotoError("image too large or empty")
-    return body
+    if not complete_image(bytes(body), mime):
+        raise PhotoError("image empty or incomplete")
+    return bytes(body)
+
+
+def complete_image(body: bytes, mime: str) -> bool:
+    """Whether the bytes are a whole image of this type (its start and end markers are there)."""
+    match mime:
+        case "image/jpeg":
+            return body.startswith(b"\xff\xd8") and body.rstrip(b"\x00\r\n ").endswith(b"\xff\xd9")
+        case "image/png":
+            return body.startswith(b"\x89PNG\r\n\x1a\n") and body.endswith(PNG_END)
+        case "image/webp":
+            return (
+                len(body) >= 12
+                and body[:4] == b"RIFF"
+                and body[8:12] == b"WEBP"
+                and int.from_bytes(body[4:8], "little") + 8 <= len(body)
+            )
+    return False

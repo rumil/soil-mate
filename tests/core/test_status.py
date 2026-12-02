@@ -7,14 +7,23 @@ from custom_components.soil_mate.core.events import CareEvent, EventSource, Even
 from custom_components.soil_mate.core.forecast import Confidence, Forecast
 from custom_components.soil_mate.core.profile import Layer, Origin, default_profile, resolve
 from custom_components.soil_mate.core.status import (
+    MITE_CHECK_EVERY,
     LearningStage,
     PlantInputs,
     PlantStatus,
     ThresholdKind,
     add_care,
+    care_period,
     evaluate,
+    room_states_per_plant,
 )
-from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType, merge_groups
+from custom_components.soil_mate.core.tasks import (
+    Severity,
+    TaskCandidate,
+    TaskState,
+    TaskStatus,
+    TaskType,
+)
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
 
@@ -341,7 +350,6 @@ def test_dry_air_without_humidifier_gives_care_that_helps() -> None:
     limits = {"humidity_min": 60.0, "temperature_min": 18.0, "temperature_max": 30.0}
     dry = AirResult(humidity_7d=36.0, humidity_24h=35.0, problems=(AirProblem.TOO_DRY,))
     ok = evaluate(inputs())
-    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
 
     def care(days: float, **kw: object) -> tuple[PlantStatus, list[TaskCandidate]]:
         result, _ = add_care(
@@ -351,7 +359,6 @@ def test_dry_air_without_humidifier_gives_care_that_helps() -> None:
             air=dry,
             air_since={"air_too_dry": NOW},
             routine_tasks=[],
-            air_sensors=room,
             **(limits | kw),  # type: ignore[arg-type]
         )
         return result.status, list(result.tasks)
@@ -362,14 +369,15 @@ def test_dry_air_without_humidifier_gives_care_that_helps() -> None:
     assert advice.reasons == ("air_too_dry", "no_humidifier")
     assert care(0, humidifier=True)[1][0].reasons == ("air_too_dry",)
 
-    # Checked off: the episode is acknowledged, the status follows the soil again.
+    # Checked off: the episode is acknowledged, no task, the status follows the soil again.
     status, tasks = care(0, acknowledged={"air_too_dry": NOW})
-    assert status is PlantStatus.OK and [t.task_type for t in tasks] == [TaskType.AIR]
+    assert status is PlantStatus.OK and tasks == []
 
-    # A week in: a spider mite check for the room; two weeks: also a leaf rinse.
+    # A week in: a spider mite check for the plant; two weeks: also a leaf rinse.
     _, week = care(7.5, acknowledged={"air_too_dry": NOW})
     mites = next(t for t in week if t.task_type is TaskType.CHECK_PESTS)
-    assert mites.reasons == ("spider_mites",) and mites.group == "sensor.room_humidity"
+    assert mites.reasons == ("spider_mites",) and mites.plant_id == "p1"
+    assert mites.key.startswith("plant:p1:check_pests:spider_mites-p")
     assert mites.due == (NOW + timedelta(days=7)).date() and mites.severity is Severity.INFO
     assert not any(t.task_type is TaskType.CLEAN for t in week)
     _, fortnight = care(14.5, acknowledged={"air_too_dry": NOW})
@@ -386,12 +394,11 @@ def test_dry_air_without_humidifier_gives_care_that_helps() -> None:
     )
 
 
-def test_room_care_tasks_are_one_occurrence_per_period_for_all_plants() -> None:
-    """Review: plants whose dry spells began on different days must share one room task per
-    period, or the merged key changes at every plant's boundary and the task keeps returning."""
+def test_each_plant_has_its_own_dry_air_care_on_a_shared_calendar() -> None:
+    """D-084: no room tasks; plants whose dry spells began on different days still have their
+    spider mite check on the same days, and each keeps one key per period."""
     limits = {"humidity_min": 50.0, "temperature_min": 18.0, "temperature_max": 30.0}
     dry = AirResult(humidity_7d=36.0, problems=(AirProblem.TOO_DRY,))
-    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
 
     def tasks(plant: str, since: datetime, now: datetime) -> list[TaskCandidate]:
         result, _ = add_care(
@@ -401,42 +408,48 @@ def test_room_care_tasks_are_one_occurrence_per_period_for_all_plants() -> None:
             air=dry,
             air_since={"air_too_dry": since},
             routine_tasks=[],
-            air_sensors=room,
             **limits,  # type: ignore[arg-type]
         )
         return [t for t in result.tasks if t.task_type is TaskType.CHECK_PESTS]
 
     a_since, b_since = NOW - timedelta(days=30), NOW - timedelta(days=25)
-    keys = set()
+    keys: dict[str, set[str]] = {"a": set(), "b": set()}
     for hours in range(0, 24 * 21, 6):
         now = NOW + timedelta(hours=hours)
-        merged = merge_groups(tasks("a", a_since, now) + tasks("b", b_since, now))
-        assert len(merged) == 1
-        keys.add(merged[0].key)
-    assert len(keys) in (3, 4)  # one per week over three weeks, never every few days
+        [a], [b] = tasks("a", a_since, now), tasks("b", b_since, now)
+        assert a.plant_id == "a" and b.plant_id == "b" and a.due == b.due
+        keys["a"].add(a.key)
+        keys["b"].add(b.key)
+    assert all(len(k) in (3, 4) for k in keys.values())  # one per week, never every few days
 
 
-def test_room_advice_splits_by_humidifier_choice() -> None:
-    limits = {"humidity_min": 50.0, "temperature_min": 18.0, "temperature_max": 30.0}
-    dry = AirResult(humidity_7d=36.0, problems=(AirProblem.TOO_DRY,))
-    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
-    found = []
-    for plant, humidifier in (("a", True), ("b", False)):
-        result, _ = add_care(
-            evaluate(inputs(plant_id=plant)),
-            plant_id=plant,
-            now=NOW,
-            air=dry,
-            air_since={},
-            routine_tasks=[],
-            air_sensors=room,
-            humidifier=humidifier,
-            **limits,  # type: ignore[arg-type]
-        )
-        found += [t for t in result.tasks if t.task_type is TaskType.AIR]
-    merged = merge_groups(found)
-    assert sorted(t.reasons for t in merged) == [("air_too_dry",), ("air_too_dry", "no_humidifier")]
-    assert len({t.key for t in merged}) == 2
+def test_room_tasks_of_080_stay_done_for_each_plant() -> None:
+    """Upgrade (D-084): a room's done mite check or leaf rinse is done for every plant using
+    that humidity sensor; room air tasks are dropped (acknowledged per plant already)."""
+    done = TaskState(
+        "x", TaskStatus.DONE, completed_at=NOW, completed_by="u1", last_seen=NOW.date()
+    )
+    stamp = NOW.isoformat(timespec="minutes")
+    states = {
+        "a": {
+            f"room:check_pests:sensor.room_humidity:spider_mites-{stamp}": done,
+            f"room:clean:sensor.room_humidity:rinse_leaves-{stamp}": TaskState("y"),  # open
+            f"room:air:sensor.room_humidity:air_too_dry+no_humidifier-{stamp}": done,
+            "plant:a:water:1": done,
+        },
+        "b": {},
+        "c": {},
+    }
+    sensors = {"a": "sensor.room_humidity", "b": "sensor.room_humidity", "c": "sensor.other"}
+    split = room_states_per_plant(states, sensors, UTC)
+    period = care_period(NOW, MITE_CHECK_EVERY, UTC)
+    for plant in ("a", "b"):
+        key = f"plant:{plant}:check_pests:spider_mites-p{period}"
+        assert split[plant][key].status is TaskStatus.DONE and split[plant][key].key == key
+    assert split["c"] == {}
+    assert not any(k.startswith("room:") for s in split.values() for k in s)
+    assert split["a"]["plant:a:water:1"] is done
+    assert len(split["a"]) == 2 and len(split["b"]) == 1
 
 
 def test_a_weak_watering_starts_the_task_at_the_new_cycle() -> None:

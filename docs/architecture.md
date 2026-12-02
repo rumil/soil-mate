@@ -57,7 +57,8 @@ and a test.
 ## State of the implementation
 
 - M1: plants and lifecycle, sensor assignment, species library (6 species), GBIF, OpenPlantbook
-  adapter with cache, Store, status with the cautious fallback only (D-025), to-do list, services,
+  adapter with cache, Store, status with the cautious fallback only (D-025), to-do list (removed in
+  0.8, D-081), services,
   Repairs, diagnostics.
 - M2: history from recorder statistics (`history.py`), watering detection (`core/detection.py`),
   cycles, wet anchor and thresholds (`core/cycles.py`, `core/limits.py`), forecast with the

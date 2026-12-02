@@ -119,7 +119,7 @@ async def test_routines_due_complete_and_move(
     assert await open_tasks(hass) == []
 
 
-async def test_dry_air_gives_one_task_with_advice_per_episode(
+async def test_dry_air_gives_each_plant_a_task_with_advice_per_episode(
     recorder_mock: Recorder,
     hass: HomeAssistant,
     make_sensor: Callable[..., FakeSensor],
@@ -174,38 +174,46 @@ async def test_dry_air_gives_one_task_with_advice_per_episode(
     status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
     assert status.state == "air_too_dry" and "air_too_dry" in status.attributes["reasons"]
     assert hass.states.get(entity(hass, entry, "p2", "sensor:status")).state == "air_too_dry"
-    # One task for the room, listing what each plant needs (brief 6.6 advice, owner's choice).
-    (item,) = await open_tasks(hass)
-    assert item["summary"] == "Air too dry: Living room"
-    assert item["description"].startswith("Air humidity has averaged about 36% for a week.")
-    assert "Anthurium (60%); Lily (40%)" in item["description"]
-    assert "Without a humidifier" in item["description"]  # D-060: no humidifier by default
+    # Each plant has its own task, named by the plant, never by the area: area names are in Home
+    # Assistant's language, which need not be the task language (D-084).
+    items = await open_tasks(hass)
+    assert sorted(i["summary"] for i in items) == ["Air too dry: Anthurium", "Air too dry: Lily"]
+    anthurium = next(i for i in items if i["plant_ids"] == ["p1"])
+    assert anthurium["description"].startswith("Air humidity has averaged about 36% for a week;")
+    assert "at least 60%" in anthurium["description"]
+    assert "Without a humidifier" in anthurium["description"]  # D-060: no humidifier by default
+    assert not any("Living room" in str(i) for i in items)
+    summary = hass.states.get("sensor.soil_mate_summary").attributes["text"]
+    assert "Air too dry: Anthurium, Lily." in summary and "Living room" not in summary
 
-    # Acknowledged once: it does not come back while the air stays dry, and the episode no
-    # longer drives the status of the plants in the room (D-060).
-    await complete_task(hass, item["key"])
+    # Acknowledged: it does not come back while the air stays dry, and the episode no longer
+    # drives that plant's status (D-060); the other plant still has its own task.
+    await complete_task(hass, anthurium["key"])
     freezer.tick(timedelta(days=1))
     _report(hass, probe)
     _report(hass, other)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert await open_tasks(hass) == []
+    assert [i["summary"] for i in await open_tasks(hass)] == ["Air too dry: Lily"]
     status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
     assert status.state == "ok" and "air_too_dry" in status.attributes["reasons"]
-    assert hass.states.get(entity(hass, entry, "p2", "sensor:status")).state == "ok"
+    assert hass.states.get(entity(hass, entry, "p2", "sensor:status")).state == "air_too_dry"
     assert (
         hass.states.get(entity(hass, entry, "p1", "binary_sensor:needs_attention")).state == "off"
     )
 
-    # A week into the dry spell: one spider mite check for the room.
+    # A week into the dry spell: a spider mite check for each plant, due the same day.
     freezer.tick(timedelta(days=6, hours=1))
     _report(hass, probe)
     _report(hass, other)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
-    (mites,) = await open_tasks(hass)
-    assert mites["summary"] == "Check for spider mites: Living room"
-    assert "Anthurium, Lily" in mites["description"]
+    mites = [i for i in await open_tasks(hass) if i["type"] == "check_pests"]
+    assert sorted(i["summary"] for i in mites) == [
+        "Check for spider mites: Anthurium",
+        "Check for spider mites: Lily",
+    ]
+    assert len({i["due"] for i in mites}) == 1
 
 
 async def test_routines_step(
