@@ -63,7 +63,7 @@ export interface PlantData {
   next_fertilizing: string | null;
   next_repotting: string | null;
   bars: BarData[];
-  photo: { url: string; author: string | null; license: string; source: string } | null;
+  photo: { url: string; source: string } | null;
 }
 
 export interface CardData {

@@ -27,7 +27,11 @@
     "range_from": "Dobrze: od {min}",
     "threshold_learned": "Podlej poniżej {threshold}% (nauczony próg tej doniczki)",
     "no_sensor": "Brak czujnika",
-    "photos": "Zdjęcia: Wikimedia Commons. Autor i licencja w szczegółach rośliny.",
+    "photos": "Zdjęcia: OpenPlantbook.",
+    "close": "Zamknij",
+    "editor_on_click": "Kliknięcie rośliny",
+    "on_click_expand": "Pokaż szczegóły pod kafelkiem",
+    "on_click_more_info": "Otwórz okno Home Assistanta",
     "choose_plant": "Wybierz roślinę w ustawieniach karty.",
     "plant_missing": "Tej rośliny nie ma w Soil Mate.",
     "not_set_up": "Soil Mate nie jest skonfigurowany."
@@ -57,10 +61,8 @@
         { "kind": "air_humidity", "entity_id": "sensor.room_a_humidity", "min": 50 }
       ],
       "photo": {
-        "url": "/soil_mate/photos/2868241.jpg",
-        "author": null,
-        "license": "CC BY-SA 3.0",
-        "source": "https://commons.wikimedia.org/wiki/File:Example.jpg"
+        "url": "/soil_mate/photos/opb-1a2b3c4d5e6f7a8b.jpg?v=0123456789",
+        "source": "OpenPlantbook"
       }
     },
     {

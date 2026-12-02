@@ -201,6 +201,15 @@ class KnowledgeCache:
         self.items[key] = value
         self._store.async_delay_save(self._data, SAVE_DELAY_S)
 
+    @callback
+    def async_drop(self, keys: list[str]) -> None:
+        """Forget entries (e.g. of a data source no longer used)."""
+        if not keys:
+            return
+        for key in keys:
+            self.items.pop(key, None)
+        self._store.async_delay_save(self._data, SAVE_DELAY_S)
+
     def _data(self) -> dict[str, Any]:
         return {"items": self.items}
 

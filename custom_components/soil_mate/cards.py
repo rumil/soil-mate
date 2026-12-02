@@ -275,9 +275,7 @@ def _plant(
         "bars": bars,
         "photo": {
             "url": photo.url,
-            "author": photo.photo.author,
-            "license": photo.photo.license,
-            "source": photo.photo.source_url,
+            "source": photo.photo.source,
         }
         if photo
         else None,

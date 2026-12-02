@@ -128,10 +128,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     "no_data_since": _iso(snap.no_data_since),
                     "photo": {
                         "url": snap.photo.url,
-                        "author": snap.photo.photo.author,
-                        "license": snap.photo.photo.license,
-                        "license_url": snap.photo.photo.license_url,
-                        "source": snap.photo.photo.source_url,
+                        "source": snap.photo.photo.source,
                     }
                     if snap.photo
                     else None,

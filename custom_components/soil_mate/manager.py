@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 from homeassistant.util.ulid import ulid_now
@@ -30,6 +31,8 @@ from .const import (
     CONF_GBIF_KEY,
     CONF_HUMIDIFIER,
     CONF_MANUAL_THRESHOLD,
+    CONF_OPB_CLIENT_ID,
+    CONF_OPB_CLIENT_SECRET,
     CONF_OVERRIDES,
     CONF_PAUSE_IN_REST,
     CONF_PHOTO,
@@ -61,6 +64,7 @@ from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
 from .core.status import room_states_per_plant
 from .knowledge.library import Library
+from .knowledge.openplantbook import OpenPlantbookClient
 from .knowledge.resolver import plant_profile
 from .photos import PlantPhotos, StoredPhoto
 from .store import KnowledgeCache, SoilMateStore
@@ -180,6 +184,7 @@ class SoilMateManager:
         self.library = library
         self.coordinators: dict[str, PlantCoordinator] = {}
         self.photos = PlantPhotos(hass, knowledge)
+        self._opb: OpenPlantbookClient | None = None
         self._task_listeners: list[Callable[[], None]] = []
         self.labels: dict[str, str] = {}  # selector texts in the task language (notifications)
 
@@ -221,29 +226,56 @@ class SoilMateManager:
         entry = self.library.get(plant.species_id) if plant.species_id else None
         return entry.gbif_key if entry else None
 
+    def opb_client(self) -> OpenPlantbookClient | None:
+        """OpenPlantbook, when the user has set it up (the options flow reloads the entry)."""
+        client_id = self.entry.options.get(CONF_OPB_CLIENT_ID)
+        secret = self.entry.options.get(CONF_OPB_CLIENT_SECRET)
+        if not client_id or not secret:
+            return None
+        if self._opb is None:
+            self._opb = OpenPlantbookClient(async_get_clientsession(self.hass), client_id, secret)
+        return self._opb
+
+    def photo_name(self, plant: PlantConfig) -> str | None:
+        """The scientific name the plant's photo is looked up by."""
+        if plant.scientific_name:
+            return plant.scientific_name
+        entry = self.library.get(plant.species_id) if plant.species_id else None
+        return entry.scientific_name if entry else None
+
     def photos_enabled(self, plant: PlantConfig) -> bool:
+        """Photos come only from OpenPlantbook, so they need its credentials (D-089)."""
         return (
-            bool(self.entry.options.get(CONF_PHOTOS, True)) and plant.photo and not plant.archived
+            bool(self.entry.options.get(CONF_PHOTOS, True))
+            and bool(self.entry.options.get(CONF_OPB_CLIENT_ID))
+            and bool(self.entry.options.get(CONF_OPB_CLIENT_SECRET))
+            and plant.photo
+            and not plant.archived
         )
 
     def plant_photo(self, plant: PlantConfig) -> StoredPhoto | None:
         """The species photo shown for this plant, if photos are on and one is cached."""
-        key = self.gbif_key(plant)
-        return self.photos.get(key) if key and self.photos_enabled(plant) else None
+        name = self.photo_name(plant)
+        return self.photos.get(name) if name and self.photos_enabled(plant) else None
 
-    def photo_keys(self) -> set[int]:
-        """Species whose photo is wanted by at least one plant."""
-        return {
-            key
-            for plant in self.plants().values()
-            if self.photos_enabled(plant) and (key := self.gbif_key(plant))
-        }
+    def photo_names(self) -> dict[str, dict[str, Any] | None]:
+        """Species whose photo is wanted by at least one plant, with the OpenPlantbook record
+        already cached for them (species outside the library)."""
+        wanted: dict[str, dict[str, Any] | None] = {}
+        for plant in self.plants().values():
+            if self.photos_enabled(plant) and (name := self.photo_name(plant)):
+                cached = self.knowledge.get(name.casefold()) or {}
+                wanted[name] = cached.get("openplantbook")
+        return wanted
 
     async def async_fetch_photos(self) -> None:
         """Look up missing photos; plants of species that got one are shown again."""
-        found = await self.photos.async_fetch(self.photo_keys())
+        client = self.opb_client()
+        if client is None:
+            return
+        found = await self.photos.async_fetch(client, self.photo_names())
         for plant_id, coordinator in self.coordinators.items():
-            if found and self.gbif_key(self.plant(plant_id)) in found:
+            if found and self.photo_name(self.plant(plant_id)) in found:
                 coordinator.async_recompute()
 
     def device_ids(self, plant_ids: list[str]) -> list[str]:

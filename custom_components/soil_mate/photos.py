@@ -1,9 +1,10 @@
 """Species photos in Home Assistant: local cache, a static URL and fetching in the background (D-077).
 
-Each species' thumbnail is downloaded once into Home Assistant's cache directory (not part of
-backups) and served from a static path, so the status entity's picture has a stable URL that
-causes no state writes. What was found (or that nothing was) is kept in the knowledge cache with
-the fetch time; a failed request is retried later. A file lost with the cache is fetched again.
+Each species' photo is downloaded once from OpenPlantbook (D-089) into Home Assistant's cache
+directory (not part of backups) and served from a static path, so the status entity's picture has
+a stable URL that causes no state writes. What was found (or that nothing was) is kept in the
+knowledge cache with the fetch time; a failed request is retried later, a species without a photo
+is asked again after a month. A file lost with the cache is fetched again.
 """
 
 from __future__ import annotations
@@ -11,10 +12,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
@@ -22,6 +24,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .knowledge.openplantbook import OpenPlantbookClient
 from .knowledge.photos import MIMES, Photo, PhotoError, complete_image, download, find_photo
 from .store import KnowledgeCache
 
@@ -30,6 +33,10 @@ _LOGGER = logging.getLogger(__name__)
 URL_PATH: Final = f"/{DOMAIN}/photos"
 DATA_STATIC: Final = f"{DOMAIN}_photo_path"  # the static path is registered once per run
 MIME_OF: Final = {extension: mime for mime, extension in MIMES.items()}
+PREFIX: Final = (
+    "opb-"  # cached OpenPlantbook photos; other files (Commons, before 0.10) are deleted
+)
+RECHECK: Final = timedelta(days=30)  # a species without a photo is asked again after this
 
 
 def _version(body: bytes) -> str:
@@ -40,7 +47,7 @@ def _version(body: bytes) -> str:
 
 @dataclass(frozen=True, slots=True)
 class StoredPhoto:
-    """A cached photo: where it is served from and what its licence asks to show."""
+    """A cached photo: where it is served from and where it comes from."""
 
     photo: Photo
     url: str
@@ -48,12 +55,22 @@ class StoredPhoto:
     fetched: datetime
 
 
-def _key(gbif_key: int) -> str:
-    return f"photo:{gbif_key}"
+def _key(name: str) -> str:
+    return f"photo:opb:{name.casefold()}"
+
+
+def _file(name: str, photo: Photo) -> str:
+    digest = hashlib.sha256(name.casefold().encode()).hexdigest()[:16]
+    return f"{PREFIX}{digest}.{photo.extension}"
+
+
+def _old_key(key: str) -> bool:
+    """Knowledge entries of the Commons photos (by GBIF key, before 0.10)."""
+    return key.startswith("photo:") and key.removeprefix("photo:").isdigit()
 
 
 class PlantPhotos:
-    """Cached species photos, by GBIF key."""
+    """Cached species photos, by scientific name."""
 
     def __init__(self, hass: HomeAssistant, knowledge: KnowledgeCache) -> None:
         self._hass = hass
@@ -65,10 +82,11 @@ class PlantPhotos:
     async def async_load(self) -> None:
         """Find the cached files and serve the directory (once per Home Assistant run).
 
-        A file that is not a whole image (v0.8.0 saved cut-off photos) is deleted, so it is
-        fetched again.
+        A file that is not a whole image (v0.8.0 saved cut-off photos) or not from OpenPlantbook
+        (the Commons photos before 0.10) is deleted.
         """
         self._present = await self._hass.async_add_executor_job(self._scan)
+        self._knowledge.async_drop([k for k in self._knowledge.items if _old_key(k)])
         if not self._hass.data.get(DATA_STATIC):
             await self._hass.http.async_register_static_paths(
                 [StaticPathConfig(URL_PATH, str(self.directory), cache_headers=True)]
@@ -82,61 +100,75 @@ class PlantPhotos:
             if not path.is_file() or path.name.startswith("."):
                 continue
             body = path.read_bytes()
-            if complete_image(body, MIME_OF.get(path.suffix.removeprefix("."), "")):
+            if not path.name.startswith(PREFIX):
+                _LOGGER.debug("Deleting %s, a photo from an earlier source", path.name)
+                path.unlink()
+            elif complete_image(body, MIME_OF.get(path.suffix.removeprefix("."), "")):
                 present[path.name] = _version(body)
             else:
                 _LOGGER.info("Species photo %s is incomplete and will be fetched again", path.name)
                 path.unlink()
         return present
 
-    def get(self, gbif_key: int) -> StoredPhoto | None:
+    def get(self, name: str) -> StoredPhoto | None:
         """The cached photo of a species, if one was found and its file is there."""
-        record = self._knowledge.get(_key(gbif_key))
+        record = self._knowledge.get(_key(name))
         if not record or not record.get("photo"):
             return None
         photo = Photo.from_dict(record["photo"])
-        name = f"{gbif_key}.{photo.extension}"
-        if (version := self._present.get(name)) is None:
+        file = _file(name, photo)
+        if (version := self._present.get(file)) is None:
             return None
         return StoredPhoto(
             photo,
-            f"{URL_PATH}/{name}?v={version}",
-            self.directory / name,
+            f"{URL_PATH}/{file}?v={version}",
+            self.directory / file,
             dt_util.parse_datetime(str(record.get("fetched"))) or dt_util.utcnow(),
         )
 
-    def missing(self, gbif_keys: set[int]) -> list[int]:
-        """Species never looked up, or whose photo file is gone (e.g. after a restore)."""
+    def missing(self, names: set[str], now: datetime) -> list[str]:
+        """Species never looked up, whose photo file is gone (e.g. after a restore), or that had
+        no photo a month ago."""
         result = []
-        for key in sorted(gbif_keys):
-            record = self._knowledge.get(_key(key))
-            if record is None or (record.get("photo") and self.get(key) is None):
-                result.append(key)
+        for name in sorted(names):
+            record = self._knowledge.get(_key(name))
+            if record is None:
+                result.append(name)
+            elif record.get("photo"):
+                if self.get(name) is None:
+                    result.append(name)
+            else:
+                fetched = dt_util.parse_datetime(str(record.get("fetched")))
+                if fetched is None or now - fetched >= RECHECK:
+                    result.append(name)
         return result
 
-    async def async_fetch(self, gbif_keys: set[int]) -> set[int]:
-        """Look up the missing species; returns the keys that now have a photo."""
-        found: set[int] = set()
+    async def async_fetch(
+        self, client: OpenPlantbookClient, wanted: Mapping[str, Mapping[str, Any] | None]
+    ) -> set[str]:
+        """Look up the missing species (scientific name -> plant record already cached, if any);
+        returns the names that now have a photo."""
+        found: set[str] = set()
         async with self._lock:
             session = async_get_clientsession(self._hass)
-            for key in self.missing(gbif_keys):
+            now = dt_util.utcnow()
+            for name in self.missing(set(wanted), now):
+                photo = None
                 try:
-                    photo = await find_photo(session, key)
-                    if photo is not None:
-                        body = await download(session, photo)
-                        name = f"{key}.{photo.extension}"
-                        await self._hass.async_add_executor_job(self._write, name, body)
-                        self._present[name] = _version(body)
-                        found.add(key)
+                    hit = await find_photo(client, name, now, wanted[name])
+                    if hit is not None:
+                        body, mime = await download(session, hit[1])
+                        photo = Photo(hit[0], hit[1], mime)
+                        file = _file(name, photo)
+                        await self._hass.async_add_executor_job(self._write, file, body)
+                        self._present[file] = _version(body)
+                        found.add(name)
                 except PhotoError as err:
-                    _LOGGER.debug("No photo for GBIF key %s yet: %s", key, err)
+                    _LOGGER.debug("No photo for %s yet: %s", name, err)
                     continue  # tried again later
                 self._knowledge.async_put(
-                    _key(key),
-                    {
-                        "fetched": dt_util.utcnow().isoformat(),
-                        "photo": photo.as_dict() if photo else None,
-                    },
+                    _key(name),
+                    {"fetched": now.isoformat(), "photo": photo.as_dict() if photo else None},
                 )
         return found
 

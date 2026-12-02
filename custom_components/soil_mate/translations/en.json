@@ -28,11 +28,11 @@
           "summary_ai": "Let AI reword the summary (optional)"
         },
         "data_description": {
-          "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io.",
+          "openplantbook_client_id": "Used to look up temperature ranges for species that are not in the built-in library, and the species photos. Create the credentials at open.plantbook.io.",
           "calendar_days": "How many days ahead the calendar shows forecast waterings.",
           "task_language": "Task texts, notifications, the summary and calendar events are shared by everyone in the household, so their language is set here, not per user.",
           "ai_task_entity": "Writes the plant summary and profiles for species outside the library. Leave empty to turn AI features off.",
-          "photos": "Shows a photo of each plant's species from Wikimedia Commons (free licences only). Only the species' GBIF key is sent; the photo is downloaded once and kept in Home Assistant's cache.",
+          "photos": "Shows a photo of each plant's species from OpenPlantbook (needs its credentials below). Only the species' scientific name is sent; the photo is downloaded once and kept in Home Assistant's cache.",
           "summary_ai": "Off: the summary is plain text built from the tasks, always current. On: the AI Task entity rewords it at the time below; a sentence that changes which plants it is about is not used."
         }
       }
@@ -512,7 +512,7 @@
         "threshold_manual": "Water below {threshold}% (set by you)",
         "threshold_fallback": "Check below {threshold}% (cautious level while learning this pot)",
         "no_sensor": "No sensor",
-        "photos": "Photos: Wikimedia Commons. Author and licence in the plant's details.",
+        "photos": "Photos: OpenPlantbook.",
         "choose_plant": "Choose a plant in the card settings.",
         "plant_missing": "This plant is not in Soil Mate.",
         "not_set_up": "Soil Mate is not set up.",
@@ -531,7 +531,11 @@
         "editor_hide_photo": "Hide the photo",
         "editor_hide_species": "Hide the species",
         "editor_max_items": "Most tasks shown (0: all)",
-        "editor_columns": "Columns (0: automatic)"
+        "editor_columns": "Columns (0: automatic)",
+        "close": "Close",
+        "editor_on_click": "Click on a plant",
+        "on_click_expand": "Show the details below the tile",
+        "on_click_more_info": "Open Home Assistant's dialog"
       }
     }
   },

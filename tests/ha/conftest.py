@@ -31,7 +31,7 @@ from custom_components.soil_mate.const import (
 
 @pytest.fixture(autouse=True)
 def no_photo_requests(request: pytest.FixtureRequest) -> Any:
-    """Tests never reach Wikidata or Commons unless marked ``photo_requests`` (mocked there)."""
+    """Tests never look up photos on OpenPlantbook unless marked ``photo_requests`` (mocked there)."""
     if request.node.get_closest_marker("photo_requests"):
         yield
         return

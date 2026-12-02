@@ -53,6 +53,7 @@ or assets were taken from it.
   Extension). No text or database content was copied from them.
 - **GBIF** (`gbif_key` fields and runtime name matching): GBIF Backbone Taxonomy, GBIF Secretariat,
   CC BY 4.0, https://www.gbif.org.
-- **Species photos** are not part of the repository: each installation downloads one freely
-  licensed photo per species from Wikimedia Commons (found through Wikidata, CC0) and shows its
-  author, licence and source with it (status attributes `photo_*`, D-076, D-077).
+- **Species photos** are not part of the repository: an installation with OpenPlantbook credentials
+  downloads the photo OpenPlantbook names in its plant record (https://open.plantbook.io), once per
+  species, and shows OpenPlantbook as its source (status attribute `photo_source`, D-089).
+  OpenPlantbook gives no author or licence for its photos.

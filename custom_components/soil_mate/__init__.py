@@ -148,7 +148,7 @@ def _async_start_photos(
 
     @callback
     def fetch(*_: Any) -> None:
-        if manager.photo_keys():
+        if manager.photo_names():
             entry.async_create_background_task(
                 hass, manager.async_fetch_photos(), f"{DOMAIN} photos", eager_start=False
             )

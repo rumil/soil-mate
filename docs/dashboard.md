@@ -16,6 +16,9 @@ sections:
     cards:
       - type: custom:soil-mate-plants-card
         columns: 3
+        # A click opens the plant's details below its row (photo, bars, last care, tasks with
+        # buttons). Leave it out or use more_info for Home Assistant's dialog instead.
+        on_click: expand
   - type: grid
     cards:
       # One plant in detail, like a flower card; compact keeps it small next to others.
@@ -25,6 +28,10 @@ sections:
         plant: fedcba9876543210fedcba9876543210
         display: compact
 ```
+
+The details of an opened tile are the plant card's content and take the full width of the card, so
+on a phone the plants card can stand alone (for example in a Bubble Card pop-up) and still show
+each plant's tasks: there is no dialog that could open behind the pop-up or close it.
 
 A room view: the same cards with `area` set, for example `area: office` on the tasks and
 plants cards, shows only that room's plants and tasks.
