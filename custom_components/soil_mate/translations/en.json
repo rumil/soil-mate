@@ -16,7 +16,6 @@
         "title": "Global settings",
         "data": {
           "stale_hours": "Report a sensor after this many hours without data",
-          "check_unassigned_sensors": "Report soil sensors not assigned to any plant",
           "openplantbook_client_id": "OpenPlantbook client ID (optional)",
           "openplantbook_client_secret": "OpenPlantbook client secret (optional)",
           "calendar_days": "Calendar horizon",
@@ -562,10 +561,6 @@
     "shared_soil_sensor": {
       "title": "One soil sensor used by several plants",
       "description": "{entity} is assigned to: {plants}. A sensor measures one pot, so at least one of these plants gets wrong readings. Change the sensors of one plant."
-    },
-    "unassigned_soil_sensors": {
-      "title": "Soil sensors without a plant",
-      "description": "These soil sensors are not assigned to any plant: {entities}. Add them to a plant, or turn off this check in the Soil Mate options."
     }
   },
   "exceptions": {

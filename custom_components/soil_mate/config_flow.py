@@ -33,7 +33,6 @@ from .const import (
     CONF_ARCHIVED,
     CONF_AREA_ID,
     CONF_CALENDAR_DAYS,
-    CONF_CHECK_UNASSIGNED,
     CONF_CLEAN_DAYS,
     CONF_CUSTOM_DAYS,
     CONF_CUSTOM_NAME,
@@ -200,7 +199,7 @@ class SoilMateConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title="Soil Mate",
                 data={},
-                options={CONF_STALE_HOURS: DEFAULT_STALE_HOURS, CONF_CHECK_UNASSIGNED: True},
+                options={CONF_STALE_HOURS: DEFAULT_STALE_HOURS},
             )
         return self.async_show_form(step_id="user")
 
@@ -239,7 +238,6 @@ class SoilMateOptionsFlow(OptionsFlow):
                 return self.async_create_entry(
                     data={
                         CONF_STALE_HOURS: int(user_input[CONF_STALE_HOURS]),
-                        CONF_CHECK_UNASSIGNED: bool(user_input[CONF_CHECK_UNASSIGNED]),
                         CONF_CALENDAR_DAYS: int(
                             user_input.get(CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS)
                         ),
@@ -260,7 +258,6 @@ class SoilMateOptionsFlow(OptionsFlow):
                 probatio.Required(CONF_STALE_HOURS): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=72, step=1, unit_of_measurement="h")
                 ),
-                probatio.Required(CONF_CHECK_UNASSIGNED): selector.BooleanSelector(),
                 probatio.Optional(CONF_CALENDAR_DAYS): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=60, step=1, unit_of_measurement="d")
                 ),
@@ -291,7 +288,6 @@ class SoilMateOptionsFlow(OptionsFlow):
         )
         current = {
             CONF_STALE_HOURS: DEFAULT_STALE_HOURS,
-            CONF_CHECK_UNASSIGNED: True,
             CONF_CALENDAR_DAYS: DEFAULT_CALENDAR_DAYS,
             CONF_TASK_LANGUAGE: LANGUAGE_SYSTEM,
             CONF_ROUTINE_TASKS: True,

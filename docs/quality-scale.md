@@ -43,7 +43,7 @@ where the rules make sense for a custom integration). Status as of v0.7.1.
 | diagnostics | done | Secrets, user ids and notes redacted. |
 | entity-translations, exception-translations, icon-translations | done | EN and PL, checked by `tools/translations.py`. |
 | reconfiguration-flow | done | Plant reconfigure menu. |
-| repair-issues | done | Shared and unassigned soil sensors. |
+| repair-issues | done | A soil sensor shared by plants (D-074). |
 | devices | done | One device per plant subentry, plus a service device. |
 | discovery | not applicable | Plants are not discoverable. |
 | docs-examples, docs-use-cases, docs-troubleshooting | partial | `docs/dashboard.md`, blueprint; troubleshooting grows with reports. |

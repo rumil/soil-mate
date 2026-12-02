@@ -44,7 +44,7 @@ async def test_options_flow_validates_openplantbook(hass: HomeAssistant, aioclie
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    base = {"stale_hours": 6, "check_unassigned_sensors": False}
+    base = {"stale_hours": 6}
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(

@@ -40,7 +40,6 @@ CONF_POT_LIGHT: Final = "pot_light"
 CONF_OPB_CLIENT_ID: Final = "openplantbook_client_id"
 CONF_OPB_CLIENT_SECRET: Final = "openplantbook_client_secret"  # noqa: S105 - option key
 CONF_STALE_HOURS: Final = "stale_hours"
-CONF_CHECK_UNASSIGNED: Final = "check_unassigned_sensors"
 CONF_CALENDAR_DAYS: Final = "calendar_days"
 CONF_TASK_LANGUAGE: Final = "task_language"
 CONF_ROUTINE_TASKS: Final = "routine_tasks"  # global switch; CONF_AIR_WARNINGS is both
@@ -75,7 +74,7 @@ KNOWLEDGE_MAX_AGE: Final = timedelta(days=90)
 
 EVENT_RECORDED: Final = f"{DOMAIN}_event_recorded"
 
-# Integrations whose sensors mirror another device's readings; never report them as unassigned.
+# Integrations whose sensors mirror another device's readings; never suggested as a plant's sensors.
 MIRRORING_PLATFORMS: Final = frozenset(
     {
         DOMAIN,

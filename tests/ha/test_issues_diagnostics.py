@@ -14,13 +14,24 @@ from custom_components.soil_mate.diagnostics import async_get_config_entry_diagn
 from .conftest import FakeSensor, plant_subentry
 
 
-async def test_shared_and_unassigned_sensor_issues(
+async def test_shared_sensor_issue_only(
     hass: HomeAssistant,
     make_sensor: Callable[..., FakeSensor],
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
+    """A sensor shared by plants is Soil Mate's own configuration; sensors outside it are not
+    (D-074). An issue left by an older version about unassigned sensors goes away."""
     shared = make_sensor("a1")
     lonely = make_sensor("b2")
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        "unassigned_soil_sensors",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="unassigned_soil_sensors",
+        translation_placeholders={"entities": lonely.entities["moisture"]},
+    )
     entry = make_entry(
         plant_subentry(
             "One", sensors={"soil_moisture": shared.entities["moisture"]}, subentry_id="p1"
@@ -34,17 +45,8 @@ async def test_shared_and_unassigned_sensor_issues(
     registry = ir.async_get(hass)
     issue = registry.async_get_issue(DOMAIN, f"shared_soil_sensor_{shared.entities['moisture']}")
     assert issue and issue.translation_placeholders["plants"] == "One, Two"
-    unassigned = registry.async_get_issue(DOMAIN, "unassigned_soil_sensors")
-    assert (
-        unassigned
-        and lonely.entities["moisture"] in unassigned.translation_placeholders["entities"]
-    )
-    # Our own mirrored sensors (none here) and other platforms in MIRRORING_PLATFORMS are ignored.
-    assert shared.entities["moisture"] not in unassigned.translation_placeholders["entities"]
+    assert registry.async_get_issue(DOMAIN, "unassigned_soil_sensors") is None
 
-    hass.config_entries.async_update_entry(
-        entry, options=entry.options | {"check_unassigned_sensors": False}
-    )
     sub = entry.subentries["p2"]
     hass.config_entries.async_update_subentry(
         entry, sub, data=sub.data | {"sensors": {"soil_moisture": lonely.entities["moisture"]}}
@@ -54,7 +56,6 @@ async def test_shared_and_unassigned_sensor_issues(
         registry.async_get_issue(DOMAIN, f"shared_soil_sensor_{shared.entities['moisture']}")
         is None
     )
-    assert registry.async_get_issue(DOMAIN, "unassigned_soil_sensors") is None
 
 
 async def test_diagnostics_redacts_secrets(

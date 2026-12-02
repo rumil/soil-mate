@@ -16,7 +16,6 @@
         "title": "Ustawienia globalne",
         "data": {
           "stale_hours": "Zgłoś czujnik po tylu godzinach bez danych",
-          "check_unassigned_sensors": "Zgłaszaj czujniki gleby nieprzypisane do żadnej rośliny",
           "openplantbook_client_id": "OpenPlantbook client ID (opcjonalnie)",
           "openplantbook_client_secret": "OpenPlantbook client secret (opcjonalnie)",
           "calendar_days": "Zasięg kalendarza",
@@ -562,10 +561,6 @@
     "shared_soil_sensor": {
       "title": "Jeden czujnik gleby w kilku roślinach",
       "description": "{entity} jest przypisany do: {plants}. Czujnik mierzy jedną doniczkę, więc co najmniej jedna z tych roślin dostaje błędne odczyty. Zmień czujniki jednej z roślin."
-    },
-    "unassigned_soil_sensors": {
-      "title": "Czujniki gleby bez rośliny",
-      "description": "Te czujniki gleby nie są przypisane do żadnej rośliny: {entities}. Dodaj je do rośliny albo wyłącz to sprawdzanie w opcjach Soil Mate."
     }
   },
   "exceptions": {

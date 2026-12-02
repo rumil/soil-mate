@@ -43,8 +43,7 @@ On the Soil Mate entry choose **Add plant**:
 2. **Sensor device.** Pick the soil sensor in the pot. Its entities are assigned by device class and
    unit, never by name, and you can correct them. Air sensors are suggested from the plant's area.
 3. A soil sensor already used by another plant needs an explicit confirmation and shows up in
-   *Repairs* while shared. Soil sensors not assigned to any plant are also reported there (this
-   check can be turned off in the options).
+   *Repairs* while shared.
 4. **Pot** (only for a plant without a soil sensor, optional): size, material, substrate and light.
    The estimate of when to check the soil depends on it.
 
