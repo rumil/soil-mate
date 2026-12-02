@@ -73,7 +73,7 @@ snooze_task:
       selector:
         select:
           translation_key: task_type
-          options: [water, check_soil, fertilize, mist, clean, repot, prune, rotate, check_sensor, custom]
+          options: [water, check_soil, fertilize, mist, clean, repot, prune, rotate, custom]
     until:
       required: true
       selector:

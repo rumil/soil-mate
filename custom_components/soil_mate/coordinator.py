@@ -24,10 +24,7 @@ from .const import (
     BOOTSTRAP,
     CONF_AIR_WARNINGS,
     CONF_ANOMALIES,
-    CONF_BATTERY_LOW,
     CONF_ROUTINE_TASKS,
-    CONF_STALE_HOURS,
-    DEFAULT_STALE_HOURS,
     DOMAIN,
     HISTORY_OVERLAP,
     REFRESH_COOLDOWN_S,
@@ -38,13 +35,7 @@ from .core import manual as mn
 from .core import routines as rt
 from .core import tasks as tk
 from .core.air import AirProblem, AirResult, evaluate_air
-from .core.anomalies import (
-    BATTERY_LOW,
-    Anomaly,
-    AnomalyInputs,
-    AnomalyType,
-    detect_anomalies,
-)
+from .core.anomalies import Anomaly, AnomalyInputs, AnomalyType, detect_anomalies
 from .core.assignments import Role
 from .core.detection import HourStat
 from .core.pot import ForecastTarget, PotModel, analyze, detection_id
@@ -395,7 +386,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             and bool(manager.entry.options.get(CONF_ROUTINE_TASKS, True)),
         )
         manager.async_set_air_since(self.plant_id, air_since)
-        anomalies = self._anomalies(now, plant, profile, result, reported_at)
+        anomalies = self._anomalies(now, plant, profile)
         if anomalies:
             result = with_anomalies(result, self.plant_id, anomalies, dt_util.as_local(now).date())
         manager.async_announce_anomalies(self.plant_id, anomalies)
@@ -418,45 +409,23 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             no_data_since=no_data_since,
         )
 
-    def _anomalies(
-        self,
-        now: datetime,
-        plant: PlantConfig,
-        profile: CareProfile,
-        result: PlantResult,
-        reported_at: datetime | None,
-    ) -> list[Anomaly]:
-        options = self.manager.entry.options
+    def _anomalies(self, now: datetime, plant: PlantConfig, profile: CareProfile) -> list[Anomaly]:
         if plant.archived or not plant.anomaly_warnings:
             return []
-        enabled = frozenset(
-            AnomalyType(k) for k in options.get(CONF_ANOMALIES, [t.value for t in AnomalyType])
-        )
-        battery, _ = numeric_state(self.hass, plant.sensors.get(Role.BATTERY))
+        if Role.SOIL_MOISTURE not in plant.sensors:
+            return []  # both anomalies are about the soil sensor's curve
+        known = {t.value for t in AnomalyType}
+        chosen = self.manager.entry.options.get(CONF_ANOMALIES, list(known))
+        enabled = frozenset(AnomalyType(k) for k in chosen if k in known)
         pot = self.pot
-        has_soil = Role.SOIL_MOISTURE in plant.sensors
-        log = self.manager.async_log_forecast(
-            self.plant_id,
-            pot.cycle_start if has_soil else None,
-            now,
-            pot.forecast.due if has_soil and pot.forecast and pot.threshold else None,
-        )
         return detect_anomalies(
             AnomalyInputs(
                 now=now,
-                stale_after=timedelta(hours=options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)),
-                last_report=reported_at,
-                silent=has_soil and "no_recent_data" in result.reasons,
-                shifts=pot.shifts if has_soil else (),
                 sensitivity=profile.sensitivity,
-                cycle_start=pot.cycle_start if has_soil else None,
+                cycle_start=pot.cycle_start,
                 cycle_plateau=pot.cycle_plateau,
                 level=pot.level,
-                rises=pot.rises if has_soil else (),
-                forecasts=tuple(log),
-                crossed_at=pot.crossed_at,
-                battery=battery,
-                battery_low=float(options.get(CONF_BATTERY_LOW, BATTERY_LOW)),
+                rises=pot.rises,
             ),
             enabled,
         )

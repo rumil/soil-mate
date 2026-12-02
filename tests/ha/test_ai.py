@@ -237,12 +237,10 @@ def test_summary_puts_watering_first_at_the_same_severity() -> None:
     )
     water = TaskCandidate("plant:b:water:x", "b", TaskType.WATER, day, Severity.WARNING)
     rotate = TaskCandidate("plant:c:rotate:x", "c", TaskType.ROTATE, day, Severity.WARNING)
-    urgent = TaskCandidate(
-        "plant:d:check_sensor:x", "d", TaskType.CHECK_SENSOR, day, Severity.CRITICAL
-    )
+    urgent = TaskCandidate("plant:d:repot:x", "d", TaskType.REPOT, day, Severity.CRITICAL)
     ordered = sorted([rotate, check, urgent, water], key=task_order)
     assert [t.task_type for t in ordered] == [
-        TaskType.CHECK_SENSOR,  # critical first
+        TaskType.REPOT,  # critical first
         TaskType.WATER,
         TaskType.CHECK_SOIL,
         TaskType.ROTATE,

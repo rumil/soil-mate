@@ -460,7 +460,6 @@ def manual_result(
 
 ANOMALY_TASKS: Final = {
     AnomalyType.WET_TOO_LONG: TaskType.CHECK_SOIL,  # standing water, drainage
-    AnomalyType.LOW_BATTERY: TaskType.CHECK_SENSOR,
 }
 
 
@@ -472,8 +471,7 @@ def with_anomalies(
     tasks = list(result.tasks)
     status = result.status
     for anomaly in anomalies:
-        if anomaly.kind is not AnomalyType.SENSOR_SILENT:  # already "no_recent_data"
-            reasons.append(anomaly.kind.value)
+        reasons.append(anomaly.kind.value)
         if anomaly.kind is AnomalyType.WET_TOO_LONG and (
             status not in PRIORITY or PRIORITY.index(PlantStatus.TOO_WET) < PRIORITY.index(status)
         ):

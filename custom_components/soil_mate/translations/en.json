@@ -24,7 +24,6 @@
           "routine_tasks": "Routine tasks (fertilizing, repotting, rotating, cleaning)",
           "air_warnings": "Air humidity and temperature warnings",
           "anomalies": "Anomalies to report",
-          "battery_low": "Low battery below",
           "ai_task_entity": "AI Task entity (optional)",
           "summary_time": "Daily AI rewording at (optional)",
           "summary_ai": "Let AI reword the summary (optional)"
@@ -83,7 +82,6 @@
             "conductivity": "Soil conductivity (EC)",
             "soil_temperature": "Soil temperature",
             "illuminance": "Illuminance",
-            "battery": "Sensor battery",
             "air_humidity": "Air humidity",
             "air_temperature": "Air temperature",
             "area_id": "Area",
@@ -311,7 +309,6 @@
         "repot": "Repot",
         "prune": "Prune",
         "rotate": "Rotate",
-        "check_sensor": "Check the sensor",
         "custom": "Task",
         "air": "Air too dry",
         "temperature": "Check the temperature",
@@ -384,11 +381,7 @@
         "estimated_check_top_dry": "Estimated from the species and pot. Dry means the top 2-3 cm are dry to the touch. Then press \"Soil dry, watered\" or \"Soil still moist\".",
         "estimated_check_mostly_dry": "Estimated from the species and pot. Dry means most of the pot is dry: check deep with a wooden stick or by the pot's weight. Then press \"Soil dry, watered\" or \"Soil still moist\".",
         "wet_too_long": "The soil has barely dried for {days} days (limit {limit} for this species). Check for water standing in the cover pot or saucer and for a blocked drainage hole.",
-        "low_battery": "The soil sensor battery is at {battery} %. Replace it (MiFlora: CR2032).",
-        "sensor_silent": "No reading for {hours} h. Check the sensor and its battery.",
-        "sensor_moved": "The reading dropped suddenly and stayed low; the sensor was probably moved. Calibration starts again.",
         "weak_watering": "The last watering raised the reading by {rise} points, usually {usual}: too little water, or it ran down the side of dry soil.",
-        "forecast_off": "The watering forecast was off by {hours} h; Soil Mate keeps learning this pot.",
         "below_safety_floor": "Soil moisture {moisture}%, below the safety minimum of {floor}%; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
         "below_threshold_learned": "Soil moisture {moisture}%, below this pot's watering level of {threshold}% (learned from its history); dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
         "below_threshold_manual": "Soil moisture {moisture}%, below the watering level of {threshold}% you set; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
@@ -435,12 +428,8 @@
     },
     "anomaly": {
       "options": {
-        "sensor_silent": "Sensor stopped reporting",
-        "sensor_moved": "Sensor moved (sudden drop)",
         "wet_too_long": "Soil wet for too long",
-        "weak_watering": "Watering raised moisture less than usual",
-        "forecast_off": "Forecast far from reality",
-        "low_battery": "Low sensor battery"
+        "weak_watering": "Watering raised moisture less than usual"
       }
     },
     "summary_text": {

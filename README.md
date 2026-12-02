@@ -182,11 +182,12 @@ plant in its routine tasks step) and is announced once per episode:
 
 | Anomaly | When | What happens |
 |---|---|---|
-| Sensor moved | sudden sustained drop | reported for 48 h; calibration restarts |
 | Wet too long | soil barely dried for 7 / 10 / 14 days (high / medium / low sensitivity to overwatering) | status *too wet*, task to check for standing water and drainage |
 | Weak watering | a watering raised moisture less than half as much as usual | reported |
-| Forecast off | the forecast made two days ahead missed by more than two days | reported |
-| Low battery | below 10 % (configurable), critical below 5 % | task to replace the battery |
+
+The sensor itself is not judged: a silent sensor, a low battery or a moved sensor are not reported.
+A sudden sustained drop of the reading still restarts the pot's calibration (attribute `last_reset`
+of *Watering threshold*).
 
 For automations: the bus events `soil_mate_anomaly` (plant, anomaly, severity, details),
 `soil_mate_task_due` (task type, due date, plants) and `soil_mate_event_recorded`, and the event

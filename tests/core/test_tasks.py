@@ -57,9 +57,9 @@ def test_snooze_and_state_roundtrip() -> None:
 
 def test_sorting() -> None:
     later = TaskCandidate(
-        task_key("p2", TaskType.CHECK_SENSOR, "x"),
+        task_key("p2", TaskType.REPOT, "x"),
         "p2",
-        TaskType.CHECK_SENSOR,
+        TaskType.REPOT,
         TODAY + timedelta(days=1),
         Severity.CRITICAL,
     )

@@ -66,7 +66,8 @@ and a test.
   (`tools/reference.py`).
 - M3: air (`core/air.py`), routines (`core/routines.py`), plants without a sensor
   (`core/manual.py`), library of 40 species.
-- M4: anomalies (`core/anomalies.py`), silent-sensor estimate, event entity and bus events.
+- M4: anomalies (`core/anomalies.py`), event entity and bus events. M7 keeps only the plant-care
+  anomalies (D-073).
 
 ## Data flow for one recalculation
 

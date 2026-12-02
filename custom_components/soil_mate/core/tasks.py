@@ -25,7 +25,6 @@ class TaskType(StrEnum):
     REPOT = "repot"
     PRUNE = "prune"
     ROTATE = "rotate"
-    CHECK_SENSOR = "check_sensor"
     CUSTOM = "custom"
     AIR = "air"  # air too dry: advice in the description
     CHECK_PESTS = "check_pests"  # spider mites while the air is dry (D-060)
@@ -127,8 +126,8 @@ def is_visible(candidate: TaskCandidate, state: TaskState | None, today: date) -
     return True
 
 
-# At the same severity, watering comes first, then checking the soil, then the sensor (D-068).
-KIND_ORDER: Final = (TaskType.WATER, TaskType.CHECK_SOIL, TaskType.CHECK_SENSOR)
+# At the same severity, watering comes first, then checking the soil (D-068).
+KIND_ORDER: Final = (TaskType.WATER, TaskType.CHECK_SOIL)
 
 
 def task_order(task: TaskCandidate) -> tuple[int, int, date, str]:

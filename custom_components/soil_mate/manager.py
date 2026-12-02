@@ -47,14 +47,13 @@ from .const import (
     EVENT_ANOMALY,
     EVENT_RECORDED,
     EVENT_TASK_DUE,
-    FORECAST_LOG_EVERY,
     LANGUAGE_SYSTEM,
     SUBENTRY_PLANT,
 )
 from .core import assignments as assign
 from .core import events as ev
 from .core import tasks as tk
-from .core.anomalies import Anomaly, LoggedForecast
+from .core.anomalies import Anomaly
 from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
 from .knowledge.library import Library
@@ -111,7 +110,9 @@ class PlantConfig:
     @classmethod
     def from_subentry(cls, subentry: ConfigSubentry) -> PlantConfig:
         data = subentry.data
-        sensors = {assign.Role(k): v for k, v in (data.get(CONF_SENSORS) or {}).items() if v}
+        # Roles no longer used (e.g. the battery, D-073) are ignored until the migration drops them.
+        raw = (data.get(CONF_SENSORS) or {}).items()
+        sensors = {assign.Role(k): v for k, v in raw if v and k in assign.Role}
         return cls(
             plant_id=subentry.subentry_id,
             name=subentry.title,
@@ -643,28 +644,6 @@ class SoilMateManager:
                     "message": message,
                 },
             )
-
-    @callback
-    def async_log_forecast(
-        self, plant_id: str, cycle: datetime | None, made_at: datetime, due: datetime | None
-    ) -> list[LoggedForecast]:
-        """Keep the running cycle's forecasts (every 6 h) to tell later how far off they were."""
-        record = self.store.plant(plant_id)
-        if record.log_cycle != cycle:
-            record.log_cycle = cycle
-            record.forecast_log = []
-            self.store.async_schedule_save()
-        if (
-            cycle is not None
-            and due is not None
-            and (
-                not record.forecast_log
-                or made_at - record.forecast_log[-1].made_at >= FORECAST_LOG_EVERY
-            )
-        ):
-            record.forecast_log = [*record.forecast_log, LoggedForecast(made_at, due)][-60:]
-            self.store.async_schedule_save()
-        return list(record.forecast_log)
 
     @callback
     def _async_plant_changed(self, plant_id: str) -> None:

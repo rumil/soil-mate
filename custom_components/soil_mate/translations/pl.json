@@ -24,7 +24,6 @@
           "routine_tasks": "Zadania pielęgnacyjne (nawożenie, przesadzanie, obracanie, czyszczenie)",
           "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
           "anomalies": "Zgłaszane anomalie",
-          "battery_low": "Słaba bateria poniżej",
           "ai_task_entity": "Encja AI Task (opcjonalnie)",
           "summary_time": "Codzienne przeredagowanie przez AI o (opcjonalnie)",
           "summary_ai": "Niech AI przeredaguje podsumowanie (opcjonalnie)"
@@ -83,7 +82,6 @@
             "conductivity": "Przewodność gleby (EC)",
             "soil_temperature": "Temperatura gleby",
             "illuminance": "Natężenie światła",
-            "battery": "Bateria czujnika",
             "air_humidity": "Wilgotność powietrza",
             "air_temperature": "Temperatura powietrza",
             "area_id": "Obszar",
@@ -311,7 +309,6 @@
         "repot": "Przesadź",
         "prune": "Przytnij",
         "rotate": "Obróć",
-        "check_sensor": "Sprawdź czujnik",
         "custom": "Zadanie",
         "air": "Za suche powietrze",
         "temperature": "Sprawdź temperaturę",
@@ -384,11 +381,7 @@
         "estimated_check_top_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: wierzchnie 2-3 cm suche w dotyku. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
         "estimated_check_mostly_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
         "wet_too_long": "Ziemia prawie nie przeschła od {days} dni (limit dla tego gatunku: {limit}). Sprawdź, czy w osłonce lub podstawce nie stoi woda i czy otwór odpływowy nie jest zatkany.",
-        "low_battery": "Bateria czujnika gleby: {battery}%. Wymień ją (MiFlora: CR2032).",
-        "sensor_silent": "Brak odczytu od {hours} h. Sprawdź czujnik i jego baterię.",
-        "sensor_moved": "Odczyt nagle spadł i nie wrócił; czujnik pewnie został przesunięty. Kalibracja zaczyna się od nowa.",
         "weak_watering": "Ostatnie podlanie podniosło odczyt o {rise} pkt, zwykle o {usual}: za mało wody albo spłynęła bokiem przesuszonej bryły.",
-        "forecast_off": "Prognoza podlania pomyliła się o {hours} h; Soil Mate dalej uczy się tej doniczki.",
         "below_safety_floor": "Wilgotność ziemi {moisture}%, poniżej minimum bezpieczeństwa {floor}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
         "below_threshold_learned": "Wilgotność ziemi {moisture}%, poniżej progu podlewania tej doniczki {threshold}% (nauczonego z jej historii); sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
         "below_threshold_manual": "Wilgotność ziemi {moisture}%, poniżej ustawionego przez Ciebie progu podlewania {threshold}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
@@ -435,12 +428,8 @@
     },
     "anomaly": {
       "options": {
-        "sensor_silent": "Czujnik przestał wysyłać dane",
-        "sensor_moved": "Czujnik przesunięty (nagły spadek)",
         "wet_too_long": "Ziemia mokra zbyt długo",
-        "weak_watering": "Podlanie podniosło wilgotność słabiej niż zwykle",
-        "forecast_off": "Prognoza mocno rozjechana z rzeczywistością",
-        "low_battery": "Słaba bateria czujnika"
+        "weak_watering": "Podlanie podniosło wilgotność słabiej niż zwykle"
       }
     },
     "summary_text": {
