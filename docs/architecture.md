@@ -53,6 +53,9 @@ and a test.
   task cannot be duplicated and cannot come back after it was checked off, including after a restart.
 - A needed task stays visible until it is done or no longer needed; there is no snoozing (D-081,
   replaces D-008). Up to 0.7 the tasks were also a to-do list.
+- Each task carries the status it stands for (`need`). The coordinator's last step, `resolve()`,
+  drops the needs of checked-off tasks from the status (they stay in `reasons`) and falls back to
+  the soil's state without a task (`base`); *needs attention* means an open task (D-092).
 
 ## State of the implementation
 
