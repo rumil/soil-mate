@@ -235,7 +235,7 @@ async def test_task_texts_follow_the_language_option(
         plant_subentry(
             "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
         ),
-        options={"stale_hours": 12, "check_unassigned_sensors": True, "task_language": "pl"},
+        options={"task_language": "pl"},
     )
     await setup(hass, entry)
     (item,) = await todo_items(hass)
@@ -525,7 +525,7 @@ async def test_water_task_says_reading_level_and_since_when(
             sensors={"soil_moisture": probe.entities["moisture"]},
             subentry_id="p1",
         ),
-        options={"stale_hours": 12, "check_unassigned_sensors": False, "task_language": "pl"},
+        options={"task_language": "pl"},
     )
     await setup(hass, entry)
     attrs = {"device_class": "moisture", "unit_of_measurement": "%"}

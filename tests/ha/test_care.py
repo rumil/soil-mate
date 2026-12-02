@@ -26,7 +26,7 @@ from custom_components.soil_mate.core import events as ev
 from .conftest import FakeSensor, plant_subentry
 from .test_plants import entity, setup, todo_items
 
-OPTIONS = {"stale_hours": 12, "check_unassigned_sensors": True}
+OPTIONS: dict[str, object] = {}
 
 
 def _report(hass: HomeAssistant, probe: FakeSensor) -> None:

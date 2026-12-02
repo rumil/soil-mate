@@ -15,7 +15,6 @@
       "init": {
         "title": "Ustawienia globalne",
         "data": {
-          "stale_hours": "Zgłoś czujnik po tylu godzinach bez danych",
           "openplantbook_client_id": "OpenPlantbook client ID (opcjonalnie)",
           "openplantbook_client_secret": "OpenPlantbook client secret (opcjonalnie)",
           "calendar_days": "Zasięg kalendarza",

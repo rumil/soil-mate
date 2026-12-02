@@ -119,7 +119,7 @@ def make_entry(hass: HomeAssistant) -> Callable[..., MockConfigEntry]:
         entry = MockConfigEntry(
             domain=DOMAIN,
             data={},
-            options=options or {"stale_hours": 12, "check_unassigned_sensors": True},
+            options=options or {},
             subentries_data=list(subentries),
             version=1,
             minor_version=1,

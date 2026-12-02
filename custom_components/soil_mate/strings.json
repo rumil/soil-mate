@@ -15,7 +15,6 @@
       "init": {
         "title": "Global settings",
         "data": {
-          "stale_hours": "Report a sensor after this many hours without data",
           "openplantbook_client_id": "OpenPlantbook client ID (optional)",
           "openplantbook_client_secret": "OpenPlantbook client secret (optional)",
           "calendar_days": "Calendar horizon",

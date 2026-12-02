@@ -18,8 +18,17 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AI_TASK, CONF_AREA_ID, CONF_SUMMARY_AI, CONF_SUMMARY_TIME, DOMAIN
+from .const import (
+    CONF_AI_TASK,
+    CONF_ANOMALIES,
+    CONF_AREA_ID,
+    CONF_SENSORS,
+    CONF_SUMMARY_AI,
+    CONF_SUMMARY_TIME,
+    DOMAIN,
+)
 from .coordinator import PlantCoordinator
+from .core.anomalies import AnomalyType
 from .core.events import EventSource
 from .core.manual import CheckAnswer
 from .entity import plant_device_info
@@ -53,6 +62,32 @@ type SoilMateConfigEntry = ConfigEntry[SoilMateData]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register services once (they validate the entry on each call)."""
     async_setup_services(hass)
+    return True
+
+
+# Options and sensor roles of features removed in 0.8 (D-072 to D-074).
+REMOVED_OPTIONS = frozenset({"stale_hours", "check_unassigned_sensors", "battery_low"})
+REMOVED_ROLES = frozenset({"battery"})
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """1.1 -> 1.2: drop the options and sensor roles of removed features (D-075)."""
+    if entry.version > 1:
+        return False  # downgrade from a future version
+    if entry.minor_version < 2:
+        options = {k: v for k, v in entry.options.items() if k not in REMOVED_OPTIONS}
+        if CONF_ANOMALIES in options:
+            known = {t.value for t in AnomalyType}
+            options[CONF_ANOMALIES] = [k for k in options[CONF_ANOMALIES] if k in known]
+        for subentry in list(entry.subentries.values()):
+            sensors = dict(subentry.data.get(CONF_SENSORS) or {})
+            if REMOVED_ROLES & sensors.keys():
+                kept = {k: v for k, v in sensors.items() if k not in REMOVED_ROLES}
+                hass.config_entries.async_update_subentry(
+                    entry, subentry, data={**subentry.data, CONF_SENSORS: kept}
+                )
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+        _LOGGER.debug("Migrated Soil Mate entry to 1.2")
     return True
 
 

@@ -58,12 +58,10 @@ from .const import (
     CONF_SCIENTIFIC_NAME,
     CONF_SENSORS,
     CONF_SPECIES_ID,
-    CONF_STALE_HOURS,
     CONF_SUMMARY_AI,
     CONF_SUMMARY_TIME,
     CONF_TASK_LANGUAGE,
     DEFAULT_CALENDAR_DAYS,
-    DEFAULT_STALE_HOURS,
     DOMAIN,
     LANGUAGE_SYSTEM,
     MIRRORING_PLATFORMS,
@@ -192,14 +190,14 @@ class SoilMateConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create the single Soil Mate entry that holds global settings."""
 
     VERSION = 1
-    MINOR_VERSION = 1
+    MINOR_VERSION = 2  # 1.2: options of removed features dropped (D-075)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(
                 title="Soil Mate",
                 data={},
-                options={CONF_STALE_HOURS: DEFAULT_STALE_HOURS},
+                options={},
             )
         return self.async_show_form(step_id="user")
 
@@ -237,7 +235,6 @@ class SoilMateOptionsFlow(OptionsFlow):
             if not errors:
                 return self.async_create_entry(
                     data={
-                        CONF_STALE_HOURS: int(user_input[CONF_STALE_HOURS]),
                         CONF_CALENDAR_DAYS: int(
                             user_input.get(CONF_CALENDAR_DAYS, DEFAULT_CALENDAR_DAYS)
                         ),
@@ -255,9 +252,6 @@ class SoilMateOptionsFlow(OptionsFlow):
                 )
         schema = probatio.Schema(
             {
-                probatio.Required(CONF_STALE_HOURS): selector.NumberSelector(
-                    selector.NumberSelectorConfig(min=1, max=72, step=1, unit_of_measurement="h")
-                ),
                 probatio.Optional(CONF_CALENDAR_DAYS): selector.NumberSelector(
                     selector.NumberSelectorConfig(min=1, max=60, step=1, unit_of_measurement="d")
                 ),
@@ -287,7 +281,6 @@ class SoilMateOptionsFlow(OptionsFlow):
             }
         )
         current = {
-            CONF_STALE_HOURS: DEFAULT_STALE_HOURS,
             CONF_CALENDAR_DAYS: DEFAULT_CALENDAR_DAYS,
             CONF_TASK_LANGUAGE: LANGUAGE_SYSTEM,
             CONF_ROUTINE_TASKS: True,

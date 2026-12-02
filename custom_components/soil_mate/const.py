@@ -39,7 +39,6 @@ CONF_POT_LIGHT: Final = "pot_light"
 # Global options
 CONF_OPB_CLIENT_ID: Final = "openplantbook_client_id"
 CONF_OPB_CLIENT_SECRET: Final = "openplantbook_client_secret"  # noqa: S105 - option key
-CONF_STALE_HOURS: Final = "stale_hours"
 CONF_CALENDAR_DAYS: Final = "calendar_days"
 CONF_TASK_LANGUAGE: Final = "task_language"
 CONF_ROUTINE_TASKS: Final = "routine_tasks"  # global switch; CONF_AIR_WARNINGS is both
@@ -53,7 +52,6 @@ EVENT_ANOMALY: Final = "soil_mate_anomaly"
 EVENT_TASK_DUE: Final = "soil_mate_task_due"
 ANNOUNCE_RETENTION_DAYS: Final = 60
 
-DEFAULT_STALE_HOURS: Final = 12
 DEFAULT_CALENDAR_DAYS: Final = 14
 # Language of generated task texts (to-do summaries, calendar). Shared by all users of the
 # instance, so it is an option rather than each user's UI language.

@@ -105,7 +105,7 @@ async def test_get_status_lists_tasks_with_ready_buttons(
         plant_subentry(
             "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
         ),
-        options={"stale_hours": 12, "check_unassigned_sensors": False, "task_language": "pl"},
+        options={"task_language": "pl"},
     )
     await setup(hass, entry)
     response = await hass.services.async_call(

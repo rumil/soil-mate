@@ -20,7 +20,7 @@ from .core.manual import Check, CheckAnswer
 from .core.tasks import TaskState
 
 STORAGE_VERSION: Final = 1
-STORAGE_MINOR: Final = 2  # 1.2: air_acknowledged (D-060)
+STORAGE_MINOR: Final = 3  # 1.2: air_acknowledged (D-060); 1.3: removed features dropped (D-075)
 KNOWLEDGE_VERSION: Final = 1
 
 
@@ -33,7 +33,35 @@ class _VersionedStore(Store[dict[str, Any]]):
         self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
     ) -> dict[str, Any]:
         # 1.1 -> 1.2 only adds the optional ``air_acknowledged`` (empty when missing).
+        if old_minor_version < 3 and "plants" in old_data:
+            return _drop_removed_features(old_data)
         return old_data
+
+
+# Removed in 0.8 (D-072, D-073): the sensor checks and their stored traces.
+REMOVED_TASKS: Final = (":check_sensor:", ":check_soil:silent-")
+REMOVED_ANOMALIES: Final = ("sensor_silent", "sensor_moved", "forecast_off", "low_battery")
+REMOVED_ROLES: Final = frozenset({"battery"})
+
+
+def _removed_announcement(key: str) -> bool:
+    if key.startswith("task:"):
+        return any(part in key for part in REMOVED_TASKS)
+    return key.startswith(tuple(f"anomaly:{kind}:" for kind in REMOVED_ANOMALIES))
+
+
+def _drop_removed_features(data: dict[str, Any]) -> dict[str, Any]:
+    """1.2 -> 1.3: forecast log, sensor-check tasks and announcements, battery assignments."""
+    plants = {}
+    for plant_id, old in (data.get("plants") or {}).items():
+        rec = {k: v for k, v in old.items() if k not in ("forecast_log", "log_cycle")}
+        tasks = rec.get("tasks") or {}
+        rec["tasks"] = {k: v for k, v in tasks.items() if not any(p in k for p in REMOVED_TASKS)}
+        announced = rec.get("announced") or {}
+        rec["announced"] = {k: v for k, v in announced.items() if not _removed_announcement(k)}
+        plants[plant_id] = rec
+    assignments = [a for a in data.get("assignments", []) if a.get("role") not in REMOVED_ROLES]
+    return data | {"plants": plants, "assignments": assignments}
 
 
 @dataclass

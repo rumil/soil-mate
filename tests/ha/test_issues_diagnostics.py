@@ -69,8 +69,6 @@ async def test_diagnostics_redacts_secrets(
             "One", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
         ),
         options={
-            "stale_hours": 12,
-            "check_unassigned_sensors": True,
             "openplantbook_client_id": "id",
             "openplantbook_client_secret": "secret",
         },
