@@ -195,59 +195,6 @@ async def test_low_moisture_check_soil_task_lifecycle(
     assert len(await todo_items(hass)) == 1
 
 
-async def test_stale_sensor_reports_check_sensor(
-    hass: HomeAssistant,
-    make_sensor: Callable[..., FakeSensor],
-    make_entry: Callable[..., MockConfigEntry],
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    freezer.move_to("2026-11-30 10:00:00+00:00")
-    probe = make_sensor("a1", moisture="40")
-    entry = make_entry(
-        plant_subentry(
-            "Fig",
-            species_id="ficus_lyrata",
-            sensors={"soil_moisture": probe.entities["moisture"]},
-            subentry_id="p1",
-        )
-    )
-    await setup(hass, entry)
-    freezer.tick(timedelta(hours=13))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "check_sensor"
-    hass.states.async_set(probe.entities["moisture"], "unavailable")
-    freezer.tick(timedelta(seconds=120))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert hass.states.get(entity(hass, entry, "p1", "binary_sensor:needs_attention")).state == "on"
-
-
-async def test_no_check_sensor_right_after_restart(
-    hass: HomeAssistant,
-    make_sensor: Callable[..., FakeSensor],
-    make_entry: Callable[..., MockConfigEntry],
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Sensors restore their value a moment after Soil Mate starts: no false sensor alarm."""
-    freezer.move_to("2026-11-30 10:00:00+00:00")
-    probe = make_sensor("a1", moisture="unavailable")
-    entry = make_entry(
-        plant_subentry(
-            "Fig", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
-        )
-    )
-    await setup(hass, entry)
-    status = hass.states.get(entity(hass, entry, "p1", "sensor:status"))
-    assert status.state == "ok" and status.attributes["reasons"] == ["waiting_for_data"]
-    assert await todo_items(hass) == []
-    # Still nothing after the stale period: now it is a sensor problem.
-    freezer.tick(timedelta(hours=13))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert hass.states.get(entity(hass, entry, "p1", "sensor:status")).state == "check_sensor"
-
-
 async def test_all_plant_entity_ids_include_the_area(
     hass: HomeAssistant,
     make_sensor: Callable[..., FakeSensor],

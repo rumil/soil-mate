@@ -69,7 +69,7 @@ PLANT_SENSORS: tuple[PlantSensorDescription, ...] = (
             "water_now_below": s.result.water_now_below,
             "species": s.profile.scientific_name,
             "profile_verified": s.profile.verified,
-            "freshness": s.freshness,
+            "no_data_since": s.no_data_since.isoformat() if s.no_data_since else None,
         },
     ),
     PlantSensorDescription(
@@ -309,7 +309,7 @@ class SoilMoistureSensor(PlantEntity, SensorEntity):
     def _publish(self) -> None:
         data = self.coordinator.data
         value = round(data.moisture, 1) if data and data.moisture is not None else None
-        from_history = data is not None and data.freshness == "history"
+        from_history = data is not None and data.no_data_since is not None
         if (
             value is None
             or self._value is None

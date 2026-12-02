@@ -18,7 +18,6 @@ changes. Update with every change; review against each HA release.
 | `ConfigSubentryFlow.async_update_reload_and_abort` raises if the entry has update listeners; we use `async_update_and_abort` + our listener | `config_flow.py` | `tests/ha/test_subentry_flow.py` |
 | Issue registry `async_create_issue` takes `config_entry_id` but no subentry id (2026.11.3) | `issues.py` | `tests/ha/test_issues_diagnostics.py` |
 | Entity service calls set the entity context, so `self._context.user_id` identifies who pressed a button or checked off a to-do item | `button.py`, `todo.py` | `tests/ha/test_plants.py` |
-| `State.last_reported` advances on every report, also when the value is unchanged (used for stale-sensor detection) | `coordinator.py` | `tests/ha/test_plants.py::test_stale_sensor_reports_check_sensor` |
 | `async_get_translations(hass, language, "selector", [domain])` returns flattened `component.<domain>.selector.<key>.options.<value>` keys | `todo.py` | `tests/ha/test_plants.py` (task summary) |
 | Setting a device `disabled_by=INTEGRATION` disables its entities; clearing it re-enables them | archiving in `__init__.py` | `tests/ha/test_plants.py::test_archive_disables_device_and_hides_tasks` |
 | `device_registry.async_get_device` raises for custom integrations; use `async_get_device_by_identifier(identifier, config_entry_id)` | `__init__.py` | all HA tests |

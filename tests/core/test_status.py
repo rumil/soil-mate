@@ -54,12 +54,24 @@ def test_fallback_depends_on_watering_style_and_manual_wins() -> None:
     assert evaluate(inputs(moisture=22.0, manual_threshold=30.0)).check_soil_below == 30.0
 
 
-def test_stale_or_missing_data_means_check_sensor() -> None:
-    stale = evaluate(inputs(moisture_reported_at=NOW - timedelta(hours=13)))
-    assert stale.status is PlantStatus.CHECK_SENSOR
-    assert stale.tasks[0].task_type is TaskType.CHECK_SENSOR
-    never = evaluate(inputs(moisture=None, moisture_reported_at=None))
-    assert never.tasks[0].key.endswith(":never") and never.learning is LearningStage.NO_DATA
+def test_an_old_reading_counts_as_it_is() -> None:
+    """Whether a reading is stale is the user's business (D-069): no sensor alarm, no tasks."""
+    old = evaluate(inputs(moisture_reported_at=NOW - timedelta(days=3)))
+    assert old.status is PlantStatus.OK and old.tasks == () and old.reasons == ()
+    dry = evaluate(inputs(moisture=12.0, moisture_reported_at=NOW - timedelta(days=3)))
+    assert dry.status is PlantStatus.CHECK_SOIL
+
+
+def test_nothing_known_is_no_data_without_alarm() -> None:
+    start = NOW - timedelta(days=1)
+    never = evaluate(inputs(moisture=None, moisture_reported_at=None, dry_since=start, cycles=3))
+    assert never.status is PlantStatus.NO_DATA and never.reasons == ("no_data",)
+    assert never.tasks == () and not never.needs_attention
+    assert never.dry_since == start  # the spell is kept for when a value comes back
+    assert never.learning is LearningStage.READY
+    assert evaluate(inputs(moisture=None, moisture_reported_at=None)).learning is (
+        LearningStage.NO_DATA
+    )
 
 
 def test_no_sensor_and_archived() -> None:
@@ -228,16 +240,6 @@ def test_manual_threshold_wins_over_learned() -> None:
     assert learning.status is PlantStatus.CHECK_SOIL
 
 
-def test_missing_value_waits_before_reporting_the_sensor() -> None:
-    """Right after a restart the sensor has no value yet: not a sensor problem (brief 6.8)."""
-    base = {"moisture": None, "moisture_reported_at": None}
-    waiting = evaluate(inputs(missing_since=NOW - timedelta(minutes=1), cycles=3, **base))
-    assert waiting.status is PlantStatus.OK and waiting.reasons == ("waiting_for_data",)
-    assert waiting.tasks == () and waiting.learning is LearningStage.READY
-    late = evaluate(inputs(missing_since=NOW - timedelta(hours=13), **base))
-    assert late.status is PlantStatus.CHECK_SENSOR and late.learning is LearningStage.NO_DATA
-
-
 def test_add_care_merges_air_and_routines_by_priority() -> None:
     limits = {"humidity_min": 60.0, "temperature_min": 18.0, "temperature_max": 30.0}
     dry = AirResult(humidity_7d=37.0, humidity_24h=36.0, problems=(AirProblem.TOO_DRY,))
@@ -298,17 +300,6 @@ def test_add_care_merges_air_and_routines_by_priority() -> None:
     )
 
 
-def test_silent_sensor_keeps_the_plant_on_the_radar() -> None:
-    silent = {"moisture": None, "moisture_reported_at": NOW - timedelta(hours=30)}
-    dry = evaluate(inputs(estimated_moisture=12.0, **silent))
-    assert dry.status is PlantStatus.CHECK_SENSOR
-    assert dry.reasons == ("no_recent_data", "estimated_dry")
-    assert {t.task_type for t in dry.tasks} == {TaskType.CHECK_SENSOR, TaskType.CHECK_SOIL}
-    assert all(t.task_type is not TaskType.WATER for t in dry.tasks)
-    wet = evaluate(inputs(estimated_moisture=35.0, **silent))
-    assert [t.task_type for t in wet.tasks] == [TaskType.CHECK_SENSOR]
-
-
 def test_overdue_task_keeps_the_day_it_appeared() -> None:
     """A need that started two days ago is due two days ago, not "today" on every refresh."""
     start = NOW - timedelta(days=2)
@@ -318,8 +309,6 @@ def test_overdue_task_keeps_the_day_it_appeared() -> None:
     assert water.tasks[0].due == start.date() and water.tasks[0].started == start
     check = evaluate(inputs(moisture=12.0, dry_since=start))
     assert check.tasks[0].due == start.date() and check.tasks[0].started == start
-    stale = evaluate(inputs(moisture_reported_at=NOW - timedelta(hours=40)))
-    assert stale.tasks[0].due == (NOW - timedelta(hours=28)).date()
 
 
 def test_due_dates_use_the_local_day() -> None:

@@ -29,7 +29,7 @@ where the rules make sense for a custom integration). Status as of v0.7.1.
 | config-entry-unloading | done | Stores saved on unload; listeners, LLM API and timers unregistered. |
 | docs-configuration-parameters | done | README: options, plant steps. |
 | docs-installation-parameters | done | |
-| entity-unavailable | done | Plant entities follow the coordinator; a silent sensor is a status (`check_sensor`) with an estimate, not an unavailable entity, by design (brief 6.8). |
+| entity-unavailable | done | Plant entities follow the coordinator; a soil sensor without a value keeps the plant's last known level (attribute `no_data_since`), or the status `no_data` when nothing is known (D-072). |
 | integration-owner | done | `codeowners` in the manifest. |
 | log-when-unavailable | partial | The integration itself does not talk to devices; OpenPlantbook and the summary log failures once per attempt. |
 | parallel-updates | done | `PARALLEL_UPDATES = 0` on all platforms (no device I/O). |

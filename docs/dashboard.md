@@ -41,7 +41,7 @@ sections:
                 icon: mdi:sprout
                 icon_color: >-
                   {% set s = states(entity) %}
-                  {{ 'red' if s in ['water_now', 'check_sensor', 'too_wet']
+                  {{ 'red' if s in ['water_now', 'too_wet']
                      else 'orange' if s in ['check_soil', 'water_soon', 'too_cold', 'too_hot', 'air_too_dry']
                      else 'blue' if s == 'fertilize' else 'green' }}
                 tap_action:

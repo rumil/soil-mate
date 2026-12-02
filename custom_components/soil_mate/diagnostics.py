@@ -53,13 +53,10 @@ async def async_get_config_entry_diagnostics(
             "reasons": list(snap.result.reasons),
             "learning": snap.result.learning.value,
             "moisture": snap.moisture,
-            "freshness": snap.freshness,
-            "moisture_last_reported": snap.moisture_last_reported.isoformat()
-            if snap.moisture_last_reported
+            "moisture_reported_at": snap.moisture_reported_at.isoformat()
+            if snap.moisture_reported_at
             else None,
-            "device_last_seen": snap.device_last_seen.isoformat()
-            if snap.device_last_seen
-            else None,
+            "no_data_since": snap.no_data_since.isoformat() if snap.no_data_since else None,
             "pot": _pot(coordinator),
             "anomalies": [{"key": a.key, "severity": a.severity.value} for a in snap.anomalies],
             "soil_checks": [

@@ -94,7 +94,13 @@ a pot needs it.
 | Check the soil | Learning: reading below the cautious level. Calibrated: watered less than a day ago but still low | Check the soil with a finger |
 | Water soon | Calibrated: forecast reaches the threshold within 24 h | none yet (calendar shows it) |
 | Water now | Calibrated: reading below the threshold; any time: below the safety floor for an hour | Water |
-| Check the sensor | No reading for 12 h (configurable) | Check the sensor |
+| No data | The soil sensor has no value and nothing is known yet | none |
+
+Soil Mate takes the readings as they come and does not judge the sensor: whether a sensor is stuck,
+silent or out of battery is visible in Home Assistant itself. A reading that has not changed for
+days counts as it is. When the sensor has no value (unknown or unavailable), the last known level
+(the last hourly level, else the last reading) stands in, so the status and its tasks stay; the
+status attribute `no_data_since` says since when.
 
 Water and check tasks say the reading, the level it is compared with (learned from the pot, set
 by you, or the cautious level while learning), since when the soil is dry, and for watering, how:
@@ -176,7 +182,6 @@ plant in its routine tasks step) and is announced once per episode:
 
 | Anomaly | When | What happens |
 |---|---|---|
-| Sensor silent | no report from the soil sensor's device for 12 h (configurable; a steady reading is fine while the device still reports its other values); critical after 3 x | status *check the sensor*; moisture is estimated from the last reading and drying rate, and if the estimate is below the threshold you also get *check the soil* (never *water*) |
 | Sensor moved | sudden sustained drop | reported for 48 h; calibration restarts |
 | Wet too long | soil barely dried for 7 / 10 / 14 days (high / medium / low sensitivity to overwatering) | status *too wet*, task to check for standing water and drainage |
 | Weak watering | a watering raised moisture less than half as much as usual | reported |
@@ -274,11 +279,7 @@ outside the library.
 
 Download the diagnostics from the integration's page (secrets, user ids and notes are removed): it
 shows what Soil Mate learned about each pot (history hours, cycles, wet anchor, threshold,
-forecast) and its settings. The status attribute `freshness` says why a reading counts as current:
-`moisture` (it reported recently), `device` (the value has not changed for a while, but other
-entities of the same sensor device and integration still report, as with MiFlora sensors that only
-write a changed value) or `history` (right after a restart). The times behind it are in the
-diagnostics and in `soil_mate.get_status` (`moisture_last_reported`, `device_last_seen`). Please attach it to issues.
+forecast) and its settings. Please attach it to issues.
 
 ## Development
 
