@@ -1,6 +1,6 @@
 """Deterministic fallback status (M1)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 
 from custom_components.soil_mate.core.air import AirProblem, AirResult
 from custom_components.soil_mate.core.events import CareEvent, EventSource, EventType
@@ -14,7 +14,7 @@ from custom_components.soil_mate.core.status import (
     add_care,
     evaluate,
 )
-from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType
+from custom_components.soil_mate.core.tasks import Severity, TaskCandidate, TaskType, merge_groups
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=UTC)
 
@@ -307,3 +307,144 @@ def test_silent_sensor_keeps_the_plant_on_the_radar() -> None:
     assert all(t.task_type is not TaskType.WATER for t in dry.tasks)
     wet = evaluate(inputs(estimated_moisture=35.0, **silent))
     assert [t.task_type for t in wet.tasks] == [TaskType.CHECK_SENSOR]
+
+
+def test_overdue_task_keeps_the_day_it_appeared() -> None:
+    """A need that started two days ago is due two days ago, not "today" on every refresh."""
+    start = NOW - timedelta(days=2)
+    calibrated = {"learned_threshold": 20.0, "cycles": 3, "cycle_start": NOW - timedelta(days=9)}
+    water = evaluate(inputs(moisture=15.0, dry_since=start, **calibrated))
+    assert water.status is PlantStatus.WATER_NOW
+    assert water.tasks[0].due == start.date() and water.tasks[0].started == start
+    check = evaluate(inputs(moisture=12.0, dry_since=start))
+    assert check.tasks[0].due == start.date() and check.tasks[0].started == start
+    stale = evaluate(inputs(moisture_reported_at=NOW - timedelta(hours=40)))
+    assert stale.tasks[0].due == (NOW - timedelta(hours=28)).date()
+
+
+def test_due_dates_use_the_local_day() -> None:
+    """23:30 UTC is already the next day in Warsaw: the task is due on the local date."""
+    warsaw = timezone(timedelta(hours=1))
+    late = datetime(2026, 11, 30, 23, 30, tzinfo=UTC)
+    result = evaluate(inputs(now=late, moisture=12.0, moisture_reported_at=late, local_tz=warsaw))
+    assert result.tasks[0].due == date(2026, 12, 1)
+
+
+def test_water_and_check_tasks_carry_the_numbers_for_their_text() -> None:
+    start = NOW - timedelta(hours=20)
+    calibrated = {"learned_threshold": 24.3, "cycles": 3, "cycle_start": NOW - timedelta(days=9)}
+    water = evaluate(inputs(moisture=19.0, dry_since=start, **calibrated)).tasks[0]
+    assert water.reasons == ("below_threshold", "learned")
+    assert dict(water.details) == {"moisture": 19.0, "threshold": 24.3, "floor": 10.0}
+    manual = evaluate(inputs(moisture=19.0, dry_since=start, manual_threshold=22.0, **calibrated))
+    assert manual.tasks[0].reasons == ("below_threshold", "manual")
+    floor = evaluate(
+        inputs(moisture=8.0, dry_since=start, below_floor_since=NOW - timedelta(hours=2))
+    ).tasks[0]
+    assert floor.reasons[0] == "below_safety_floor" and dict(floor.details)["moisture"] == 8.0
+    check = evaluate(inputs(moisture=12.0, dry_since=start)).tasks[0]
+    assert check.reasons[0] == "below_fallback_level" and dict(check.details)["threshold"] == 20.0
+
+
+def test_dry_air_without_humidifier_gives_care_that_helps() -> None:
+    """D-060: placement advice once, then mite checks and leaf rinses while the air stays dry;
+    once the advice is checked off, dry air no longer drives the plant's status."""
+    limits = {"humidity_min": 60.0, "temperature_min": 18.0, "temperature_max": 30.0}
+    dry = AirResult(humidity_7d=36.0, humidity_24h=35.0, problems=(AirProblem.TOO_DRY,))
+    ok = evaluate(inputs())
+    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
+
+    def care(days: float, **kw: object) -> tuple[PlantStatus, list[TaskCandidate]]:
+        result, _ = add_care(
+            ok,
+            plant_id="p1",
+            now=NOW + timedelta(days=days),
+            air=dry,
+            air_since={"air_too_dry": NOW},
+            routine_tasks=[],
+            air_sensors=room,
+            **(limits | kw),  # type: ignore[arg-type]
+        )
+        return result.status, list(result.tasks)
+
+    status, tasks = care(0)
+    assert status is PlantStatus.AIR_TOO_DRY
+    [advice] = tasks
+    assert advice.reasons == ("air_too_dry", "no_humidifier")
+    assert care(0, humidifier=True)[1][0].reasons == ("air_too_dry",)
+
+    # Checked off: the episode is acknowledged, the status follows the soil again.
+    status, tasks = care(0, acknowledged={"air_too_dry": NOW})
+    assert status is PlantStatus.OK and [t.task_type for t in tasks] == [TaskType.AIR]
+
+    # A week in: a spider mite check for the room; two weeks: also a leaf rinse.
+    _, week = care(7.5, acknowledged={"air_too_dry": NOW})
+    mites = next(t for t in week if t.task_type is TaskType.CHECK_PESTS)
+    assert mites.reasons == ("spider_mites",) and mites.group == "sensor.room_humidity"
+    assert mites.due == (NOW + timedelta(days=7)).date() and mites.severity is Severity.INFO
+    assert not any(t.task_type is TaskType.CLEAN for t in week)
+    _, fortnight = care(14.5, acknowledged={"air_too_dry": NOW})
+    rinse = next(t for t in fortnight if t.task_type is TaskType.CLEAN)
+    assert rinse.reasons == ("rinse_leaves",)
+    assert {t.key for t in fortnight if t.task_type is TaskType.CHECK_PESTS} != {mites.key}
+    brush = care(14.5, wet_leaves_ok=False)[1]
+    assert next(t for t in brush if t.task_type is TaskType.CLEAN).reasons == ("brush_leaves",)
+    # A plant with its own leaf-cleaning routine gets no extra rinse.
+    assert not any(t.task_type is TaskType.CLEAN for t in care(14.5, own_leaf_cleaning=True)[1])
+    # An old acknowledgement (earlier episode) does not count for a new one.
+    assert care(0, acknowledged={"air_too_dry": NOW - timedelta(days=30)})[0] is (
+        PlantStatus.AIR_TOO_DRY
+    )
+
+
+def test_room_care_tasks_are_one_occurrence_per_period_for_all_plants() -> None:
+    """Review: plants whose dry spells began on different days must share one room task per
+    period, or the merged key changes at every plant's boundary and the task keeps returning."""
+    limits = {"humidity_min": 50.0, "temperature_min": 18.0, "temperature_max": 30.0}
+    dry = AirResult(humidity_7d=36.0, problems=(AirProblem.TOO_DRY,))
+    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
+
+    def tasks(plant: str, since: datetime, now: datetime) -> list[TaskCandidate]:
+        result, _ = add_care(
+            evaluate(inputs(plant_id=plant, now=now)),
+            plant_id=plant,
+            now=now,
+            air=dry,
+            air_since={"air_too_dry": since},
+            routine_tasks=[],
+            air_sensors=room,
+            **limits,  # type: ignore[arg-type]
+        )
+        return [t for t in result.tasks if t.task_type is TaskType.CHECK_PESTS]
+
+    a_since, b_since = NOW - timedelta(days=30), NOW - timedelta(days=25)
+    keys = set()
+    for hours in range(0, 24 * 21, 6):
+        now = NOW + timedelta(hours=hours)
+        merged = merge_groups(tasks("a", a_since, now) + tasks("b", b_since, now))
+        assert len(merged) == 1
+        keys.add(merged[0].key)
+    assert len(keys) in (3, 4)  # one per week over three weeks, never every few days
+
+
+def test_room_advice_splits_by_humidifier_choice() -> None:
+    limits = {"humidity_min": 50.0, "temperature_min": 18.0, "temperature_max": 30.0}
+    dry = AirResult(humidity_7d=36.0, problems=(AirProblem.TOO_DRY,))
+    room = {AirProblem.TOO_DRY: "sensor.room_humidity"}
+    found = []
+    for plant, humidifier in (("a", True), ("b", False)):
+        result, _ = add_care(
+            evaluate(inputs(plant_id=plant)),
+            plant_id=plant,
+            now=NOW,
+            air=dry,
+            air_since={},
+            routine_tasks=[],
+            air_sensors=room,
+            humidifier=humidifier,
+            **limits,  # type: ignore[arg-type]
+        )
+        found += [t for t in result.tasks if t.task_type is TaskType.AIR]
+    merged = merge_groups(found)
+    assert sorted(t.reasons for t in merged) == [("air_too_dry",), ("air_too_dry", "no_humidifier")]
+    assert len({t.key for t in merged}) == 2

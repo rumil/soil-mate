@@ -26,13 +26,15 @@
           "anomalies": "Anomalies to report",
           "battery_low": "Low battery below",
           "ai_task_entity": "AI Task entity (optional)",
-          "summary_time": "Daily summary at (optional)"
+          "summary_time": "Daily AI rewording at (optional)",
+          "summary_ai": "Let AI reword the summary (optional)"
         },
         "data_description": {
           "openplantbook_client_id": "Used only to look up temperature ranges for species that are not in the built-in library. Create the credentials at open.plantbook.io.",
           "calendar_days": "How many days ahead the calendar shows forecast waterings.",
           "task_language": "To-do items and calendar events are shared by everyone in the household, so their language is set here, not per user.",
-          "ai_task_entity": "Writes the plant summary and profiles for species outside the library. Leave empty to turn AI features off."
+          "ai_task_entity": "Writes the plant summary and profiles for species outside the library. Leave empty to turn AI features off.",
+          "summary_ai": "Off: the summary is plain text built from the tasks, always current. On: the AI Task entity rewords it at the time below; a sentence that changes which plants it is about is not used."
         }
       }
     },
@@ -144,11 +146,13 @@
             "custom_task_days": "Own task: every (days)",
             "pause_in_rest": "Pause rotating, cleaning and the own task in the rest period",
             "air_warnings": "Air humidity and temperature warnings",
-            "anomaly_warnings": "Anomaly warnings (wet soil, weak watering, sensor problems)"
+            "anomaly_warnings": "Anomaly warnings (wet soil, weak watering, sensor problems)",
+            "humidifier": "I use a humidifier for this plant"
           },
           "data_description": {
             "fertilizing_days": "Empty: from the species (liquid) or 90 days (sticks or granules).",
-            "repot_months": "Empty: from the species. Repotting is never suggested in the rest period."
+            "repot_months": "Empty: from the species. Repotting is never suggested in the rest period.",
+            "humidifier": "On: the dry-air advice suggests the humidifier. Off: it suggests placing the plants well. Either way, while the air stays dry, spider mite checks and leaf rinsing come up."
           }
         },
         "pot": {
@@ -244,6 +248,12 @@
       },
       "summary": {
         "name": "Summary"
+      },
+      "soil_moisture": {
+        "name": "Soil moisture"
+      },
+      "days_to_watering": {
+        "name": "Days to watering"
       }
     },
     "binary_sensor": {
@@ -304,7 +314,8 @@
         "check_sensor": "Check the sensor",
         "custom": "Task",
         "air": "Air too dry",
-        "temperature": "Check the temperature"
+        "temperature": "Check the temperature",
+        "check_pests": "Check for spider mites"
       }
     },
     "event_type": {
@@ -378,7 +389,20 @@
         "sensor_silent": "No reading for {hours} h. Check the sensor and its battery.",
         "sensor_moved": "The reading dropped suddenly and stayed low; the sensor was probably moved. Calibration starts again.",
         "weak_watering": "The last watering raised the reading by {rise} points, usually {usual}: too little water, or it ran down the side of dry soil.",
-        "forecast_off": "The watering forecast was off by {hours} h; Soil Mate keeps learning this pot."
+        "forecast_off": "The watering forecast was off by {hours} h; Soil Mate keeps learning this pot.",
+        "below_safety_floor": "Soil moisture {moisture}%, below the safety minimum of {floor}%; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
+        "below_threshold_learned": "Soil moisture {moisture}%, below this pot's watering level of {threshold}% (learned from its history); dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
+        "below_threshold_manual": "Soil moisture {moisture}%, below the watering level of {threshold}% you set; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
+        "below_fallback_level": "Soil moisture {moisture}%, below the cautious level of {threshold}% since {since}. Soil Mate is still learning this pot, so it asks for a check, not for water: water if the soil is dry for this plant.",
+        "low_after_watering": "Watered less than a day ago, but the sensor still reads {moisture}% (watering level {threshold}%). Check whether the water soaked in around the probe or ran down the side of the pot.",
+        "air_too_dry_no_humidifier": "Air humidity has averaged about {value}% for a week; this species needs at least {limit}%. Without a humidifier: keep it away from radiators and close to other plants; a tray of wet pebbles under the pot (pot above the water) helps a little. Misting does not help: the effect lasts minutes.",
+        "air_too_dry_no_humidifier_room": "Air humidity has averaged about {value}% for a week. Plants that need more: {plants}. Without a humidifier: keep them away from radiators and grouped together; a tray of wet pebbles under a pot (pot above the water) helps a little. Misting does not help: the effect lasts minutes.",
+        "spider_mites": "Dry air favours spider mites. Look under the leaves for fine webbing and tiny pale specks. If you find them, rinse the plant in the shower and keep it away from other plants.",
+        "spider_mites_room": "Dry air favours spider mites. Look under the leaves of: {plants}. Look for fine webbing and tiny pale specks. If you find them, rinse that plant in the shower and keep it away from the others.",
+        "rinse_leaves": "Rinse the leaves with lukewarm water in the shower or wipe them with a damp cloth, also underneath: it removes dust and spider mites.",
+        "rinse_leaves_room": "Rinse the leaves with lukewarm water in the shower or wipe them with a damp cloth, also underneath: {plants}. It removes dust and spider mites.",
+        "brush_leaves": "This plant's leaves must stay dry: brush the dust off with a soft, dry brush.",
+        "brush_leaves_room": "These plants' leaves must stay dry: {plants}. Brush the dust off with a soft, dry brush."
       }
     },
     "pot_material": {
@@ -418,6 +442,19 @@
         "weak_watering": "Watering raised moisture less than usual",
         "forecast_off": "Forecast far from reality",
         "low_battery": "Low sensor battery"
+      }
+    },
+    "summary_text": {
+      "options": {
+        "nothing_today": "Nothing to do for the plants today",
+        "coming_up": "Coming up"
+      }
+    },
+    "push_action": {
+      "options": {
+        "done": "Done",
+        "dry": "Dry, watered",
+        "moist": "Still moist"
       }
     }
   },
@@ -520,7 +557,7 @@
     },
     "generate_summary": {
       "name": "Generate plant summary",
-      "description": "Asks the configured AI Task entity to describe today's state of the plants, using only Soil Mate's computed data."
+      "description": "Writes today's plant summary from the computed tasks; with AI rewording chosen in the options, asks the AI Task entity to reword it line by line and keeps only sentences that name the same plants."
     },
     "generate_profile": {
       "name": "Generate species profile",

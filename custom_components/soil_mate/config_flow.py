@@ -42,6 +42,7 @@ from .const import (
     CONF_FERTILIZING_DAYS,
     CONF_FERTILIZING_MODE,
     CONF_GBIF_KEY,
+    CONF_HUMIDIFIER,
     CONF_MANUAL_THRESHOLD,
     CONF_OPB_CLIENT_ID,
     CONF_OPB_CLIENT_SECRET,
@@ -60,6 +61,7 @@ from .const import (
     CONF_SENSORS,
     CONF_SPECIES_ID,
     CONF_STALE_HOURS,
+    CONF_SUMMARY_AI,
     CONF_SUMMARY_TIME,
     CONF_TASK_LANGUAGE,
     DEFAULT_CALENDAR_DAYS,
@@ -281,6 +283,7 @@ class SoilMateOptionsFlow(OptionsFlow):
                 probatio.Optional(CONF_AI_TASK): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="ai_task")
                 ),
+                probatio.Optional(CONF_SUMMARY_AI): selector.BooleanSelector(),
                 probatio.Optional(CONF_SUMMARY_TIME): selector.TimeSelector(),
                 probatio.Optional(CONF_TASK_LANGUAGE): selector.SelectSelector(
                     selector.SelectSelectorConfig(
@@ -481,16 +484,10 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     return self.async_update_and_abort(
                         self._get_entry(), self._get_reconfigure_subentry(), data_updates=self._data
                     )
-                return self.async_create_entry(
-                    title=self._name,
-                    data={
-                        CONF_ARCHIVED: False,
-                        CONF_OVERRIDES: {},
-                        CONF_MANUAL_THRESHOLD: None,
-                        CONF_EXTERNAL_ACCEPTED: False,
-                    }
-                    | self._data,
-                )
+                if not sensors.get(Role.SOIL_MOISTURE.value):
+                    # Without a sensor the pot drives the estimate: ask now, not later (D-064).
+                    return await self.async_step_pot()
+                return self._create_plant()
         if user_input is None:
             if self.source == SOURCE_RECONFIGURE:
                 data = self._get_reconfigure_subentry().data
@@ -644,6 +641,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     CONF_PAUSE_IN_REST: bool(user_input.get(CONF_PAUSE_IN_REST, False)),
                     CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
                     CONF_ANOMALY_WARNINGS: bool(user_input.get(CONF_ANOMALY_WARNINGS, True)),
+                    CONF_HUMIDIFIER: bool(user_input.get(CONF_HUMIDIFIER, False)),
                 }
                 return self.async_update_and_abort(
                     self._get_entry(), subentry, data_updates=updates
@@ -683,6 +681,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 probatio.Optional(CONF_PAUSE_IN_REST): selector.BooleanSelector(),
                 probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
                 probatio.Optional(CONF_ANOMALY_WARNINGS): selector.BooleanSelector(),
+                probatio.Optional(CONF_HUMIDIFIER): selector.BooleanSelector(),
             }
         )
         current = {
@@ -696,6 +695,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             CONF_PAUSE_IN_REST: data.get(CONF_PAUSE_IN_REST, False),
             CONF_AIR_WARNINGS: data.get(CONF_AIR_WARNINGS, True),
             CONF_ANOMALY_WARNINGS: data.get(CONF_ANOMALY_WARNINGS, True),
+            CONF_HUMIDIFIER: data.get(CONF_HUMIDIFIER, False),
         }
         months = ", ".join(str(m) for m in profile["fertilizing_months"])
         rest = ", ".join(str(m) for m in profile["dormancy_months"]) or "-"
@@ -711,10 +711,22 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             },
         )
 
+    def _create_plant(self) -> SubentryFlowResult:
+        return self.async_create_entry(
+            title=self._name,
+            data={
+                CONF_ARCHIVED: False,
+                CONF_OVERRIDES: {},
+                CONF_MANUAL_THRESHOLD: None,
+                CONF_EXTERNAL_ACCEPTED: False,
+            }
+            | self._data,
+        )
+
     async def async_step_pot(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Optional pot data: refines the estimate for plants without a sensor (D-047)."""
-        subentry = self._get_reconfigure_subentry()
-        data = subentry.data
+        adding = self.source != SOURCE_RECONFIGURE
+        data = self._data if adding else self._get_reconfigure_subentry().data
         keys = (
             CONF_POT_DIAMETER,
             CONF_POT_HEIGHT,
@@ -724,7 +736,12 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         )
         if user_input is not None:
             updates = {key: user_input.get(key) or None for key in keys}
-            return self.async_update_and_abort(self._get_entry(), subentry, data_updates=updates)
+            if adding:
+                self._data |= updates
+                return self._create_plant()
+            return self.async_update_and_abort(
+                self._get_entry(), self._get_reconfigure_subentry(), data_updates=updates
+            )
 
         def choice(key: str, options: list[str]) -> selector.SelectSelector:
             return selector.SelectSelector(

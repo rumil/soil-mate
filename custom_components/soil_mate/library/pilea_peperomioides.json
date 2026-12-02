@@ -133,6 +133,11 @@
       "refs": [],
       "note": "Not stated in the sources used."
     },
+    "wet_leaves_ok": {
+      "value": true,
+      "refs": [],
+      "note": "Assumption: smooth leaves; no source says to keep them dry."
+    },
     "base_drying_days": {
       "value": 8,
       "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."

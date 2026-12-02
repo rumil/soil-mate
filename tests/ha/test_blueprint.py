@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
 import yaml
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.automation.config import (
     AUTOMATION_BLUEPRINT_SCHEMA,
     async_validate_config_item,
 )
 from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
 from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml.loader import load_yaml_dict
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    async_mock_service,
+)
 
 from custom_components.soil_mate.core import events as ev
 
@@ -29,7 +37,7 @@ async def test_blueprint_is_valid(hass: HomeAssistant) -> None:
     data = load_yaml_dict(str(BLUEPRINT))
     blueprint = Blueprint(data, expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA)
     assert blueprint.validate() is None
-    assert {"devices", "todo_entity", "critical_script", "people"} <= set(blueprint.inputs)
+    assert {"devices", "critical_script", "people", "new_tasks"} <= set(blueprint.inputs)
     inputs = BlueprintInputs(
         blueprint,
         {
@@ -49,7 +57,8 @@ async def test_blueprint_is_valid(hass: HomeAssistant) -> None:
     validated = await async_validate_config_item(hass, "test", config)
     assert validated is not None and validated.validation_error is None
     raw = BLUEPRINT.read_text(encoding="utf-8")
-    assert "SOIL_MATE_DONE::" in raw and "soil_mate_anomaly" in raw
+    assert "soil_mate.get_status" in raw and "soil_mate_anomaly" in raw
+    assert "uid" not in raw  # buttons come ready from Soil Mate, no parsing of task keys
     yaml.safe_load(raw.replace("!input", ""))  # plain YAML apart from the input tags
 
 
@@ -81,3 +90,129 @@ async def test_notification_buttons_record_who_tapped(
     hass.bus.async_fire("mobile_app_notification_action", {"action": "OTHER"})
     await hass.async_block_till_done()
     assert ev.last(entry.runtime_data.manager.events("p2"), ev.EventType.WATERING) is None
+
+
+async def test_get_status_lists_tasks_with_ready_buttons(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """UX review of v0.6.0: automations built button ids from internal task keys (D-063)."""
+    freezer.move_to("2026-11-30 10:00:00+00:00")
+    probe = make_sensor("a1", moisture="12")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        ),
+        options={"stale_hours": 12, "check_unassigned_sensors": False, "task_language": "pl"},
+    )
+    await setup(hass, entry)
+    response = await hass.services.async_call(
+        "soil_mate", "get_status", {}, blocking=True, return_response=True
+    )
+    (task,) = response["tasks"]  # type: ignore[index]
+    assert task["summary"] == "Sprawdź ziemię palcem: Lily"
+    assert task["plants"] == ["Lily"] and task["severity"] == "warning"
+    assert task["since"].startswith("2026-11-30") and task["due"] == "2026-11-30"
+    assert task["actions"] == [
+        {
+            "action": f"SOIL_MATE_DONE::{task['key']}",
+            "title": "Zrobione: Sprawdź ziemię palcem: Lily",
+        }
+    ]
+    assert "snooze_action" not in task
+    assert response["plants"][0]["tasks"][0]["key"] == task["key"]  # type: ignore[index]
+
+
+async def test_blueprint_sends_tasks_to_the_right_phones(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Runs the blueprint: arrival push to the arriving person, new tasks to everyone home."""
+    freezer.move_to("2026-11-30 20:00:00+00:00")  # midday in the test time zone, not quiet hours
+    probe = make_sensor("a1", moisture="12")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    await setup(hass, entry)
+    phones = MockConfigEntry(domain="mobile_app")
+    phones.add_to_hass(hass)
+    devices: dict[str, str] = {}
+    for person in ("anna", "bob"):
+        device = dr.async_get(hass).async_get_or_create(
+            config_entry_id=phones.entry_id,
+            identifiers={("mobile_app", person)},
+            name=f"{person} phone",
+        )
+        devices[person] = device.id
+        tracker = er.async_get(hass).async_get_or_create(
+            "device_tracker",
+            "mobile_app",
+            person,
+            device_id=device.id,
+            suggested_object_id=f"{person}_phone",
+        )
+        hass.states.async_set(tracker.entity_id, "home")
+        hass.states.async_set(
+            f"person.{person}", "not_home", {"device_trackers": [tracker.entity_id]}
+        )
+    hass.states.async_set("person.bob", "home", {"device_trackers": ["device_tracker.bob_phone"]})
+    sent = {p: async_mock_service(hass, "notify", f"mobile_app_{p}_phone") for p in devices}
+
+    folder = Path(hass.config.path("blueprints/automation/soil_mate"))
+    await hass.async_add_executor_job(_install_blueprint, folder)
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": [
+                {
+                    "id": "plants",
+                    "use_blueprint": {
+                        "path": "soil_mate/plant_care_notifications.yaml",
+                        "input": {
+                            "devices": list(devices.values()),
+                            "people": ["person.anna", "person.bob"],
+                            "new_tasks": False,
+                        },
+                    },
+                }
+            ]
+        },
+    )
+    await hass.async_block_till_done()
+
+    hass.states.async_set("person.anna", "home", {"device_trackers": ["device_tracker.anna_phone"]})
+    await hass.async_block_till_done()
+    assert len(sent["anna"]) == 1 and sent["bob"] == []
+    push = sent["anna"][0].data
+    assert push["message"] == "Check the soil with a finger: Lily"
+    titles = [a["title"] for a in push["data"]["actions"]]
+    assert titles == ["Done: Check the soil with a finger: Lily"]
+
+    # With "new tasks" off, an ordinary new task sends nothing...
+    hass.bus.async_fire(
+        "soil_mate_task_due", {"severity": "warning", "plants": ["Lily"], "task_type": "rotate"}
+    )
+    await hass.async_block_till_done()
+    assert len(sent["anna"]) == 1 and sent["bob"] == []
+    # ...but a new watering task while both are home goes to both phones.
+    hass.bus.async_fire(
+        "soil_mate_task_due", {"severity": "warning", "plants": ["Lily"], "task_type": "water"}
+    )
+    await hass.async_block_till_done()
+    assert len(sent["anna"]) == 2 and len(sent["bob"]) == 1
+    await hass.services.async_call(
+        "automation", "turn_off", {"entity_id": "all"}, blocking=True
+    )  # no time trigger outlives the test
+    await hass.async_add_executor_job(shutil.rmtree, folder.parents[1])  # the test's own copy
+
+
+def _install_blueprint(folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(BLUEPRINT, folder / BLUEPRINT.name)

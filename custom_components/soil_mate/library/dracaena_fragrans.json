@@ -123,6 +123,13 @@
       ],
       "note": "NC State: low severity, toxic to cats and dogs if eaten."
     },
+    "wet_leaves_ok": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State does not describe hairy leaves or a need to keep the leaves dry (read 2026-12-01)."
+    },
     "base_drying_days": {
       "value": 8,
       "note": "Estimate for a pot of about 15 cm in a heated room; refined per pot by soil checks (D-047)."

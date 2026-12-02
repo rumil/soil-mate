@@ -560,3 +560,80 @@ async def test_events_survive_immediate_restart(
         "unavailable",
     )
     assert len(entry.runtime_data.manager.events("p1")) == 1
+
+
+async def test_water_task_says_reading_level_and_since_when(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """UX review of v0.6.0: "Water: Peace lily" had no description at all."""
+    await hass.config.async_update(time_zone="Europe/Warsaw")
+    freezer.move_to("2026-11-30 10:24:00+00:00")
+    probe = make_sensor("a1", moisture="12")
+    entry = make_entry(
+        plant_subentry(
+            "Monstera",
+            sensors={"soil_moisture": probe.entities["moisture"]},
+            subentry_id="p1",
+        ),
+        options={"stale_hours": 12, "check_unassigned_sensors": False, "task_language": "pl"},
+    )
+    await setup(hass, entry)
+    attrs = {"device_class": "moisture", "unit_of_measurement": "%"}
+    for _ in range(3):  # below the 15 % floor of a keep-moist plant for more than an hour
+        freezer.tick(timedelta(minutes=35))
+        hass.states.async_set(probe.entities["moisture"], "12", attrs, force_update=True)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    [item] = await todo_items(hass)
+    assert item["summary"] == "Podlej: Monstera"
+    assert item["due"] == "2026-11-30"
+    assert item["description"].startswith(
+        "Wilgotność ziemi 12%, poniżej minimum bezpieczeństwa 15%; sucho od 30.11, 11:24."
+    )
+
+
+async def test_plant_shows_soil_moisture_and_days_to_watering(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """UX review of v0.6.0: the reading was only on the sensor's own device."""
+    freezer.move_to("2026-11-30 10:00:00+00:00")
+    probe = make_sensor("a1", moisture="31")
+    entry = make_entry(
+        plant_subentry(
+            "Fig",
+            species_id="ficus_lyrata",
+            sensors={"soil_moisture": probe.entities["moisture"]},
+            subentry_id="p1",
+        ),
+        plant_subentry("Snake plant", species_id="dracaena_trifasciata", subentry_id="p2"),
+    )
+    await setup(hass, entry)
+    moisture_id = entity(hass, entry, "p1", "sensor:soil_moisture")
+    state = hass.states.get(moisture_id)
+    assert state.state == "31.0" and state.attributes["unit_of_measurement"] == "%"
+    assert "state_class" not in state.attributes  # the sensor's own entity keeps the statistics
+    days = hass.states.get(entity(hass, entry, "p2", "sensor:days_to_watering"))
+    assert days.state.isdigit()  # estimate for a plant without a sensor
+    assert er.async_get(hass).async_get_entity_id("sensor", DOMAIN, "p2_soil_moisture") is None
+
+    # Flickering by up to a point is not a new state; a real change is.
+    changes: list[str] = []
+    hass.bus.async_listen(
+        "state_changed",
+        lambda e: (
+            changes.append(e.data["entity_id"]) if e.data["entity_id"] == moisture_id else None
+        ),
+    )
+    attrs = {"device_class": "moisture", "unit_of_measurement": "%"}
+    for value in ("31.5", "30", "31", "29"):
+        hass.states.async_set(probe.entities["moisture"], value, attrs)
+        freezer.tick(timedelta(seconds=120))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert changes == [moisture_id] and hass.states.get(moisture_id).state == "29.0"

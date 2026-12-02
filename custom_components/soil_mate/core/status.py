@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from enum import StrEnum
 from typing import Final
 
@@ -94,6 +94,8 @@ class PlantInputs:
     missing_since: datetime | None = None
     # Moisture estimated from the last reading and the drying rate while the sensor is silent.
     estimated_moisture: float | None = None
+    # Home Assistant's time zone: task due dates are local days (passed in, never read).
+    local_tz: tzinfo = UTC
 
     @property
     def calibrated(self) -> bool:
@@ -142,7 +144,7 @@ def check_soil_level(inputs: PlantInputs) -> float:
     return threshold(inputs)[0]
 
 
-def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one branch per status)
+def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912, PLR0915 (one branch per status)
     """Status, reasons and task candidates for one plant."""
     learning = _learning(inputs)
     if inputs.archived:
@@ -154,7 +156,9 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
 
     level, kind = threshold(inputs)
     floor = safety_floor(inputs)
-    today = inputs.now.date()
+
+    def local_day(moment: datetime) -> date:
+        return moment.astimezone(inputs.local_tz).date()
 
     def result(
         status: PlantStatus,
@@ -178,15 +182,22 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
         )
 
     def task(
-        task_type: TaskType, occurrence: str, severity: Severity, reason: str
+        task_type: TaskType,
+        occurrence: str,
+        severity: Severity,
+        reason: str,
+        started: datetime | None = None,
     ) -> TaskCandidate:
+        """A task due on the local day its need began (an overdue task stays overdue)."""
+        begin = started or inputs.now
         return TaskCandidate(
             key=task_key(inputs.plant_id, task_type, occurrence),
             plant_id=inputs.plant_id,
             task_type=task_type,
-            due=today,
+            due=local_day(begin),
             severity=severity,
             reasons=(reason,),
+            started=begin,
         )
 
     stale = inputs.moisture_reported_at is None or (
@@ -208,13 +219,24 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
             if inputs.moisture_reported_at
             else "never"
         )
-        check = task(TaskType.CHECK_SENSOR, since, Severity.WARNING, "no_recent_data")
+        silent_from = (
+            inputs.moisture_reported_at + inputs.stale_after
+            if inputs.moisture_reported_at
+            else None
+        )
+        check = task(TaskType.CHECK_SENSOR, since, Severity.WARNING, "no_recent_data", silent_from)
         tasks: tuple[TaskCandidate, ...] = (check,)
         reasons: tuple[str, ...] = ("no_recent_data",)
         if inputs.estimated_moisture is not None and inputs.estimated_moisture < level:
             # The plant stays on the radar (brief 6.8): low confidence, so "check", never "water".
             tasks += (
-                task(TaskType.CHECK_SOIL, f"silent-{since}", Severity.WARNING, "estimated_dry"),
+                task(
+                    TaskType.CHECK_SOIL,
+                    f"silent-{since}",
+                    Severity.WARNING,
+                    "estimated_dry",
+                    silent_from,
+                ),
             )
             reasons += ("estimated_dry",)
         return result(
@@ -243,8 +265,15 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
     else:
         occurrence = (dry_since or inputs.now).isoformat(timespec="minutes")
 
+    def soil_task(task_type: TaskType, severity: Severity, reason: str) -> TaskCandidate:
+        """Water or check task with the numbers its text shows (reading, level, floor)."""
+        base = task(task_type, occurrence, severity, reason, dry_since)
+        reasons = (reason, kind.value) if reason == "below_threshold" else (reason,)
+        details = (("moisture", moisture), ("threshold", level), ("floor", floor))
+        return replace(base, reasons=reasons, details=details)
+
     if moisture < level and confirmed:
-        water = task(TaskType.WATER, occurrence, Severity.CRITICAL, "below_safety_floor")
+        water = soil_task(TaskType.WATER, Severity.CRITICAL, "below_safety_floor")
         return result(PlantStatus.WATER_NOW, ("below_safety_floor",), (water,), *spells)
     if moisture < level and kind is not ThresholdKind.FALLBACK and inputs.calibrated:
         watered_recently = (
@@ -252,12 +281,12 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
             and inputs.now - inputs.cycle_start < AFTER_WATERING_GRACE
         )
         if watered_recently:
-            check = task(TaskType.CHECK_SOIL, occurrence, Severity.WARNING, "low_after_watering")
+            check = soil_task(TaskType.CHECK_SOIL, Severity.WARNING, "low_after_watering")
             return result(PlantStatus.CHECK_SOIL, ("low_after_watering",), (check,), *spells)
-        water = task(TaskType.WATER, occurrence, Severity.WARNING, "below_threshold")
+        water = soil_task(TaskType.WATER, Severity.WARNING, "below_threshold")
         return result(PlantStatus.WATER_NOW, ("below_threshold",), (water,), *spells)
     if moisture < level:
-        check = task(TaskType.CHECK_SOIL, occurrence, Severity.WARNING, "below_fallback_level")
+        check = soil_task(TaskType.CHECK_SOIL, Severity.WARNING, "below_fallback_level")
         return result(PlantStatus.CHECK_SOIL, ("below_fallback_level",), (check,), *spells)
     if (
         inputs.calibrated
@@ -302,23 +331,32 @@ def add_care(
     humidity_min: float,
     temperature_min: float,
     temperature_max: float,
+    local_tz: tzinfo = UTC,
+    acknowledged: Mapping[str, datetime] | None = None,
+    humidifier: bool = False,
+    wet_leaves_ok: bool = True,
+    own_leaf_cleaning: bool = False,
 ) -> tuple[PlantResult, dict[str, datetime]]:
     """Add air problems and routine tasks to the soil result.
 
     An air problem gives one task per episode (keyed by when it began, persisted in
-    ``air_since``): once checked off it stays hidden until the air was fine again. Returns the
-    combined result and the new ``air_since``.
+    ``air_since``): once checked off it stays hidden until the air was fine again, and the
+    acknowledged episode (``acknowledged``: problem -> episode start) no longer sets the status.
+    Dry air also brings a spider mite check every week and a leaf rinse every two weeks for as
+    long as it lasts (D-060). Returns the combined result and the new ``air_since``.
     """
     if result.status is PlantStatus.ARCHIVED:
         return result, {}
     problems = air.problems if air else ()
     since = {p.value: air_since.get(p.value, now) for p in problems}
+    done = acknowledged or {}
     tasks = list(result.tasks)
     reasons = list(result.reasons)
     statuses: list[PlantStatus] = [result.status]
     for problem in problems:
         reasons.append(problem.value)
-        statuses.append(PlantStatus(problem.value))
+        if done.get(problem.value) != since[problem.value]:
+            statuses.append(PlantStatus(problem.value))
         occurrence = f"{problem.value}-{since[problem.value].isoformat(timespec='minutes')}"
         if problem is AirProblem.TOO_DRY:
             task_type = TaskType.AIR
@@ -334,14 +372,26 @@ def add_care(
                 key=task_key(plant_id, task_type, occurrence),
                 plant_id=plant_id,
                 task_type=task_type,
-                due=since[problem.value].date(),
+                due=since[problem.value].astimezone(local_tz).date(),
                 severity=Severity.INFO,
-                reasons=(problem.value,),
+                reasons=(problem.value,)
+                if humidifier or problem is not AirProblem.TOO_DRY
+                else (problem.value, "no_humidifier"),
                 details=details,
                 group=(air_sensors or {}).get(problem),
                 started=since[problem.value],
             )
         )
+        if problem is AirProblem.TOO_DRY:
+            tasks += _dry_air_care(
+                plant_id,
+                now,
+                since[problem.value],
+                (air_sensors or {}).get(problem),
+                humidity_min,
+                local_tz,
+                rinse=None if own_leaf_cleaning else wet_leaves_ok,
+            )
     for task in routine_tasks:
         tasks.append(task)
         if task.task_type is TaskType.FERTILIZE:
@@ -356,8 +406,63 @@ def add_care(
     return replace(result, status=status, reasons=tuple(reasons), tasks=tuple(tasks)), since
 
 
+# Dry-air care while an episode lasts (D-060; intervals are assumptions, sources say "regularly").
+MITE_CHECK_EVERY: Final = timedelta(days=7)
+LEAF_RINSE_EVERY: Final = timedelta(days=14)
+
+
+def _dry_air_care(  # noqa: PLR0917 (private helper of add_care)
+    plant_id: str,
+    now: datetime,
+    since: datetime,
+    group: str | None,
+    humidity_min: float,
+    local_tz: tzinfo,
+    *,
+    rinse: bool | None,
+) -> list[TaskCandidate]:
+    """The spider mite check and leaf rinse that dry air since ``since`` calls for now.
+
+    Periods follow a fixed calendar (weeks from a Monday), not each plant's own start, so plants
+    in one room share one task per period. The first one comes once the air has been dry for a
+    full period. ``rinse``: True rinse or wipe the leaves, False brush them dry (leaves that must
+    stay dry), None no rinse (the plant has its own leaf-cleaning routine).
+    """
+    epoch = datetime(2024, 1, 1, tzinfo=local_tz)  # a Monday
+    plans = [(TaskType.CHECK_PESTS, "spider_mites", MITE_CHECK_EVERY)]
+    if rinse is not None:
+        plans.append(
+            (TaskType.CLEAN, "rinse_leaves" if rinse else "brush_leaves", LEAF_RINSE_EVERY)
+        )
+    tasks: list[TaskCandidate] = []
+    for task_type, reason, every in plans:
+        if now - since < every:
+            continue
+        period = int((now - epoch) / every)
+        start = max(epoch + period * every, since + every)
+        tasks.append(
+            TaskCandidate(
+                key=task_key(plant_id, task_type, f"{reason}-p{period}"),
+                plant_id=plant_id,
+                task_type=task_type,
+                due=start.astimezone(local_tz).date(),
+                severity=Severity.INFO,
+                reasons=(reason,),
+                details=(("limit", humidity_min),),
+                group=group,
+                started=start,
+            )
+        )
+    return tasks
+
+
 def manual_result(
-    plant_id: str, now: datetime, plan: NextCheck, *, archived: bool = False
+    plant_id: str,
+    now: datetime,
+    plan: NextCheck,
+    *,
+    archived: bool = False,
+    local_tz: tzinfo = UTC,
 ) -> PlantResult:
     """Status of a plant without a soil sensor: "check the soil" once the estimate is due."""
     learning = (
@@ -375,9 +480,10 @@ def manual_result(
         key=task_key(plant_id, TaskType.CHECK_SOIL, f"manual-{plan.occurrence}"),
         plant_id=plant_id,
         task_type=TaskType.CHECK_SOIL,
-        due=plan.due.date(),
+        due=plan.due.astimezone(local_tz).date(),
         severity=Severity.WARNING,
         reasons=("estimated_check",),
+        started=plan.due,
     )
     return PlantResult(
         PlantStatus.CHECK_SOIL,

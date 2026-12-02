@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from homeassistant.components.todo import (
     TodoItem,
@@ -22,6 +22,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.translation import async_get_translations
+from homeassistant.util import dt as dt_util
 from homeassistant.util.ulid import ulid_now
 
 from . import SoilMateConfigEntry
@@ -183,7 +184,7 @@ def task_summary(labels: dict[str, str], manager: SoilMateManager, task: TaskCan
 def task_advice(
     labels: dict[str, str], task: TaskCandidate, manager: SoilMateManager | None = None
 ) -> str | None:
-    """Short concrete advice for tasks that carry values (air, temperature)."""
+    """Short concrete advice for tasks that carry values (soil reading, air, temperature)."""
     if task.reasons and task.reasons[0] == "estimated_check" and len(task.reasons) > 1:
         return labels.get(
             f"component.{DOMAIN}.selector.task_advice.options.estimated_check_{task.reasons[1]}"
@@ -192,13 +193,23 @@ def task_advice(
         return None
     room = bool(task.group and task.members and manager)
     suffix = "_room" if room else ""
-    template = labels.get(
-        f"component.{DOMAIN}.selector.task_advice.options.{task.reasons[0]}{suffix}"
-    )
+    prefix = f"component.{DOMAIN}.selector.task_advice.options."
+    template = None
+    if len(task.reasons) > 1:  # e.g. below_threshold + learned/manual
+        template = labels.get(f"{prefix}{task.reasons[0]}_{task.reasons[1]}{suffix}")
+    template = template or labels.get(f"{prefix}{task.reasons[0]}{suffix}")
     if not template:
         return None
     values = {key: f"{value:.0f}" for key, value in task.details}
-    if room and manager is not None:
+    if task.started is not None:
+        language = manager.task_language if manager is not None else "en"
+        values["since"] = since_text(task.started, language)
+    if room and manager is not None and task.reasons[0] in NAMES_ONLY:
+        names = manager.plants()
+        values["plants"] = ", ".join(
+            sorted(names[m].name if m in names else m for m, _ in task.members)
+        )
+    elif room and manager is not None:
         unit = "%" if task.task_type is TaskType.AIR else " °C"
         names = manager.plants()
         by_limit: dict[float, list[str]] = {}
@@ -213,3 +224,18 @@ def task_advice(
         return template.format(**values)
     except KeyError, IndexError, ValueError:
         return None
+
+
+# Room tasks that list plant names without each plant's limit (D-060).
+NAMES_ONLY = frozenset({"spider_mites", "rinse_leaves", "brush_leaves"})
+
+
+def since_text(moment: datetime, language: str) -> str:
+    """A short local time for task texts: "30.11, 11:24" (Polish) or "Nov 30, 11:24"."""
+    local = dt_util.as_local(moment)
+    if language.split("-", maxsplit=1)[0] == "pl":
+        return local.strftime("%d.%m, %H:%M")
+    return f"{MONTHS_EN[local.month - 1]} {local.day}, {local:%H:%M}"
+
+
+MONTHS_EN = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")

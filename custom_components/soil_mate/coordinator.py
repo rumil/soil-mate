@@ -14,6 +14,7 @@ from functools import partial
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -31,6 +32,7 @@ from .const import (
     DOMAIN,
     HISTORY_OVERLAP,
     REFRESH_COOLDOWN_S,
+    STARTUP_GRACE,
     UPDATE_INTERVAL,
 )
 from .core import events as ev
@@ -82,6 +84,12 @@ class PlantSnapshot:
     air: AirResult | None = None
     scheduled: tuple[rt.RoutineDue, ...] = ()
     anomalies: tuple[Anomaly, ...] = ()
+    # Where the reading's freshness comes from (D-065): "moisture" (its own report is recent),
+    # "device" (its own report is older than the stale period, but the device's other entities of
+    # the same integration still report), "history" (hourly level standing in after a restart).
+    freshness: str | None = None
+    moisture_last_reported: datetime | None = None
+    device_last_seen: datetime | None = None
 
     @property
     def tasks(self) -> tuple[tk.TaskCandidate, ...]:
@@ -100,6 +108,34 @@ def numeric_state(
         return float(state.state), state.last_reported
     except ValueError:
         return None, None
+
+
+def device_last_seen(hass: HomeAssistant, entity_id: str | None) -> datetime | None:
+    """Newest report from the sensor's device, by entities of the same integration entry.
+
+    Platforms such as xiaomi_ble write a state only when the value changes, so a steady soil
+    reading has an old ``last_reported`` while the device keeps reporting its other values. Only
+    enabled entities of the same platform and config entry count: helpers attached to the device
+    (battery notes, templates) update on their own and would hide a dead sensor (D-065).
+    """
+    registry = er.async_get(hass)
+    own = registry.async_get(entity_id) if entity_id else None
+    if own is None or own.device_id is None:
+        return None
+    seen: datetime | None = None
+    for other in er.async_entries_for_device(registry, own.device_id):
+        if (
+            other.entity_id == own.entity_id
+            or other.platform != own.platform
+            or other.config_entry_id != own.config_entry_id
+        ):
+            continue
+        state = hass.states.get(other.entity_id)
+        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            continue
+        if seen is None or state.last_reported > seen:
+            seen = state.last_reported
+    return seen
 
 
 def missing_since(hass: HomeAssistant, entity_id: str | None, default: datetime) -> datetime:
@@ -131,6 +167,8 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         self._closing = False
         self._started = dt_util.utcnow()
         self._last_report: datetime | None = None
+        # (freshness, the moisture entity's own last report, the device's last report), D-065.
+        self._fresh: tuple[str | None, datetime | None, datetime | None] = (None, None, None)
         self._air: dict[Role, dict[datetime, HourStat]] = {}
         self._air_read_until: datetime | None = None
 
@@ -263,8 +301,26 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         last_watering = ev.last(events, ev.EventType.WATERING)
         soil = plant.sensors.get(Role.SOIL_MOISTURE)
         moisture, reported_at = numeric_state(self.hass, soil)
+        stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
+        own_report = reported_at
+        device_seen = device_last_seen(self.hass, soil)
+        freshness: str | None = None
         lost: datetime | None = None
         if moisture is not None:
+            freshness = "moisture"
+            stale_after = timedelta(hours=stale_hours)
+            if (
+                reported_at is not None
+                and device_seen is not None
+                and device_seen > reported_at
+                and now - device_seen <= stale_after
+            ):
+                # The value did not change, but the device is alive: the reading is current.
+                # "device" only once the reading's own report would have been stale, so the
+                # attribute does not flip with every small change of the value.
+                if now - reported_at > stale_after:
+                    freshness = "device"
+                reported_at = device_seen
             self._last_report = reported_at
         else:
             # The last real report we saw, else when the value went missing (restart).
@@ -273,7 +329,17 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 # Last hourly level from history until the sensor reports again (restart).
                 moisture = self.pot.level
                 reported_at = max(self._hours) + timedelta(hours=1)
-        stale_hours = manager.entry.options.get(CONF_STALE_HOURS, DEFAULT_STALE_HOURS)
+                freshness = "history"
+                stale_history = now - reported_at > timedelta(hours=stale_hours)
+                if (
+                    stale_history
+                    and self._last_report is None
+                    and now - self._started < STARTUP_GRACE
+                ):
+                    # Not reported since the start and the history is old: the sensor may still
+                    # be restoring. Neither silence nor a current reading: wait (D-058).
+                    moisture, reported_at, lost, freshness = None, None, self._started, None
+        self._fresh = (freshness, own_report, device_seen)
         record = manager.store.plant(self.plant_id)
         estimate = None
         if reported_at is not None and now - reported_at > timedelta(hours=stale_hours):
@@ -303,6 +369,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 cycle_start=self.pot.cycle_start,
                 missing_since=lost,
                 estimated_moisture=estimate,
+                local_tz=dt_util.get_default_time_zone(),
             )
         )
         manager.async_set_spells(self.plant_id, result.dry_since, result.below_floor_since)
@@ -322,13 +389,20 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         )
         waterings = [e.at for e in events if e.event_type is ev.EventType.WATERING]
         plan = mn.next_check(waterings, manager.checks(self.plant_id), added, species, plant.pot)
-        result = manual_result(self.plant_id, now, plan, archived=plant.archived)
+        result = manual_result(
+            self.plant_id,
+            now,
+            plan,
+            archived=plant.archived,
+            local_tz=dt_util.get_default_time_zone(),
+        )
         if result.tasks:
             style = profile.watering_style.value
             result = replace(
                 result,
                 tasks=tuple(replace(t, reasons=(*t.reasons, style)) for t in result.tasks),
             )
+        self._fresh = (None, None, None)
         self.pot = PotModel(
             cycles_since_reset=plan.learned_cycles,
             forecast=result.forecast,
@@ -380,6 +454,12 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             humidity_min=profile["air_humidity_min"],
             temperature_min=profile["temperature_min"],
             temperature_max=profile["temperature_max"],
+            local_tz=dt_util.get_default_time_zone(),
+            acknowledged=manager.store.plant(self.plant_id).air_acknowledged,
+            humidifier=plant.humidifier,
+            wet_leaves_ok=bool(profile["wet_leaves_ok"]),
+            own_leaf_cleaning=plant.clean_days > 0
+            and bool(manager.entry.options.get(CONF_ROUTINE_TASKS, True)),
         )
         manager.async_set_air_since(self.plant_id, air_since)
         anomalies = self._anomalies(now, plant, profile, result, reported_at)
@@ -402,6 +482,9 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             air=air,
             scheduled=tuple(scheduled),
             anomalies=tuple(anomalies),
+            freshness=self._fresh[0],
+            moisture_last_reported=self._fresh[1],
+            device_last_seen=self._fresh[2],
         )
 
     def _anomalies(

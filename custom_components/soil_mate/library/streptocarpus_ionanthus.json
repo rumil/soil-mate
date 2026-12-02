@@ -25,6 +25,11 @@
       "title": "UF/IFAS Gardening Solutions: Houseplant care",
       "url": "https://gardeningsolutions.ifas.ufl.edu/plants/houseplants/houseplant-care/",
       "accessed": "2026-11-30"
+    },
+    "rhs": {
+      "title": "RHS: African violets growing guide",
+      "url": "https://www.rhs.org.uk/plants/african-violets/growing-guide",
+      "accessed": "2026-12-01"
     }
   },
   "fields": {
@@ -106,6 +111,14 @@
     "toxic_to_pets": {
       "value": null,
       "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
+    },
+    "wet_leaves_ok": {
+      "value": false,
+      "refs": [
+        "ncsu",
+        "rhs"
+      ],
+      "note": "NC State: hairy leaves, water keeping the leaves dry to prevent spots or rings; RHS: avoid wetting any part of the plant, do not mist."
     },
     "base_drying_days": {
       "value": 5,

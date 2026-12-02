@@ -26,13 +26,15 @@
           "anomalies": "Zgłaszane anomalie",
           "battery_low": "Słaba bateria poniżej",
           "ai_task_entity": "Encja AI Task (opcjonalnie)",
-          "summary_time": "Codzienne podsumowanie o (opcjonalnie)"
+          "summary_time": "Codzienne przeredagowanie przez AI o (opcjonalnie)",
+          "summary_ai": "Niech AI przeredaguje podsumowanie (opcjonalnie)"
         },
         "data_description": {
           "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io.",
           "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania.",
           "task_language": "Zadania na liście i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno.",
-          "ai_task_entity": "Pisze podsumowanie roślin i profile gatunków spoza biblioteki. Zostaw puste, by wyłączyć funkcje AI."
+          "ai_task_entity": "Pisze podsumowanie roślin i profile gatunków spoza biblioteki. Zostaw puste, by wyłączyć funkcje AI.",
+          "summary_ai": "Wyłączone: podsumowanie to zwykły tekst zbudowany z zadań, zawsze aktualny. Włączone: encja AI Task przeredagowuje je o godzinie poniżej; zdanie, które zmienia rośliny, nie jest używane."
         }
       }
     },
@@ -144,11 +146,13 @@
             "custom_task_days": "Własne zadanie: co (dni)",
             "pause_in_rest": "Wstrzymaj obracanie, czyszczenie i własne zadanie w okresie spoczynku",
             "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
-            "anomaly_warnings": "Ostrzeżenia o anomaliach (mokra ziemia, słabe podlanie, problemy z czujnikiem)"
+            "anomaly_warnings": "Ostrzeżenia o anomaliach (mokra ziemia, słabe podlanie, problemy z czujnikiem)",
+            "humidifier": "Używam nawilżacza dla tej rośliny"
           },
           "data_description": {
             "fertilizing_days": "Puste: według gatunku (nawóz płynny) albo 90 dni (pałeczki lub granulat).",
-            "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku."
+            "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku.",
+            "humidifier": "Włączone: porada przy suchym powietrzu wskazuje nawilżacz. Wyłączone: wskazuje dobre ustawienie roślin. W obu przypadkach, dopóki powietrze jest suche, pojawia się kontrola przędziorków i płukanie liści."
           }
         },
         "pot": {
@@ -244,6 +248,12 @@
       },
       "summary": {
         "name": "Podsumowanie"
+      },
+      "soil_moisture": {
+        "name": "Wilgotność gleby"
+      },
+      "days_to_watering": {
+        "name": "Dni do podlewania"
       }
     },
     "binary_sensor": {
@@ -304,7 +314,8 @@
         "check_sensor": "Sprawdź czujnik",
         "custom": "Zadanie",
         "air": "Za suche powietrze",
-        "temperature": "Sprawdź temperaturę"
+        "temperature": "Sprawdź temperaturę",
+        "check_pests": "Sprawdź przędziorki"
       }
     },
     "event_type": {
@@ -378,7 +389,20 @@
         "sensor_silent": "Brak odczytu od {hours} h. Sprawdź czujnik i jego baterię.",
         "sensor_moved": "Odczyt nagle spadł i nie wrócił; czujnik pewnie został przesunięty. Kalibracja zaczyna się od nowa.",
         "weak_watering": "Ostatnie podlanie podniosło odczyt o {rise} pkt, zwykle o {usual}: za mało wody albo spłynęła bokiem przesuszonej bryły.",
-        "forecast_off": "Prognoza podlania pomyliła się o {hours} h; Soil Mate dalej uczy się tej doniczki."
+        "forecast_off": "Prognoza podlania pomyliła się o {hours} h; Soil Mate dalej uczy się tej doniczki.",
+        "below_safety_floor": "Wilgotność ziemi {moisture}%, poniżej minimum bezpieczeństwa {floor}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
+        "below_threshold_learned": "Wilgotność ziemi {moisture}%, poniżej progu podlewania tej doniczki {threshold}% (nauczonego z jej historii); sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
+        "below_threshold_manual": "Wilgotność ziemi {moisture}%, poniżej ustawionego przez Ciebie progu podlewania {threshold}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
+        "below_fallback_level": "Wilgotność ziemi {moisture}%, poniżej ostrożnego poziomu {threshold}% od {since}. Soil Mate wciąż uczy się tej doniczki, więc prosi o sprawdzenie, a nie o podlanie: podlej, jeśli ziemia jest sucha dla tej rośliny.",
+        "low_after_watering": "Podlana mniej niż dobę temu, a czujnik wciąż pokazuje {moisture}% (próg podlewania {threshold}%). Sprawdź, czy woda wsiąkła przy czujniku, czy spłynęła po ściance doniczki.",
+        "air_too_dry_no_humidifier": "Wilgotność powietrza od tygodnia ok. {value}%; ten gatunek potrzebuje co najmniej {limit}%. Bez nawilżacza: odsuń roślinę od kaloryfera i postaw blisko innych roślin; tacka z mokrym keramzytem pod doniczką (doniczka nad wodą) trochę pomaga. Zraszanie nie pomaga: działa kilka minut.",
+        "air_too_dry_no_humidifier_room": "Wilgotność powietrza od tygodnia ok. {value}%. Potrzebują więcej: {plants}. Bez nawilżacza: odsuń je od kaloryfera i ustaw razem; tacka z mokrym keramzytem pod doniczką (doniczka nad wodą) trochę pomaga. Zraszanie nie pomaga: działa kilka minut.",
+        "spider_mites": "Suche powietrze sprzyja przędziorkom. Obejrzyj spód liści: szukaj delikatnej pajęczynki i drobnych jasnych plamek. Jeśli je znajdziesz, opłucz roślinę pod prysznicem i odstaw ją od innych.",
+        "spider_mites_room": "Suche powietrze sprzyja przędziorkom. Obejrzyj spód liści: {plants}. Szukaj delikatnej pajęczynki i drobnych jasnych plamek. Jeśli je znajdziesz, opłucz tę roślinę pod prysznicem i odstaw ją od innych.",
+        "rinse_leaves": "Opłucz liście letnią wodą pod prysznicem albo przetrzyj je wilgotną ściereczką, także od spodu: usuwa to kurz i przędziorki.",
+        "rinse_leaves_room": "Opłucz liście letnią wodą pod prysznicem albo przetrzyj je wilgotną ściereczką, także od spodu: {plants}. Usuwa to kurz i przędziorki.",
+        "brush_leaves": "Liście tej rośliny muszą pozostać suche: zmieć kurz miękkim, suchym pędzelkiem.",
+        "brush_leaves_room": "Liście tych roślin muszą pozostać suche: {plants}. Zmieć kurz miękkim, suchym pędzelkiem."
       }
     },
     "pot_material": {
@@ -418,6 +442,19 @@
         "weak_watering": "Podlanie podniosło wilgotność słabiej niż zwykle",
         "forecast_off": "Prognoza mocno rozjechana z rzeczywistością",
         "low_battery": "Słaba bateria czujnika"
+      }
+    },
+    "summary_text": {
+      "options": {
+        "nothing_today": "Rośliny nie potrzebują dziś niczego",
+        "coming_up": "Wkrótce"
+      }
+    },
+    "push_action": {
+      "options": {
+        "done": "Zrobione",
+        "dry": "Sucha, podlana",
+        "moist": "Wciąż wilgotna"
       }
     }
   },
@@ -520,7 +557,7 @@
     },
     "generate_summary": {
       "name": "Wygeneruj podsumowanie roślin",
-      "description": "Prosi skonfigurowaną encję AI Task o opis dzisiejszego stanu roślin, wyłącznie na podstawie danych wyliczonych przez Soil Mate."
+      "description": "Tworzy dzisiejsze podsumowanie z wyliczonych zadań; gdy w opcjach wybrano przeredagowanie przez AI, prosi encję AI Task o przeredagowanie każdej linii i zostawia tylko zdania z tymi samymi roślinami."
     },
     "generate_profile": {
       "name": "Wygeneruj profil gatunku",

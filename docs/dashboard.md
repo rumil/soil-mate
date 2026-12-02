@@ -32,7 +32,12 @@ sections:
                 type: custom:mushroom-template-card
                 entity: this.entity_id
                 primary: "{{ device_attr(entity, 'name') }}"
-                secondary: "{{ state_translated(entity) }}"
+                # Status and the reading, found through the plant's device (not by entity id).
+                secondary: >-
+                  {% set m = device_entities(device_id(entity))
+                     | select('search', '_soil_moisture$') | first | default(none) %}
+                  {{ state_translated(entity) }}{% if m and states(m) | is_number %}
+                  · {{ states(m) | float | round(0) | int }}%{% endif %}
                 icon: mdi:sprout
                 icon_color: >-
                   {% set s = states(entity) %}
@@ -52,18 +57,17 @@ sections:
         entities:
           - calendar.soil_mate_plant_care
         initial_view: listWeek
-      # When each plant will need water (or a soil check), soonest first.
+      # Days until each plant needs water (or a soil check), soonest first; 0 = today.
       - type: custom:auto-entities
         card:
           type: entities
         sort:
           method: state
+          numeric: true
         filter:
           include:
             - integration: soil_mate
-              entity_id: "*_next_watering"
-              options:
-                format: relative
+              entity_id: "*_days_to_watering"
           exclude:
             - state: unknown
 ```
@@ -78,4 +82,6 @@ still moist* buttons instead.
 ## Notifications
 
 Import the blueprint `blueprints/automation/soil_mate/plant_care_notifications.yaml` (see the README)
-to get today's tasks on your phone, with buttons that record the care.
+to get today's tasks on your phone, with buttons that record the care. The entity id patterns above
+(`*_status`, `*_days_to_watering`) match the end of the id, so they keep working when a plant is
+renamed.

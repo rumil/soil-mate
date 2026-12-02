@@ -74,6 +74,8 @@ RULES: Final[Mapping[str, Rule]] = {
     "fertilizing_interval_days": Rule("int", 7, 180),
     "repot_interval_months": Rule("int", 6, 120),
     "toxic_to_pets": Rule("optional_bool", nullable=True),
+    # Leaves may be rinsed or wiped with water (false: hairy leaves that spot or rot, D-060).
+    "wet_leaves_ok": Rule("bool"),
     # Days from watering until the soil is "dry" for the watering style in a typical pot
     # (about 15 cm, heated room). Starting point for plants without a sensor (D-047).
     "base_drying_days": Rule("int", 2, 60),
@@ -97,6 +99,7 @@ DEFAULT_VALUES: Final[Mapping[str, Any]] = {
     "fertilizing_interval_days": 30,
     "repot_interval_months": 24,
     "toxic_to_pets": None,
+    "wet_leaves_ok": True,
     "base_drying_days": 7,
 }
 

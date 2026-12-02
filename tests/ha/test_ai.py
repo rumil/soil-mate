@@ -15,6 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.soil_mate.ai import check_generated
 from custom_components.soil_mate.const import DOMAIN
+from custom_components.soil_mate.summary import Line, checked_sentences
 
 from .conftest import FakeSensor, plant_subentry
 from .test_plants import setup
@@ -27,11 +28,12 @@ def _result(data: Any) -> GenDataTaskResult:
     return GenDataTaskResult(conversation_id="c1", data=data)
 
 
-async def test_summary_uses_only_computed_data(
+async def test_summary_is_plain_text_from_the_tasks_without_ai(
     hass: HomeAssistant,
     make_sensor: Callable[..., FakeSensor],
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
+    """D-062: always current, never an AI call unless rewording is chosen."""
     probe = make_sensor("a1", moisture="12")
     entry = make_entry(
         plant_subentry(
@@ -40,24 +42,113 @@ async def test_summary_uses_only_computed_data(
         options=AI,
     )
     await setup(hass, entry)
-    with patch(TARGET, AsyncMock(return_value=_result("Lily needs a soil check."))) as gen:
+    summary = hass.states.get("sensor.soil_mate_summary")
+    assert summary.attributes["text"] == "Check the soil with a finger: Lily."
+    with patch(TARGET, AsyncMock()) as gen:
         response = await hass.services.async_call(
             DOMAIN, "generate_summary", {}, blocking=True, return_response=True
         )
-    assert response["text"] == "Lily needs a soil check."  # type: ignore[index]
-    kwargs = gen.call_args.kwargs
-    assert kwargs["entity_id"] == "ai_task.helper"
-    assert '"plants_needing_action": ["Lily"]' in kwargs["instructions"]
-    assert "Use ONLY the data given" in kwargs["instructions"]
-    summary = hass.states.get("sensor.soil_mate_summary")
-    assert summary.state not in ("unknown", "unavailable")
-    assert summary.attributes["text"] == "Lily needs a soil check."
+    gen.assert_not_called()
+    assert response["text"] == "Check the soil with a finger: Lily."  # type: ignore[index]
+
+
+async def test_ai_rewords_each_line_and_is_checked(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    probe = make_sensor("a1", moisture="12")
+    other = make_sensor("b2", moisture="40")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        ),
+        plant_subentry(
+            "Fig", sensors={"soil_moisture": other.entities["moisture"]}, subentry_id="p2"
+        ),
+        options=AI | {"summary_ai": True},
+    )
+    await setup(hass, entry)
+
+    async def generate(reply: Any) -> dict[str, Any]:
+        with patch(TARGET, AsyncMock(return_value=_result(reply))) as gen:
+            response = await hass.services.async_call(
+                DOMAIN, "generate_summary", {}, blocking=True, return_response=True
+            )
+        assert "1. Check the soil with a finger: Lily." in gen.call_args.kwargs["instructions"]
+        assert gen.call_args.kwargs["structure"] is not None
+        return response  # type: ignore[return-value]
+
+    good = await generate({"sentences": ["Lily could use a quick finger test of its soil."]})
+    assert good["reworded"] is True
+    text = hass.states.get("sensor.soil_mate_summary").attributes["text"]
+    assert text == "Lily could use a quick finger test of its soil."
+    # A sentence that drags another plant into the action is not used.
+    merged = await generate({"sentences": ["Lily and Fig need their soil checked."]})
+    assert merged["reworded"] is False and merged["text"] == "Check the soil with a finger: Lily."
+    assert hass.states.get("sensor.soil_mate_summary").attributes["text"] == merged["text"]
+    # Wrong number of sentences, or nothing usable: the plain text stays.
+    assert (await generate({"sentences": []}))["reworded"] is False
+    assert (await generate("Lily needs a check."))["reworded"] is False
+
+
+def test_a_merged_sentence_is_rejected() -> None:
+    """An AI summary seen in a trial of v0.6.0 put two actions into one sentence and so told the
+    household to water plants that only had dry air (names replaced)."""
+    lines = [
+        Line("Podlej", ("Monstera",), ("Monstera",)),
+        Line(
+            "Za suche powietrze",
+            ("Pokój A (Grubosz, Monstera, Paprotka, Zamiokulkas)",),
+            ("Pokój A", "Grubosz", "Monstera", "Paprotka", "Zamiokulkas"),
+        ),
+    ]
+    known = ["Monstera", "Grubosz", "Paprotka", "Zamiokulkas", "Fikus", "Pokój A"]
+    bad = [
+        "Zamiokulkasa, Grubosza, Paprotkę i Monsterę należy podlać lub zapewnić im wyższą "
+        "wilgotność powietrza.",
+        "Monsterę dodatkowo trzeba natychmiast podlać.",
+    ]
+    assert checked_sentences(bad, lines, known) is None
+    good = [
+        "Monsterę trzeba podlać.",
+        "W pokoju A powietrze jest za suche dla Grubosza, Monstery, Paprotki i Zamiokulkasa.",
+    ]
+    assert checked_sentences(good, lines, known) == " ".join(good)
+
+
+def test_a_changed_date_is_rejected() -> None:
+    lines = [Line("Coming up", ("Fig (Dec 3)",), ("Fig",), ("Dec 3",))]
+    assert checked_sentences(["Fig will need water on Dec 5."], lines, ["Fig"]) is None
+    assert checked_sentences(["Fig will need water on Dec 3."], lines, ["Fig"]) is not None
+
+
+async def test_summary_time_survives_a_reload(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """Review: a restart is not a new summary when the text is the same."""
+    probe = make_sensor("a1", moisture="12")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    await setup(hass, entry)
+    before = hass.states.get("sensor.soil_mate_summary").state
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.soil_mate_summary").state == before
 
 
 async def test_no_ai_entity_is_a_clear_error(
     hass: HomeAssistant, make_entry: Callable[..., MockConfigEntry]
 ) -> None:
-    entry = make_entry(plant_subentry("Lily", subentry_id="p1"))
+    entry = make_entry(
+        plant_subentry("Lily", subentry_id="p1"),
+        options={"stale_hours": 12, "check_unassigned_sensors": True, "summary_ai": True},
+    )
     await setup(hass, entry)
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(

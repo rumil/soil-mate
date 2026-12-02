@@ -28,6 +28,7 @@ class TaskType(StrEnum):
     CHECK_SENSOR = "check_sensor"
     CUSTOM = "custom"
     AIR = "air"  # air too dry: advice in the description
+    CHECK_PESTS = "check_pests"  # spider mites while the air is dry (D-060)
     TEMPERATURE = "temperature"  # too cold or too hot
 
 
@@ -190,7 +191,9 @@ def merge_groups(candidates: Iterable[TaskCandidate]) -> list[TaskCandidate]:
         if candidate.group is None:
             plain.append(candidate)
             continue
-        reason = candidate.reasons[0] if candidate.reasons else ""
+        # All reasons: plants with different advice (e.g. with and without a humidifier) get
+        # their own room task; a single reason keeps the key of earlier versions.
+        reason = "+".join(candidate.reasons)
         grouped.setdefault((candidate.group, candidate.task_type, reason), []).append(candidate)
     for (group, task_type, reason), items in grouped.items():
         items.sort(key=lambda c: c.plant_id)

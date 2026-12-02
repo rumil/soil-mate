@@ -107,6 +107,13 @@
       "value": null,
       "note": "NC State does not list it as a problem for cats or dogs; not confirmed safe, so left unknown."
     },
+    "wet_leaves_ok": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State does not describe hairy leaves or a need to keep the leaves dry (read 2026-12-01)."
+    },
     "base_drying_days": {
       "value": 7,
       "note": "Estimate for bark mix in a pot of about 12 cm; refined per pot by checks (D-047)."

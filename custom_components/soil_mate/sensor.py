@@ -18,7 +18,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -26,11 +26,14 @@ from homeassistant.util import dt as dt_util
 from . import SoilMateConfigEntry
 from .const import UPCOMING_DAYS
 from .coordinator import PlantCoordinator, PlantSnapshot
+from .core.assignments import Role
 from .core.events import CareEvent
 from .core.forecast import Forecast
 from .core.status import CYCLES_NEEDED, LearningStage, PlantStatus
 from .entity import PlantEntity, entry_device_info
 from .manager import SoilMateManager
+from .overview import async_labels
+from .summary import summary_lines, summary_text
 
 PARALLEL_UPDATES = 0
 
@@ -66,6 +69,7 @@ PLANT_SENSORS: tuple[PlantSensorDescription, ...] = (
             "water_now_below": s.result.water_now_below,
             "species": s.profile.scientific_name,
             "profile_verified": s.profile.verified,
+            "freshness": s.freshness,
         },
     ),
     PlantSensorDescription(
@@ -125,9 +129,15 @@ async def async_setup_entry(
             [PlantSensor(coordinator, d) for d in PLANT_SENSORS], config_subentry_id=plant_id
         )
         async_add_entities(
-            [NextWateringSensor(coordinator), DryingRateSensor(coordinator)],
+            [
+                NextWateringSensor(coordinator),
+                DryingRateSensor(coordinator),
+                DaysToWateringSensor(coordinator),
+            ],
             config_subentry_id=plant_id,
         )
+        if Role.SOIL_MOISTURE in manager.plant(plant_id).sensors:
+            async_add_entities([SoilMoistureSensor(coordinator)], config_subentry_id=plant_id)
     async_add_entities(
         [
             TasksTodaySensor(entry.entry_id, manager),
@@ -274,6 +284,84 @@ class DryingRateSensor(PlantEntity, SensorEntity):
         return self._value
 
 
+MOISTURE_STEP = 1.5  # pp; MiFlora readings flicker by fractions and single points
+DUE_STEP = timedelta(hours=12)  # days to watering follows the forecast only if it moved this much
+
+
+class SoilMoistureSensor(PlantEntity, SensorEntity):
+    """The pot's soil reading on the plant's own device (D-061).
+
+    No state class: the soil sensor's own entity already keeps the statistics. A new state only
+    when the reading moved by more than a point, so a flickering sensor stays cheap to record.
+    """
+
+    _attr_device_class = SensorDeviceClass.MOISTURE
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: PlantCoordinator) -> None:
+        super().__init__(coordinator, "soil_moisture")
+        self._value: float | None = None
+        self._publish()
+
+    def _publish(self) -> None:
+        data = self.coordinator.data
+        value = data.moisture if data else None
+        if value is None or self._value is None or abs(value - self._value) >= MOISTURE_STEP:
+            self._value = value
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._publish()
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> float | None:
+        return self._value
+
+
+class DaysToWateringSensor(PlantEntity, SensorEntity):
+    """Calendar days until the next watering (or soil check): 0 today, also when overdue."""
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.DAYS
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: PlantCoordinator) -> None:
+        super().__init__(coordinator, "days_to_watering")
+        self._due: datetime | None = None
+        self._publish()
+
+    def _publish(self) -> None:
+        data = self.coordinator.data
+        forecast = data.result.forecast if data else None
+        if forecast is None:
+            self._due = None
+        elif self._due is None or abs(forecast.due - self._due) >= DUE_STEP:
+            self._due = forecast.due  # a forecast wobbling around midnight does not flip the day
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._publish()
+        super()._handle_coordinator_update()
+
+    @property
+    def native_value(self) -> int | None:
+        data = self.coordinator.data
+        if data is None or data.plant.archived:
+            return None
+        if data.result.status is PlantStatus.WATER_NOW:
+            return 0
+        if self._due is None:
+            return None
+        return max((dt_util.as_local(self._due).date() - dt_util.now().date()).days, 0)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        target = self.coordinator.data.pot.forecast_target if self.coordinator.data else None
+        return {"target": target.value if target else None}
+
+
 class TasksUpcomingSensor(SensorEntity):
     """Forecast waterings in the next days (calibrated pots)."""
 
@@ -335,7 +423,11 @@ class TasksUpcomingSensor(SensorEntity):
 
 
 class SummarySensor(SensorEntity):
-    """AI-written summary of the computed state (state: when it was written; text unrecorded)."""
+    """What the plants need, in a few sentences (state: when the text last changed).
+
+    The text is built from the computed tasks whenever they change (D-062). An AI rewording is
+    shown only while it was written from the current text; otherwise the plain text is shown.
+    """
 
     _attr_has_entity_name = True
     _attr_translation_key = "summary"
@@ -347,15 +439,42 @@ class SummarySensor(SensorEntity):
         self._manager = manager
         self._attr_unique_id = f"{entry_id}_summary"
         self._attr_device_info = entry_device_info(entry_id)
+        self._labels: dict[str, str] = {}
+        self._text: str | None = None
+        self._changed: datetime | None = None
+
+    def _refresh(self) -> None:
+        language = self._manager.task_language
+        basis = summary_text(summary_lines(self.hass, self._manager, self._labels, language))
+        stored = self._manager.store.summary
+        text = stored["text"] if stored.get("basis") == basis and stored.get("text") else basis
+        if text == self._text:
+            return
+        self._text = text
+        # The time it last changed survives restarts, so a restart is not a "new" summary.
+        if text == stored.get("shown") and (
+            at := dt_util.parse_datetime(stored.get("shown_at", ""))
+        ):
+            self._changed = at
+        else:
+            self._changed = dt_util.utcnow()
+            self._manager.async_set_summary_shown(text, self._changed)
 
     @property
     def native_value(self) -> datetime | None:
-        at = self._manager.store.summary.get("at")
-        return dt_util.parse_datetime(at) if at else None
+        return self._changed
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"text": self._manager.store.summary.get("text")}
+        return {"text": self._text}
 
     async def async_added_to_hass(self) -> None:
-        self.async_on_remove(self._manager.async_add_task_listener(self.async_write_ha_state))
+        self._labels = await async_labels(self.hass, self._manager.task_language)
+        self._refresh()
+
+        @callback
+        def _changed() -> None:
+            self._refresh()
+            self.async_write_ha_state()
+
+        self.async_on_remove(self._manager.async_add_task_listener(_changed))
