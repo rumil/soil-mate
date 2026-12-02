@@ -109,8 +109,7 @@ def overview(  # noqa: PLR0912 (one loop that gathers several kinds of items)
             continue
         actions: list[str] = []
         for task in tasks:
-            members = {m for m, _ in task.members} or {task.plant_id}
-            if plant_id not in members or task.due > today:
+            if task.plant_id != plant_id or task.due > today:
                 continue
             label = _label(labels, f"selector.task_type.options.{task.task_type.value}", "")
             if task.task_type.value == "custom" and snap.plant.custom_name:

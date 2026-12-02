@@ -59,6 +59,7 @@ from .core import tasks as tk
 from .core.anomalies import Anomaly
 from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
+from .core.status import room_states_per_plant
 from .knowledge.library import Library
 from .knowledge.resolver import plant_profile
 from .photos import PlantPhotos, StoredPhoto
@@ -280,6 +281,28 @@ class SoilMateManager:
         if history != self.store.assignments or removed:
             self.store.assignments = history
             self.store.async_schedule_save()
+        self._async_split_room_tasks()
+
+    @callback
+    def _async_split_room_tasks(self) -> None:
+        """Room tasks of 0.8 and older: their done state goes to each plant's own task (D-084)."""
+        if not any(k.startswith("room:") for r in self.store.plants.values() for k in r.tasks):
+            return
+        plants = self.plants()
+        sensors = {
+            plant_id: sensor
+            for plant_id, plant in plants.items()
+            if (sensor := plant.sensors.get(assign.Role.AIR_HUMIDITY))
+        }
+        records = {plant_id: self.store.plant(plant_id) for plant_id in plants}
+        split = room_states_per_plant(
+            {plant_id: r.tasks for plant_id, r in records.items()},
+            sensors,
+            dt_util.get_default_time_zone(),
+        )
+        for plant_id, states in split.items():
+            records[plant_id].tasks = states
+        self.store.async_schedule_save()
 
     def soil_segments(
         self, plant_id: str, since: datetime
@@ -521,14 +544,13 @@ class SoilMateManager:
         return sorted(shown, key=tk.task_order)  # same order everywhere (D-068)
 
     def all_candidates(self) -> list[tk.TaskCandidate]:
-        """Every plant's task candidates, with shared causes merged (one dry-air task per room)."""
-        candidates = [
-            c
+        """Every plant's task candidates (each plant has its own tasks, D-084)."""
+        unique = {
+            c.key: c
             for coordinator in self.coordinators.values()
             if coordinator.data is not None
             for c in coordinator.data.tasks
-        ]
-        unique = {c.key: c for c in tk.merge_groups(candidates)}
+        }
         return list(unique.values())
 
     def _candidate(self, key: str) -> tk.TaskCandidate:
@@ -575,11 +597,9 @@ class SoilMateManager:
                 note=self.plant(candidate.plant_id).custom_name,
             )
         elif (event_type := TASK_EVENTS.get(candidate.task_type)) is not None:
-            # A room task (e.g. rinse the leaves) records the care for every plant it lists.
-            for plant_id in [m for m, _ in candidate.members] or [candidate.plant_id]:
-                self.async_record_event(
-                    plant_id, event_type, source=source, at=now, user_id=user_id
-                )
+            self.async_record_event(
+                candidate.plant_id, event_type, source=source, at=now, user_id=user_id
+            )
         else:
             if candidate.task_type in (tk.TaskType.AIR, tk.TaskType.TEMPERATURE):
                 self._async_acknowledge_air(candidate)
@@ -587,13 +607,12 @@ class SoilMateManager:
 
     @callback
     def _async_acknowledge_air(self, candidate: tk.TaskCandidate) -> None:
-        """The air episode was dealt with: it no longer sets the plants' status (D-060)."""
+        """The air episode was dealt with: it no longer sets the plant's status (D-060)."""
         problem = candidate.reasons[0] if candidate.reasons else None
-        for plant_id in [m for m, _ in candidate.members] or [candidate.plant_id]:
-            record = self.store.plant(plant_id)
-            if problem and (start := record.air_since.get(problem)) is not None:
-                record.air_acknowledged = {**record.air_acknowledged, problem: start}
-                self._async_plant_changed(plant_id)
+        record = self.store.plant(candidate.plant_id)
+        if problem and (start := record.air_since.get(problem)) is not None:
+            record.air_acknowledged = {**record.air_acknowledged, problem: start}
+            self._async_plant_changed(candidate.plant_id)
         self.store.async_schedule_save()
 
     # ----- listeners ----------------------------------------------------------------------
@@ -637,7 +656,7 @@ class SoilMateManager:
         for task in self.visible_tasks():
             if not self._announce_once(task.plant_id, f"task:{task.key}"):
                 continue
-            members = [m for m, _ in task.members] or [task.plant_id]
+            members = [task.plant_id]
             self.hass.bus.async_fire(
                 EVENT_TASK_DUE,
                 {

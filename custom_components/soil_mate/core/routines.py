@@ -1,10 +1,10 @@
 """Routine care on a calendar: repotting, rotating, cleaning leaves, custom tasks and fertilizing.
 
 Brief 6.5 and 6.7. Each routine has an interval; the next date counts from the last time it was
-done (the care event), so doing it early or late moves the schedule, while snoozing a task moves only
-that one occurrence (it is a task state, not an event). Fertilizing happens only in its season and,
-when the species rests, not during the rest period (6.9). A routine never done before is first due
-one interval after the plant was added, so a new plant does not start with a pile of tasks.
+done (the care event), so doing it early or late moves the schedule. Fertilizing happens only in
+its season and, when the species rests, not during the rest period (6.9). A routine never done
+before is first due one interval after the plant was added, so a new plant does not start with a
+pile of tasks.
 """
 
 from __future__ import annotations

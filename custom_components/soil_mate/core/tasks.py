@@ -60,11 +60,7 @@ class TaskCandidate:
     reasons: tuple[str, ...] = ()
     # Values for the task's advice text, e.g. (("value", 34.0), ("limit", 60.0)).
     details: tuple[tuple[str, float], ...] = ()
-    # Shared cause (e.g. the room's humidity sensor): tasks with the same group, type and reason
-    # become one task for all plants affected (``members``, with each plant's limit).
-    group: str | None = None
     started: datetime | None = None
-    members: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,40 +153,3 @@ def touch_and_prune(
         elif state.last_seen is not None and today - state.last_seen <= STATE_RETENTION:
             result[key] = state
     return result
-
-
-def merge_groups(candidates: Iterable[TaskCandidate]) -> list[TaskCandidate]:
-    """One task per shared cause: e.g. dry air in a room is one task listing every plant.
-
-    The key carries the group, the reason and the earliest start, so the task stays the same while
-    the problem lasts; its state is kept with the first plant of the group.
-    """
-    plain: list[TaskCandidate] = []
-    grouped: dict[tuple[str, TaskType, str], list[TaskCandidate]] = {}
-    for candidate in candidates:
-        if candidate.group is None:
-            plain.append(candidate)
-            continue
-        # All reasons: plants with different advice (e.g. with and without a humidifier) get
-        # their own room task; a single reason keeps the key of earlier versions.
-        reason = "+".join(candidate.reasons)
-        grouped.setdefault((candidate.group, candidate.task_type, reason), []).append(candidate)
-    for (group, task_type, reason), items in grouped.items():
-        items.sort(key=lambda c: c.plant_id)
-        started = min((c.started for c in items if c.started), default=None)
-        stamp = started.isoformat(timespec="minutes") if started else items[0].due.isoformat()
-        limits = {key: value for c in items for key, value in c.details if key == "limit"}
-        members = tuple(
-            (c.plant_id, dict(c.details).get("limit", limits.get("limit", 0.0))) for c in items
-        )
-        plain.append(
-            replace(
-                items[0],
-                key=f"room:{task_type.value}:{group}:{reason}-{stamp}",
-                due=min(c.due for c in items),
-                severity=max(c.severity for c in items),
-                started=started,
-                members=members,
-            )
-        )
-    return plain

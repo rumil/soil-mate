@@ -9,6 +9,7 @@ the fetch time; a failed request is retried later. A file lost with the cache is
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,13 +22,20 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .knowledge.photos import Photo, PhotoError, download, find_photo
+from .knowledge.photos import MIMES, Photo, PhotoError, complete_image, download, find_photo
 from .store import KnowledgeCache
 
 _LOGGER = logging.getLogger(__name__)
 
 URL_PATH: Final = f"/{DOMAIN}/photos"
 DATA_STATIC: Final = f"{DOMAIN}_photo_path"  # the static path is registered once per run
+MIME_OF: Final = {extension: mime for mime, extension in MIMES.items()}
+
+
+def _version(body: bytes) -> str:
+    """A short fingerprint of the file for its URL: browsers keep a photo for a month, so a new
+    file must get a new URL (v0.8.0 cached cut-off photos)."""
+    return hashlib.sha256(body).hexdigest()[:10]
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,11 +59,15 @@ class PlantPhotos:
         self._hass = hass
         self._knowledge = knowledge
         self.directory = Path(hass.config.cache_path(DOMAIN, "photos"))
-        self._present: set[str] = set()
+        self._present: dict[str, str] = {}  # cached file -> version
         self._lock = asyncio.Lock()
 
     async def async_load(self) -> None:
-        """Find the cached files and serve the directory (once per Home Assistant run)."""
+        """Find the cached files and serve the directory (once per Home Assistant run).
+
+        A file that is not a whole image (v0.8.0 saved cut-off photos) is deleted, so it is
+        fetched again.
+        """
         self._present = await self._hass.async_add_executor_job(self._scan)
         if not self._hass.data.get(DATA_STATIC):
             await self._hass.http.async_register_static_paths(
@@ -63,9 +75,19 @@ class PlantPhotos:
             )
             self._hass.data[DATA_STATIC] = True
 
-    def _scan(self) -> set[str]:
+    def _scan(self) -> dict[str, str]:
         self.directory.mkdir(parents=True, exist_ok=True)
-        return {p.name for p in self.directory.iterdir() if p.is_file()}
+        present: dict[str, str] = {}
+        for path in self.directory.iterdir():
+            if not path.is_file() or path.name.startswith("."):
+                continue
+            body = path.read_bytes()
+            if complete_image(body, MIME_OF.get(path.suffix.removeprefix("."), "")):
+                present[path.name] = _version(body)
+            else:
+                _LOGGER.info("Species photo %s is incomplete and will be fetched again", path.name)
+                path.unlink()
+        return present
 
     def get(self, gbif_key: int) -> StoredPhoto | None:
         """The cached photo of a species, if one was found and its file is there."""
@@ -74,11 +96,11 @@ class PlantPhotos:
             return None
         photo = Photo.from_dict(record["photo"])
         name = f"{gbif_key}.{photo.extension}"
-        if name not in self._present:
+        if (version := self._present.get(name)) is None:
             return None
         return StoredPhoto(
             photo,
-            f"{URL_PATH}/{name}",
+            f"{URL_PATH}/{name}?v={version}",
             self.directory / name,
             dt_util.parse_datetime(str(record.get("fetched"))) or dt_util.utcnow(),
         )
@@ -104,7 +126,7 @@ class PlantPhotos:
                         body = await download(session, photo)
                         name = f"{key}.{photo.extension}"
                         await self._hass.async_add_executor_job(self._write, name, body)
-                        self._present.add(name)
+                        self._present[name] = _version(body)
                         found.add(key)
                 except PhotoError as err:
                     _LOGGER.debug("No photo for GBIF key %s yet: %s", key, err)

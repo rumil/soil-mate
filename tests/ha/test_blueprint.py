@@ -17,7 +17,9 @@ from homeassistant.components.automation.config import (
 from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
 from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml.loader import load_yaml_dict
 from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
@@ -279,6 +281,64 @@ async def test_anomaly_blueprint_uses_the_phone_or_a_script(
         "soil_mate_wet_too_long_p1",
         "soil_mate_weak_watering_p1",
     ]
+
+
+async def test_anomaly_blueprint_routes_critical_ones_to_the_script_with_the_phones(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    automations: Callable[..., Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """As the 0.7 blueprint did: critical anomalies through the user's alert script with the
+    phones as `targets`, warnings as a push, and quiet hours that hold back only warnings."""
+    entry = await _lily(hass, make_sensor, make_entry, moisture="40")
+    anna, sent = await _phone(hass, "anna")
+    notify = (
+        er.async_get(hass)
+        .async_get_or_create("notify", "mobile_app", "anna", device_id=anna)
+        .entity_id
+    )
+    scripted = async_mock_service(hass, "script", "alert")
+    (lily,) = entry.runtime_data.manager.device_ids(["p1"])
+    await automations(
+        (
+            "anomaly_notification.yaml",
+            {
+                "devices": [anna],
+                "script": "script.alert",
+                "script_for": "critical",
+                "quiet_start": "22:00:00",
+                "quiet_end": "08:00:00",
+            },
+        )
+    )
+    warning = {
+        "plant_id": "p1",
+        "device_id": lily,
+        "plant": "Lily",
+        "anomaly": "wet_too_long",
+        "severity": "warning",
+        "title": "Too wet: Lily",
+        "message": "Wet for 10 days",
+    }
+    critical = warning | {"severity": "critical", "message": "Wet for 20 days"}
+
+    freezer.move_to(dt_util.now().replace(hour=12, minute=0))
+    hass.bus.async_fire("soil_mate_anomaly", warning)
+    hass.bus.async_fire("soil_mate_anomaly", critical)
+    await hass.async_block_till_done()
+    assert [c.data["message"] for c in sent] == ["Wet for 10 days"]
+    (call,) = scripted
+    assert call.data["targets"] == [notify] and call.data["severity"] == "critical"
+    assert call.data["plant"] == "Lily" and call.data["device_id"] == lily
+
+    # At night only the critical one goes out.
+    freezer.move_to(dt_util.now().replace(hour=23, minute=0))
+    hass.bus.async_fire("soil_mate_anomaly", warning)
+    hass.bus.async_fire("soil_mate_anomaly", critical)
+    await hass.async_block_till_done()
+    assert len(sent) == 1 and len(scripted) == 2
 
 
 async def test_plant_actions_blueprint_runs_the_users_actions(

@@ -4,10 +4,10 @@ A Home Assistant integration that turns plant species knowledge and soil sensor 
 concrete care tasks: when to water (from a forecast of how fast the soil dries, not a fixed
 interval), when to fertilize, when the air is too dry, and what other care is due.
 
-> **Status: pre-release (v0.8).** All features of the plan work: watering detection, per-pot thresholds and
+> **Status: pre-release (v0.9).** All features of the plan work: watering detection, per-pot thresholds and
 > forecasts, plants without a sensor, routine care, air and anomaly warnings, Assist tools, a plant
-> summary, species photos, dashboard cards and example blueprints. v0.8 focuses on plant health
-> only and replaces the to-do list with Soil Mate's own cards (see the release notes). It is being
+> summary, species photos, dashboard cards and example blueprints. v0.8 focused on plant health
+> only and replaced the to-do list with Soil Mate's own cards (see the release notes). It is being
 > tried on real plants before v1.0; expect changes.
 
 ## Goals
@@ -95,6 +95,10 @@ a pot needs it.
 | Water soon | Calibrated: forecast reaches the threshold within 24 h | none yet (calendar shows it) |
 | Water now | Calibrated: reading below the threshold; any time: below the safety floor for an hour | Water |
 | No data | The soil sensor has no value and nothing is known yet | none |
+| Air too dry, Too cold, Too hot | An air problem whose task is not checked off yet (see [Routine care and air](#routine-care-and-air)) | the air task |
+
+When a plant has several needs, the most urgent one is its status and the others are in the
+status attribute `reasons`, for example `["below_threshold", "air_too_dry"]` shows *Water now*.
 
 Soil Mate takes the readings as they come and does not judge the sensor: whether a sensor is stuck,
 silent or out of battery is visible in Home Assistant itself. A reading that has not changed for
@@ -137,19 +141,22 @@ Besides watering, each plant can have routine tasks, set in **Reconfigure → Ro
 - **Repotting** (interval from the species, never suggested during the rest period), **rotating**,
   **cleaning leaves** and one **own task** with a name, each with its own interval (0 = off).
 - The next date counts from the last time the task was done, so checking it off early or late moves
-  the schedule; snoozing moves only that one task. Upcoming dates appear in the calendar.
+  the schedule. Upcoming dates appear in the calendar.
 
 With an air humidity sensor (or a temperature sensor; the soil sensor's temperature is used as a
 fallback) the plant also warns when the **7-day average humidity** is below the species' minimum or
-when it was **too cold or too hot for a few hours** in the last day. Each problem gives one task with
-concrete advice; once checked off it does not return until the problem ends and starts again, and
-it no longer sets the plant's status (so a heated room in winter does not keep every plant
-orange). Plants sharing one air sensor get one task for the room, listing what each plant needs.
+when it was **too cold or too hot for a few hours** in the last day. Each problem gives the plant
+one task with concrete advice, and the plant's status shows the problem (*Air too dry*, *Too cold*,
+*Too hot*) until you check the task off. Checking it off means you have seen it and done what you
+can: the problem stays in the status attribute `reasons`, but the task does not return and the
+status follows the soil again until the problem ends and starts again. So a heated room in winter
+keeps a plant orange only until you have dealt with its task once. Every plant has its own tasks,
+also when several plants share one air sensor.
 
 **Dry air without a humidifier** (the default; tick *I use a humidifier* in the plant's routine
 tasks if you do): the advice is to keep the plants that need more humidity together and away from
 radiators; a tray of wet pebbles helps a little. Misting is not suggested: it raises humidity for
-minutes. While the air stays dry, each room also gets a **spider mite check** every week and a
+minutes. While the air stays dry, each plant also gets a **spider mite check** every week and a
 **leaf rinse** (shower or damp cloth) every two weeks; plants whose leaves must stay dry, such as
 African violets, get "brush the dust off" instead. Sources and reasoning:
 [docs/research/dry-air-care.md](docs/research/dry-air-care.md).
@@ -243,7 +250,7 @@ appear in the card picker as *Soil Mate: …*; each has a settings form. Put the
 | `custom:soil-mate-plants-card` | A tile per plant: photo, status, soil moisture with the threshold, next watering | title, areas, plants, columns, photo on/off |
 | `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture and air (with the species' range), last care, its tasks | plant (required), full or compact, bars, facts, tasks, photo, species |
 
-Each task shows a short action, the plant (or the room), one short reason and buttons named by what
+Each task shows a short action, the plant, its area, one short reason and buttons named by what
 they record: *Watered*, *Fertilized*, *Checked*, or *Dry, watered* / *Still moist* for a plant
 without a sensor. The full explanation is behind the *Details* button. Nothing is hidden behind
 gestures. The same buttons appear on notifications and are understood by Assist. Clicking a plant
@@ -257,7 +264,9 @@ language. Example layout: [docs/dashboard.md](docs/dashboard.md).
 Tasks are shown on the cards, in notifications and by Assist. Task texts use Home Assistant's
 language by default. Because tasks are shared by everyone, you can choose the language of task texts
 in the integration options (English or Polish) when people in the household read another language
-than the one HA runs in.
+than the one HA runs in. Task texts name the plant, never the room: area names are written in
+Home Assistant in one language, which need not be the language of task texts. The cards show the
+plant's area as a label.
 
 - A task's button (*Watered*, *Checked*, ...) completes that occurrence. Watering, fertilizing and
   similar tasks also record the care event, with the person who tapped. A task never comes back for
@@ -300,7 +309,7 @@ them; copy and change them as you like:
 |---|---|---|
 | [New task](blueprints/automation/soil_mate/new_task_notification.yaml) | `soil_mate_task_due` event, `get_status` | a push for each new task with its buttons; optionally only some plants, only urgent tasks, only when someone is home, quiet hours |
 | [Today's tasks](blueprints/automation/soil_mate/daily_task_list.yaml) | `get_status` | at a set time, one push with today's tasks and their buttons |
-| [Anomaly](blueprints/automation/soil_mate/anomaly_notification.yaml) | `soil_mate_anomaly` event | the anomaly's title and message to phones or to your own script |
+| [Anomaly](blueprints/automation/soil_mate/anomaly_notification.yaml) | `soil_mate_anomaly` event | the anomaly's title and message to phones or to your own script (all anomalies or only critical ones, with the phones as `targets`); optional quiet hours for warnings |
 | [Plant actions](blueprints/automation/soil_mate/plant_actions.yaml) | *Needs attention* entity, `soil_mate_event_recorded` event | your own actions when a plant starts or stops needing attention, or when care is recorded |
 
 The buttons on a push are named by their effect like on the cards: *Watered*, *Fertilized*,

@@ -169,3 +169,55 @@ async def test_todo_list_user_items_and_snoozes_are_removed(
     tasks = stored["data"]["plants"]["p1"]["tasks"]
     assert tasks["plant:p1:fertilize:2026-11-01"]["status"] == "done"
     assert not any("snoozed_until" in s or "snoozed_severity" in s for s in tasks.values())
+
+
+async def test_done_room_tasks_of_080_stay_done_for_each_plant(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    hass_storage: dict[str, Any],
+) -> None:
+    """D-084: room tasks are gone; a room's mite check done in 0.8 must not come back as one
+    task per plant after the upgrade."""
+    probe, other = make_sensor("a1", moisture="40"), make_sensor("b2", moisture="40")
+    humidity = "sensor.room_humidity"
+    entry = make_entry(
+        plant_subentry(
+            "Fig",
+            sensors={"soil_moisture": probe.entities["moisture"], "air_humidity": humidity},
+            subentry_id="p1",
+        ),
+        plant_subentry(
+            "Lily",
+            sensors={"soil_moisture": other.entities["moisture"], "air_humidity": humidity},
+            subentry_id="p2",
+        ),
+    )
+    stamp = "2026-11-30T09:00+00:00"
+    room_key = f"room:check_pests:{humidity}:spider_mites-{stamp}"
+    done = {
+        "key": room_key,
+        "status": "done",
+        "completed_at": "2026-11-30T10:00:00+00:00",
+        "last_seen": dt_util.now().date().isoformat(),
+    }
+    hass_storage[f"{DOMAIN}.{entry.entry_id}"] = {
+        "version": 1,
+        "minor_version": 4,
+        "key": f"{DOMAIN}.{entry.entry_id}",
+        "data": {
+            "plants": {"p1": {"events": [], "tasks": {room_key: done}}},
+            "assignments": [],
+            "summary": {},
+        },
+    }
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await entry.runtime_data.manager.store.async_save()
+    plants = hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]["plants"]
+    for plant_id in ("p1", "p2"):
+        tasks = plants[plant_id]["tasks"]
+        assert not any(k.startswith("room:") for k in tasks)
+        [(key, state)] = [(k, s) for k, s in tasks.items() if ":check_pests:" in k]
+        assert key.startswith(f"plant:{plant_id}:check_pests:spider_mites-p")
+        assert state["status"] == "done"
