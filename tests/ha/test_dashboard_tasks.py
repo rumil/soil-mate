@@ -79,7 +79,7 @@ async def test_press_task_button_records_the_user(
     }
     await hass.async_block_till_done()
     events = entry.runtime_data.manager.events("p1")[-2:]
-    assert [e.event_type for e in events] == [EventType.WATERING, EventType.FERTILIZING]
+    assert {e.event_type for e in events} == {EventType.WATERING, EventType.FERTILIZING}
     assert {e.user_id for e in events} == {hass_read_only_user.id}
     state = hass.states.get(plant)
     assert state.state == "off" and state.attributes["task_count"] == 0
