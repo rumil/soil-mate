@@ -54,6 +54,9 @@ Each plant is a device with: `status`, `soil moisture` (the reading, on the plan
 `needs attention`, `learning` and `watering threshold` (diagnostic), and buttons
 *mark watered* / *mark fertilized*. Use **Reconfigure** on the plant to change sensors,
 species, care profile overrides, the threshold, the safety floor, or to archive it.
+**Reconfigure → Record earlier care** records care done earlier with its real date and time,
+for example a repotting a few days ago (a repotting makes the pot learn anew from that moment)
+or a watering nobody marked.
 
 ## How watering advice works
 

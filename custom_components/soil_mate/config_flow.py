@@ -70,6 +70,7 @@ from .const import (
 )
 from .core.anomalies import AnomalyType
 from .core.assignments import Role
+from .core.events import EventSource, EventType
 from .core.profile import ProfileError, Sensitivity, WateringStyle, validate_overrides
 from .knowledge.gbif import GbifError, match_name
 from .knowledge.library import Library
@@ -505,7 +506,69 @@ class PlantSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         return self.async_show_menu(
             step_id="reconfigure",
-            menu_options=["sensors", "change_species", "care", "routines", "pot", "archive"],
+            menu_options=[
+                "past_care",
+                "sensors",
+                "change_species",
+                "care",
+                "routines",
+                "pot",
+                "archive",
+            ],
+        )
+
+    async def async_step_past_care(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Record care done earlier, e.g. a repotting a few days ago (D-095). A repotting resets
+        the pot's calibration from its time, so the real date matters."""
+        entry = self._get_entry()
+        runtime = getattr(entry, "runtime_data", None)
+        if runtime is None:
+            return self.async_abort(reason="not_loaded")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            at = dt_util.parse_datetime(str(user_input[CONF_AT]))
+            if at is not None and at.tzinfo is None:
+                at = at.replace(tzinfo=dt_util.get_default_time_zone())
+            if at is None:
+                errors[CONF_AT] = "invalid_time"
+            elif at > dt_util.now():
+                errors[CONF_AT] = "event_in_future"
+            else:
+                event = runtime.manager.async_record_event(
+                    self._get_reconfigure_subentry().subentry_id,
+                    EventType(user_input[CONF_EVENT_TYPE]),
+                    source=EventSource.SERVICE,
+                    at=at,
+                    user_id=self.context.get("user_id"),
+                    note=(user_input.get(CONF_NOTE) or "").strip() or None,
+                )
+                return self.async_abort(
+                    reason="event_recorded",
+                    description_placeholders={
+                        "when": dt_util.as_local(event.at).strftime("%Y-%m-%d %H:%M")
+                    },
+                )
+        schema = probatio.Schema(
+            {
+                probatio.Required(CONF_EVENT_TYPE): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[t.value for t in PAST_CARE], translation_key="event_type"
+                    )
+                ),
+                probatio.Required(CONF_AT): selector.DateTimeSelector(),
+                probatio.Optional(CONF_NOTE): selector.TextSelector(),
+            }
+        )
+        suggested = user_input or {
+            CONF_EVENT_TYPE: EventType.REPOTTING.value,
+            CONF_AT: dt_util.now().strftime("%Y-%m-%d %H:%M:00"),
+        }
+        return self.async_show_form(
+            step_id="past_care",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
         )
 
     async def async_step_change_species(
@@ -774,6 +837,22 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 schema, {CONF_ARCHIVED: subentry.data.get(CONF_ARCHIVED, False)}
             ),
         )
+
+
+CONF_EVENT_TYPE = "event_type"
+CONF_AT = "at"
+CONF_NOTE = "note"
+# Care that can be recorded afterwards (the same kinds as the record_event action).
+PAST_CARE = (
+    EventType.REPOTTING,
+    EventType.WATERING,
+    EventType.FERTILIZING,
+    EventType.PRUNING,
+    EventType.CLEANING,
+    EventType.ROTATING,
+    EventType.MISTING,
+    EventType.CUSTOM,
+)
 
 
 def _opt_int(value: Any) -> int | None:

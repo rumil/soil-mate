@@ -90,6 +90,7 @@
         "reconfigure": {
           "title": "Zmień roślinę",
           "menu_options": {
+            "past_care": "Zapisz wcześniejszą czynność",
             "sensors": "Czujniki",
             "change_species": "Gatunek",
             "care": "Profil opieki i próg",
@@ -164,16 +165,32 @@
             "pot_substrate": "Podłoże",
             "pot_light": "Światło"
           }
+        },
+        "past_care": {
+          "title": "Zapisz wcześniejszą czynność",
+          "description": "Dla czynności zrobionej wcześniej, np. przesadzenia kilka dni temu. Po przesadzeniu doniczka uczy się od nowa od tej chwili, więc podaj prawdziwą datę i godzinę.",
+          "data": {
+            "event_type": "Co zostało zrobione",
+            "at": "Kiedy",
+            "note": "Notatka"
+          },
+          "data_description": {
+            "note": "Opcjonalnie. Przy „Inne”: co zostało zrobione."
+          }
         }
       },
       "error": {
         "sensor_in_use": "Ten czujnik gleby jest już używany przez: {plant}. Wybierz inny czujnik albo zezwól na współdzielenie.",
         "invalid_value": "Ta wartość łamie regułę bezpieczeństwa (dozwolony zakres lub minimalny odstęp).",
         "floor_above_threshold": "Nie może być wyższa niż poziom „sprawdź ziemię”.",
-        "custom_incomplete": "Podaj nazwę i odstęp własnego zadania (oba albo żadne)."
+        "custom_incomplete": "Podaj nazwę i odstęp własnego zadania (oba albo żadne).",
+        "invalid_time": "Nie udało się odczytać tej daty i godziny.",
+        "event_in_future": "Czas nie może być w przyszłości."
       },
       "abort": {
-        "reconfigure_successful": "Zapisano."
+        "reconfigure_successful": "Zapisano.",
+        "event_recorded": "Zapisano ({when}).",
+        "not_loaded": "Soil Mate nie działa. Spróbuj ponownie, gdy się uruchomi."
       }
     }
   },

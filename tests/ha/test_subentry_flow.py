@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
@@ -269,3 +271,37 @@ async def test_reconfigure_care_accepts_external_profile(
 
 async def test_domain_constant() -> None:
     assert DOMAIN == "soil_mate"
+
+
+async def test_reconfigure_records_earlier_care(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """A repotting done days ago, recorded with its real time (D-095)."""
+    probe = make_sensor("a1")
+    entry = make_entry(
+        plant_subentry(
+            "Pilea", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    when = dt_util.now() - timedelta(days=3)
+
+    result = await reconfigure(hass, entry, "past_care")
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "past_care"
+    future = (dt_util.now() + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:00")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"event_type": "repotting", "at": future}
+    )
+    assert result["errors"] == {"at": "event_in_future"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {"event_type": "repotting", "at": when.strftime("%Y-%m-%d %H:%M:00"), "note": "bigger pot"},
+    )
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "event_recorded"
+    await hass.async_block_till_done()
+    event = entry.runtime_data.manager.events("p1")[-1]
+    assert event.event_type.value == "repotting" and event.note == "bigger pot"
+    assert abs(event.at - when) < timedelta(minutes=1)
