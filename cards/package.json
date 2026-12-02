@@ -1,0 +1,22 @@
+{
+  "name": "soil-mate-cards",
+  "version": "0.8.0",
+  "private": true,
+  "description": "Lovelace cards of the Soil Mate integration (built into custom_components/soil_mate/frontend)",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

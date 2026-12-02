@@ -118,9 +118,11 @@ async def test_get_status_lists_tasks_with_ready_buttons(
     assert task["actions"] == [
         {
             "action": f"SOIL_MATE_DONE::{task['key']}",
-            "title": "Zrobione: Sprawdź ziemię palcem: Lily",
+            "title": "Sprawdzone: Lily",  # named by its effect (D-078)
         }
     ]
+    assert task["action"] == "Sprawdź ziemię palcem" and task["target"] == "Lily"
+    assert task["why"] == "Ziemia 12%, doniczka jeszcze się uczy"
     assert "snooze_action" not in task
     assert response["plants"][0]["tasks"][0]["key"] == task["key"]  # type: ignore[index]
 
@@ -193,7 +195,7 @@ async def test_blueprint_sends_tasks_to_the_right_phones(
     push = sent["anna"][0].data
     assert push["message"] == "Check the soil with a finger: Lily"
     titles = [a["title"] for a in push["data"]["actions"]]
-    assert titles == ["Done: Check the soil with a finger: Lily"]
+    assert titles == ["Checked: Lily"]
 
     # With "new tasks" off, an ordinary new task sends nothing...
     hass.bus.async_fire(

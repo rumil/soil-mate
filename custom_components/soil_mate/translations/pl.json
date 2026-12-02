@@ -188,7 +188,7 @@
           "water_soon": "Podlej wkrótce",
           "water_now": "Podlej teraz",
           "too_wet": "Za mokro",
-          "fertilize": "Nawieź",
+          "fertilize": "Pora na nawóz",
           "air_too_dry": "Za suche powietrze",
           "no_data": "Brak danych",
           "no_sensor": "Brak czujnika",
@@ -310,7 +310,7 @@
       "options": {
         "water": "Podlej",
         "check_soil": "Sprawdź ziemię palcem",
-        "fertilize": "Nawieź",
+        "fertilize": "Podaj nawóz",
         "mist": "Zroś liście",
         "clean": "Wyczyść liście",
         "repot": "Przesadź",
@@ -449,7 +449,100 @@
       "options": {
         "done": "Zrobione",
         "dry": "Sucha, podlana",
-        "moist": "Wciąż wilgotna"
+        "moist": "Wciąż wilgotna",
+        "watered": "Podlane",
+        "fertilized": "Nawóz podany",
+        "misted": "Zroszone",
+        "cleaned": "Wyczyszczone",
+        "repotted": "Przesadzone",
+        "pruned": "Przycięte",
+        "rotated": "Obrócone",
+        "checked": "Sprawdzone"
+      }
+    },
+    "task_label": {
+      "options": {
+        "check_drainage": "Sprawdź odpływ"
+      }
+    },
+    "task_why": {
+      "options": {
+        "below_threshold": "Ziemia {moisture}%, próg {threshold}%",
+        "below_safety_floor": "Ziemia {moisture}%, poniżej minimum",
+        "below_fallback_level": "Ziemia {moisture}%, doniczka jeszcze się uczy",
+        "low_after_watering": "Po podlaniu wciąż {moisture}%",
+        "estimated_check": "Szacunek, brak czujnika",
+        "wet_too_long": "Mokro od {days} dni",
+        "air_too_dry": "Powietrze ok. {value}%, potrzeba {limit}%",
+        "air_too_dry_room": "Powietrze ok. {value}%",
+        "too_cold": "Spadło do {value} °C",
+        "too_hot": "Doszło do {value} °C",
+        "spider_mites": "Suche powietrze sprzyja przędziorkom",
+        "rinse_leaves": "Suche powietrze: kurz i przędziorki",
+        "brush_leaves": "Suche powietrze: kurz na liściach",
+        "routine": "Raz na {period}",
+        "routine_season": "W sezonie raz na {period}"
+      }
+    },
+    "time_unit": {
+      "options": {
+        "day_one": "dzień",
+        "day_few": "dni",
+        "day_many": "dni",
+        "week_one": "tydzień",
+        "week_few": "tygodnie",
+        "week_many": "tygodni",
+        "month_one": "miesiąc",
+        "month_few": "miesiące",
+        "month_many": "miesięcy"
+      }
+    },
+    "card_text": {
+      "options": {
+        "tasks_title": "Do zrobienia",
+        "upcoming_title": "Wkrótce",
+        "plants_title": "Rośliny",
+        "nothing_to_do": "Nic do zrobienia. Rośliny mają się dobrze.",
+        "nothing_coming": "Na te dni nic nie zaplanowano.",
+        "details": "Szczegóły",
+        "saved": "Zapisano: {button}, {target}",
+        "tasks_one": "{count} zadanie",
+        "tasks_few": "{count} zadania",
+        "tasks_many": "{count} zadań",
+        "water_next": "Podlewanie {when}",
+        "check_next": "Sprawdzenie {when}",
+        "last_watered": "Ostatnio podlana",
+        "fertilizer": "Nawóz",
+        "repotting": "Przesadzanie",
+        "soil_moisture": "Wilgotność ziemi",
+        "air_temperature": "Temperatura",
+        "air_humidity": "Wilgotność powietrza",
+        "range": "Dobrze: {min}–{max}",
+        "range_from": "Dobrze: od {min}",
+        "threshold_learned": "Podlej poniżej {threshold}% (nauczony próg tej doniczki)",
+        "threshold_manual": "Podlej poniżej {threshold}% (ustawiony przez Ciebie)",
+        "threshold_fallback": "Sprawdź poniżej {threshold}% (ostrożny poziom, doniczka się uczy)",
+        "no_sensor": "Brak czujnika",
+        "photos": "Zdjęcia: Wikimedia Commons. Autor i licencja w szczegółach rośliny.",
+        "choose_plant": "Wybierz roślinę w ustawieniach karty.",
+        "plant_missing": "Tej rośliny nie ma w Soil Mate.",
+        "not_set_up": "Soil Mate nie jest skonfigurowany.",
+        "editor_plant": "Roślina",
+        "editor_plants": "Rośliny (puste: wszystkie)",
+        "editor_area": "Obszar",
+        "editor_title": "Tytuł",
+        "editor_display": "Układ",
+        "display_full": "Pełny",
+        "display_compact": "Kompaktowy",
+        "editor_days": "Ile dni do przodu",
+        "editor_show_why": "Pokaż krótki powód",
+        "editor_show_tasks": "Pokaż zadania rośliny",
+        "editor_show_bars": "Pokaż paski",
+        "editor_show_facts": "Pokaż ostatnią pielęgnację",
+        "editor_hide_photo": "Ukryj zdjęcie",
+        "editor_hide_species": "Ukryj gatunek",
+        "editor_max_items": "Najwięcej zadań (0: wszystkie)",
+        "editor_columns": "Kolumny (0: automatycznie)"
       }
     }
   },

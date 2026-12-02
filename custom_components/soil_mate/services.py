@@ -23,6 +23,7 @@ from .core.events import CareEvent, EventSource, EventType
 from .core.manual import CheckAnswer
 from .core.tasks import TaskCandidate, TaskType
 from .manager import SoilMateManager
+from .texts import task_action, task_advice, task_buttons, task_summary, task_target, task_why
 
 ATTR_PLANT = "plant"
 ATTR_EVENT_TYPE = "event_type"
@@ -242,38 +243,28 @@ def _iso(value: datetime | None) -> str | None:
 def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any]:
     """A task as automations need it: texts in the task language and ready push buttons (D-063).
 
-    ``actions`` are the buttons for a mobile app notification (Soil Mate handles them and records
-    who tapped).
+    ``actions`` are the buttons for a mobile app notification, named by their effect like on the
+    cards (D-078); Soil Mate handles them and records who tapped.
     """
-    from .todo import task_advice, task_summary  # noqa: PLC0415 (todo imports the package)
-
     labels = manager.labels
     names = manager.plants()
     members = [m for m, _ in task.members] or [task.plant_id]
     summary = task_summary(labels, manager, task)
-
-    def label(key: str, fallback: str) -> str:
-        return labels.get(f"component.{DOMAIN}.selector.push_action.options.{key}", fallback)
-
-    if "estimated_check" in task.reasons:
-        plant = names[task.plant_id].name if task.plant_id in names else task.plant_id
-        actions = [
-            {"action": f"SOIL_MATE_DRY::{task.key}", "title": f"{label('dry', 'Dry')}: {plant}"},
-            {
-                "action": f"SOIL_MATE_MOIST::{task.key}",
-                "title": f"{label('moist', 'Still moist')}: {plant}",
-            },
-        ]
-    else:
-        actions = [
-            {
-                "action": f"SOIL_MATE_DONE::{task.key}",
-                "title": f"{label('done', 'Done')}: {summary}",
-            }
-        ]
+    target = task_target(manager, task)
+    kinds = {"done": "DONE", "dry": "DRY", "moist": "MOIST"}
+    actions = [
+        {
+            "action": f"SOIL_MATE_{kinds[button['action']]}::{task.key}",
+            "title": f"{button['label']}: {target}",
+        }
+        for button in task_buttons(labels, task)
+    ]
     return {
         "key": task.key,
         "summary": summary,
+        "action": task_action(labels, manager, task),
+        "target": target,
+        "why": task_why(labels, task, manager),
         "description": task_advice(labels, task, manager),
         "type": task.task_type.value,
         "severity": task.severity.name.lower(),

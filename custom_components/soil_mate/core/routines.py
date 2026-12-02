@@ -90,6 +90,11 @@ def candidates(plant_id: str, scheduled: Sequence[RoutineDue], today: date) -> l
             due=s.due,
             severity=Severity.INFO,
             reasons=(s.routine.routine_id,),
+            # For the short "why": how often, and whether only in season (D-078).
+            details=(
+                ("interval", float(s.routine.interval_days)),
+                ("seasonal", 1.0 if s.routine.months is not None else 0.0),
+            ),
         )
         for s in scheduled
         if s.due <= today

@@ -18,6 +18,7 @@ from homeassistant.helpers.event import async_track_time_change, async_track_tim
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
+from .cards import async_cards_changed, async_register_cards, async_setup_websocket
 from .const import (
     CONF_AI_TASK,
     CONF_ANOMALIES,
@@ -31,7 +32,6 @@ from .const import (
 from .coordinator import PlantCoordinator
 from .core.anomalies import AnomalyType
 from .core.events import EventSource
-from .core.manual import CheckAnswer
 from .entity import plant_device_info
 from .issues import async_check_issues
 from .knowledge.library import Library
@@ -62,8 +62,9 @@ type SoilMateConfigEntry = ConfigEntry[SoilMateData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register services once (they validate the entry on each call)."""
+    """Register services and the cards' websocket commands once (they find the entry per call)."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
     return True
 
 
@@ -127,6 +128,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     async_check_issues(hass, manager)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     _async_start_photos(hass, entry, manager)
+    await async_register_cards(hass)
+    entry.async_on_unload(manager.async_add_task_listener(lambda: async_cards_changed(hass)))
+    async_cards_changed(hass)
     return True
 
 
@@ -160,17 +164,8 @@ def _async_notification_action(manager: SoilMateManager, event: Event[dict[str, 
     if not action.startswith(ACTION_PREFIX) or "::" not in action:
         return
     kind, key = action.removeprefix(ACTION_PREFIX).split("::", 1)
-    candidate = next((c for c in manager.visible_tasks() if c.key == key), None)
-    if candidate is None:
-        return  # already done or no longer needed
-    user_id = event.context.user_id
-    if kind == "DONE":
-        manager.async_complete_task(key, user_id, EventSource.NOTIFICATION)
-    elif kind in ("DRY", "MOIST"):
-        answer = CheckAnswer.DRY if kind == "DRY" else CheckAnswer.MOIST
-        manager.async_record_check(
-            candidate.plant_id, answer, source=EventSource.NOTIFICATION, user_id=user_id
-        )
+    # A task already done or no longer needed is ignored.
+    manager.async_task_action(key, kind.lower(), event.context.user_id, EventSource.NOTIFICATION)
 
 
 def _async_schedule_summary(hass: HomeAssistant, entry: SoilMateConfigEntry) -> None:
@@ -228,6 +223,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) ->
         manager = entry.runtime_data.manager
         await manager.store.async_save()
         await manager.knowledge.async_save()
+        async_cards_changed(hass)
     return unloaded
 
 

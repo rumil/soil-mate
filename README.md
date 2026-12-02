@@ -217,7 +217,7 @@ names. Answers mention only what needs doing; if nothing does, the assistant say
 Recorded care keeps the user who spoke.
 
 **Summary.** The sensor *Summary* always holds a short text built from the tasks: one sentence
-per kind of action ("Water: Peace lily."), then waterings coming up in the next three days. It needs
+per kind of action ("Water: Monstera."), then waterings coming up in the next three days. It needs
 no AI and changes whenever the tasks do.
 
 **AI Task (optional).** Choose an AI Task entity in the options to get:
@@ -229,6 +229,27 @@ no AI and changes whenever the tasks do.
 - **profiles for species outside the library** (action `soil_mate.generate_profile`). Every value is
   checked by the same rules as any profile, values contradicting OpenPlantbook are left out, and the
   profile is used only after you accept it in the plant's *Care profile* step.
+
+## Cards
+
+Soil Mate brings four dashboard cards. They are loaded by the integration (no resource to add) and
+appear in the card picker as *Soil Mate: …*; each has a settings form. Put them where you like.
+
+| Card | Shows | Settings |
+|---|---|---|
+| `custom:soil-mate-tasks-card` | What to do for the plants, most urgent first, with buttons | title, areas, plants, short reason on/off, most tasks shown |
+| `custom:soil-mate-upcoming-card` | Care coming up, grouped by day (no buttons) | title, areas, plants, days ahead (1-14, default 7) |
+| `custom:soil-mate-plants-card` | A tile per plant: photo, status, soil moisture with the threshold, next watering | title, areas, plants, columns, photo on/off |
+| `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture and air (with the species' range), last care, its tasks | plant (required), full or compact, bars, facts, tasks, photo, species |
+
+Each task shows a short action, the plant (or the room), one short reason and buttons named by what
+they record: *Watered*, *Fertilized*, *Checked*, or *Dry, watered* / *Still moist* for a plant
+without a sensor. The full explanation is behind the *Details* button. Nothing is hidden behind
+gestures. The same buttons appear on notifications and are understood by Assist. Clicking a plant
+opens its status, which also shows the photo's author and licence.
+
+Task texts use the language of task texts (below); the cards' own words follow your profile's
+language. Example layout: [docs/dashboard.md](docs/dashboard.md).
 
 ## Tasks (to-do list)
 
@@ -256,9 +277,10 @@ covers the usual case:
   hours; plants can be left out;
 - a push when a new task appears while someone is home (can be turned off); urgent tasks such as
   "water now" are always sent;
-- buttons on the push: *Done* for each task, *Dry, watered* / *Still moist* for plants without a
-  sensor. Labels follow the language of task texts. Soil Mate handles the
-  buttons itself, so the care is recorded with the person who tapped;
+- buttons on the push, named by their effect like on the cards: *Watered*, *Fertilized*,
+  *Checked* and so on, *Dry, watered* / *Still moist* for plants without a sensor. Labels follow the
+  language of task texts. Soil Mate handles the buttons itself, so the care is recorded with the
+  person who tapped;
 - anomalies once when they start; critical ones can go through your own alert script (called with
   `title`, `message`, `notification_id` and `targets`).
 

@@ -31,6 +31,7 @@ class EventSource(StrEnum):
     SERVICE = "service"
     ASSIST = "assist"
     NOTIFICATION = "notification"
+    CARD = "card"
 
 
 # A manual "watered" within this window of a detected watering confirms it instead of adding one.

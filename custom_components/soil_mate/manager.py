@@ -529,6 +529,24 @@ class SoilMateManager:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_task")
 
     @callback
+    def async_task_action(
+        self, key: str, action: str, user_id: str | None, source: ev.EventSource
+    ) -> bool:
+        """A task's button (card, notification): ``done``, or ``dry`` / ``moist`` for a soil
+        check without a sensor. False when the task is gone (already done elsewhere)."""
+        candidate = next((c for c in self.visible_tasks() if c.key == key), None)
+        if candidate is None:
+            return False
+        if action == "done":
+            self.async_complete_task(key, user_id, source)
+        elif action in ("dry", "moist"):
+            answer = CheckAnswer.DRY if action == "dry" else CheckAnswer.MOIST
+            self.async_record_check(candidate.plant_id, answer, source=source, user_id=user_id)
+        else:
+            return False
+        return True
+
+    @callback
     def async_complete_task(self, key: str, user_id: str | None, source: ev.EventSource) -> None:
         candidate = self._candidate(key)
         now = dt_util.utcnow()

@@ -27,3 +27,6 @@ changes. Update with every change; review against each HA release.
 | The coordinator's interval refresh runs as a config-entry background task: tests must use `async_block_till_done(wait_background_tasks=True)` when the refresh awaits an executor job | `coordinator.py` | `tests/ha/test_learning.py` |
 | `async_import_statistics` requires `mean_type` and `unit_class` in the metadata from 2026.11 | tests only | `tests/ha/test_learning.py` |
 | The `calendar.get_events` action returns all-day events with `date` start/end; `CalendarEntity.event` is the next upcoming event | `calendar.py` | `tests/ha/test_learning.py` |
+| `frontend.add_extra_js_url` needs the frontend loaded (it is in `after_dependencies`); the cards are registered only when `frontend` is set up, served from `/soil_mate/frontend/` | `cards.py` | `tests/ha/test_cards.py` |
+| Websocket subscriptions: `websocket_api.async_register_command`, `connection.subscriptions[msg_id]` holds the unsubscribe callback, `event_message` pushes updates | `cards.py` | `tests/ha/test_cards.py` |
+| Cards: `ha-card`, `ha-icon` and `ha-form` with `device`, `area`, `select`, `number` and `boolean` selectors exist in the frontend; `hass-more-info` with `entityId` opens an entity's dialog; `window.customCards` lists cards in the picker | `cards/src/` | not testable in CI; check on the first install |

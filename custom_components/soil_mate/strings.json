@@ -449,7 +449,100 @@
       "options": {
         "done": "Done",
         "dry": "Dry, watered",
-        "moist": "Still moist"
+        "moist": "Still moist",
+        "watered": "Watered",
+        "fertilized": "Fertilized",
+        "misted": "Misted",
+        "cleaned": "Cleaned",
+        "repotted": "Repotted",
+        "pruned": "Pruned",
+        "rotated": "Rotated",
+        "checked": "Checked"
+      }
+    },
+    "task_label": {
+      "options": {
+        "check_drainage": "Check the drainage"
+      }
+    },
+    "task_why": {
+      "options": {
+        "below_threshold": "Soil {moisture}%, threshold {threshold}%",
+        "below_safety_floor": "Soil {moisture}%, below the minimum",
+        "below_fallback_level": "Soil {moisture}%, still learning this pot",
+        "low_after_watering": "Still {moisture}% after watering",
+        "estimated_check": "Estimate, no sensor",
+        "wet_too_long": "Wet for {days} days",
+        "air_too_dry": "Air about {value}%, needs {limit}%",
+        "air_too_dry_room": "Air about {value}%",
+        "too_cold": "Dropped to {value} °C",
+        "too_hot": "Reached {value} °C",
+        "spider_mites": "Dry air favours spider mites",
+        "rinse_leaves": "Dry air: dust and spider mites",
+        "brush_leaves": "Dry air: dust on the leaves",
+        "routine": "Every {period}",
+        "routine_season": "Every {period} in season"
+      }
+    },
+    "time_unit": {
+      "options": {
+        "day_one": "day",
+        "day_few": "days",
+        "day_many": "days",
+        "week_one": "week",
+        "week_few": "weeks",
+        "week_many": "weeks",
+        "month_one": "month",
+        "month_few": "months",
+        "month_many": "months"
+      }
+    },
+    "card_text": {
+      "options": {
+        "tasks_title": "To do",
+        "upcoming_title": "Coming up",
+        "plants_title": "Plants",
+        "nothing_to_do": "Nothing to do. The plants are fine.",
+        "nothing_coming": "Nothing planned for these days.",
+        "details": "Details",
+        "saved": "Saved: {button}, {target}",
+        "tasks_one": "{count} task",
+        "tasks_few": "{count} tasks",
+        "tasks_many": "{count} tasks",
+        "water_next": "Water {when}",
+        "check_next": "Check {when}",
+        "last_watered": "Last watered",
+        "fertilizer": "Fertilizer",
+        "repotting": "Repotting",
+        "soil_moisture": "Soil moisture",
+        "air_temperature": "Temperature",
+        "air_humidity": "Air humidity",
+        "range": "Good: {min}–{max}",
+        "range_from": "Good: from {min}",
+        "threshold_learned": "Water below {threshold}% (this pot's learned threshold)",
+        "threshold_manual": "Water below {threshold}% (set by you)",
+        "threshold_fallback": "Check below {threshold}% (cautious level while learning this pot)",
+        "no_sensor": "No sensor",
+        "photos": "Photos: Wikimedia Commons. Author and licence in the plant's details.",
+        "choose_plant": "Choose a plant in the card settings.",
+        "plant_missing": "This plant is not in Soil Mate.",
+        "not_set_up": "Soil Mate is not set up.",
+        "editor_plant": "Plant",
+        "editor_plants": "Plants (empty: all)",
+        "editor_area": "Area",
+        "editor_title": "Title",
+        "editor_display": "Layout",
+        "display_full": "Full",
+        "display_compact": "Compact",
+        "editor_days": "Days ahead",
+        "editor_show_why": "Show the short reason",
+        "editor_show_tasks": "Show the plant's tasks",
+        "editor_show_bars": "Show the bars",
+        "editor_show_facts": "Show the last care",
+        "editor_hide_photo": "Hide the photo",
+        "editor_hide_species": "Hide the species",
+        "editor_max_items": "Most tasks shown (0: all)",
+        "editor_columns": "Columns (0: automatic)"
       }
     }
   },

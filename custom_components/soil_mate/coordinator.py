@@ -166,7 +166,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         return bool(self.manager.entry.options.get(CONF_AIR_WARNINGS, True)) and plant.air_warnings
 
     @staticmethod
-    def _air_roles(plant: PlantConfig) -> dict[Role, str]:
+    def air_roles(plant: PlantConfig) -> dict[Role, str]:
         """Humidity, and air temperature (the soil sensor's temperature as a fallback)."""
         roles: dict[Role, str] = {}
         if humidity := plant.sensors.get(Role.AIR_HUMIDITY):
@@ -182,7 +182,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
         start = (
             self._air_read_until - HISTORY_OVERLAP if self._air_read_until else now - AIR_HISTORY
         )
-        for role, entity_id in self._air_roles(plant).items():
+        for role, entity_id in self.air_roles(plant).items():
             cache = self._air.setdefault(role, {})
             for hour in await async_hourly(self.hass, entity_id, start):
                 cache[hour.start] = hour
@@ -363,7 +363,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 temperature_min=profile["temperature_min"],
                 temperature_max=profile["temperature_max"],
             )
-        roles = self._air_roles(plant)
+        roles = self.air_roles(plant)
         air_sensors = {
             AirProblem.TOO_DRY: roles.get(Role.AIR_HUMIDITY, ""),
             AirProblem.TOO_COLD: roles.get(Role.AIR_TEMPERATURE, ""),
