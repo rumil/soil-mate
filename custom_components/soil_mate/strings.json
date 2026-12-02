@@ -454,8 +454,7 @@
       "options": {
         "done": "Done",
         "dry": "Dry, watered",
-        "moist": "Still moist",
-        "snooze": "Tomorrow"
+        "moist": "Still moist"
       }
     }
   },

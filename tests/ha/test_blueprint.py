@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Callable
-from datetime import timedelta
 from pathlib import Path
 
 import yaml
@@ -21,7 +20,6 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml.loader import load_yaml_dict
 from pytest_homeassistant.common import (
     MockConfigEntry,
-    async_fire_time_changed,
     async_mock_service,
 )
 
@@ -39,7 +37,7 @@ async def test_blueprint_is_valid(hass: HomeAssistant) -> None:
     data = load_yaml_dict(str(BLUEPRINT))
     blueprint = Blueprint(data, expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA)
     assert blueprint.validate() is None
-    assert {"devices", "critical_script", "people", "snooze_button"} <= set(blueprint.inputs)
+    assert {"devices", "critical_script", "people", "new_tasks"} <= set(blueprint.inputs)
     inputs = BlueprintInputs(
         blueprint,
         {
@@ -123,28 +121,8 @@ async def test_get_status_lists_tasks_with_ready_buttons(
             "title": "Zrobione: Sprawdź ziemię palcem: Lily",
         }
     ]
-    assert task["snooze_action"] == {
-        "action": f"SOIL_MATE_SNOOZE::{task['key']}",
-        "title": "Jutro: Sprawdź ziemię palcem: Lily",
-    }
+    assert "snooze_action" not in task
     assert response["plants"][0]["tasks"][0]["key"] == task["key"]  # type: ignore[index]
-
-    # "Tomorrow" hides the task until the next day.
-    hass.bus.async_fire(
-        "mobile_app_notification_action", {"action": task["snooze_action"]["action"]}
-    )
-    await hass.async_block_till_done()
-    assert await todo_items(hass) == []
-    freezer.tick(timedelta(days=1))
-    hass.states.async_set(
-        probe.entities["moisture"],
-        "12",
-        {"device_class": "moisture", "unit_of_measurement": "%"},
-        force_update=True,
-    )
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert len(await todo_items(hass)) == 1
 
 
 async def test_blueprint_sends_tasks_to_the_right_phones(
@@ -200,7 +178,6 @@ async def test_blueprint_sends_tasks_to_the_right_phones(
                         "input": {
                             "devices": list(devices.values()),
                             "people": ["person.anna", "person.bob"],
-                            "snooze_button": True,
                             "new_tasks": False,
                         },
                     },
@@ -216,10 +193,7 @@ async def test_blueprint_sends_tasks_to_the_right_phones(
     push = sent["anna"][0].data
     assert push["message"] == "Check the soil with a finger: Lily"
     titles = [a["title"] for a in push["data"]["actions"]]
-    assert titles == [
-        "Done: Check the soil with a finger: Lily",
-        "Tomorrow: Check the soil with a finger: Lily",
-    ]
+    assert titles == ["Done: Check the soil with a finger: Lily"]
 
     # With "new tasks" off, an ordinary new task sends nothing...
     hass.bus.async_fire(
@@ -236,6 +210,7 @@ async def test_blueprint_sends_tasks_to_the_right_phones(
     await hass.services.async_call(
         "automation", "turn_off", {"entity_id": "all"}, blocking=True
     )  # no time trigger outlives the test
+    await hass.async_add_executor_job(shutil.rmtree, folder.parents[1])  # the test's own copy
 
 
 def _install_blueprint(folder: Path) -> None:

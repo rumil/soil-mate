@@ -454,8 +454,7 @@
       "options": {
         "done": "Zrobione",
         "dry": "Sucha, podlana",
-        "moist": "Wciąż wilgotna",
-        "snooze": "Jutro"
+        "moist": "Wciąż wilgotna"
       }
     }
   },

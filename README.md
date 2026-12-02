@@ -238,7 +238,7 @@ covers the usual case:
 - a push when a new task appears while someone is home (can be turned off); urgent tasks such as
   "water now" are always sent;
 - buttons on the push: *Done* for each task, *Dry, watered* / *Still moist* for plants without a
-  sensor, and optionally *Tomorrow*. Labels follow the language of task texts. Soil Mate handles the
+  sensor. Labels follow the language of task texts. Soil Mate handles the
   buttons itself, so the care is recorded with the person who tapped;
 - anomalies once when they start; critical ones can go through your own alert script (called with
   `title`, `message`, `notification_id` and `targets`).
@@ -253,8 +253,7 @@ to a soil check), `get_status` (all plants or one, for scripts and dashboards), 
 and `generate_profile` (with an AI Task entity).
 
 `get_status` also returns `tasks`: each task's text and description in the task language, since
-when it is needed, its severity, the plants, and ready notification buttons (`actions`, plus an
-optional `snooze_action`). Use these in your own automations instead of building button ids
+when it is needed, its severity, the plants, and ready notification buttons (`actions`). Use these in your own automations instead of building button ids
 yourself. To find Soil Mate's entities in templates, prefer `integration_entities('soil_mate')` or
 the plant's device over fixed entity ids, which keep their old name when you rename a plant.
 

@@ -3,7 +3,7 @@ blueprint:
   description: >-
     One push with today's plant tasks to the person who comes home, and at set times to everyone
     at home, outside quiet hours, with buttons to mark them done ("dry, watered" / "still moist"
-    for plants without a sensor, optionally "tomorrow"). A new task while someone is home can send
+    for plants without a sensor). A new task while someone is home can send
     it again; a new watering task always does (outside quiet hours). Soil Mate handles the buttons itself and records
     who tapped. Anomalies are sent once when they start; critical ones can go through your own
     alert script. Texts and button labels are in the language chosen in Soil Mate's options.
@@ -105,12 +105,6 @@ blueprint:
           default: true
           selector:
             boolean: {}
-        snooze_button:
-          name: Add a "tomorrow" button for each task
-          description: Phones show a limited number of buttons (Android 3, iOS 10).
-          default: false
-          selector:
-            boolean: {}
         open_url:
           name: Open when tapped
           description: Dashboard path, e.g. /lovelace/plants. Leave empty to open the app.
@@ -144,7 +138,6 @@ variables:
   excluded_plants: !input excluded_plants
   title: !input title
   buttons: !input buttons
-  snooze_button: !input snooze_button
   people: !input people
   only_arriving: !input only_arriving
   new_tasks: !input new_tasks
@@ -260,7 +253,6 @@ actions:
                 {% if buttons %}
                   {% for task in tasks %}
                     {% set ns.a = ns.a + task.actions %}
-                    {% if snooze_button %}{% set ns.a = ns.a + [task.snooze_action] %}{% endif %}
                   {% endfor %}
                 {% endif %}
                 {{ ns.a[:10] }}

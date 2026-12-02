@@ -97,7 +97,7 @@ ACTION_PREFIX = "SOIL_MATE_"
 
 @callback
 def _async_notification_action(manager: SoilMateManager, event: Event[dict[str, Any]]) -> None:
-    """Buttons in notifications: SOIL_MATE_DONE / _DRY / _MOIST / _SNOOZE + "::<task key>".
+    """Buttons in notifications: SOIL_MATE_DONE / _DRY / _MOIST followed by "::<task key>".
 
     Handled here rather than in an automation so the care event keeps the user who tapped.
     """
@@ -111,8 +111,6 @@ def _async_notification_action(manager: SoilMateManager, event: Event[dict[str, 
     user_id = event.context.user_id
     if kind == "DONE":
         manager.async_complete_task(key, user_id, EventSource.NOTIFICATION)
-    elif kind == "SNOOZE":
-        manager.async_dismiss_task(key)  # until tomorrow, unless it gets more urgent (D-063)
     elif kind in ("DRY", "MOIST"):
         answer = CheckAnswer.DRY if kind == "DRY" else CheckAnswer.MOIST
         manager.async_record_check(

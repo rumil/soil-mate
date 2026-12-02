@@ -33,3 +33,6 @@ build/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Home Assistant config written by tests
+tests/testing_config/

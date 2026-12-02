@@ -236,7 +236,7 @@ def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any
     """A task as automations need it: texts in the task language and ready push buttons (D-063).
 
     ``actions`` are the buttons for a mobile app notification (Soil Mate handles them and records
-    who tapped); ``snooze_action`` is an optional "tomorrow" button.
+    who tapped).
     """
     from .todo import task_advice, task_summary  # noqa: PLC0415 (todo imports the package)
 
@@ -275,8 +275,4 @@ def task_details(manager: SoilMateManager, task: TaskCandidate) -> dict[str, Any
         "plant_ids": members,
         "plants": [names[m].name for m in members if m in names],
         "actions": actions,
-        "snooze_action": {
-            "action": f"SOIL_MATE_SNOOZE::{task.key}",
-            "title": f"{label('snooze', 'Tomorrow')}: {summary}",
-        },
     }
