@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .core.tasks import TaskType
+from .core.tasks import TaskCandidate, TaskType
 from .knowledge.library import fold
 from .manager import SoilMateManager
 from .overview import STATUS_ACTIONS
@@ -38,6 +38,16 @@ class Line:
         return f"{self.label}: {', '.join(self.items)}." if self.items else f"{self.label}."
 
 
+# At the same severity, watering comes first, then checking the soil, then the sensor (D-068).
+KIND_ORDER = (TaskType.WATER, TaskType.CHECK_SOIL, TaskType.CHECK_SENSOR)
+
+
+def task_order(task: TaskCandidate) -> tuple[int, int, date, str]:
+    """Most urgent first; then by kind of action; then the oldest; then stable by key."""
+    kind = KIND_ORDER.index(task.task_type) if task.task_type in KIND_ORDER else len(KIND_ORDER)
+    return (-task.severity, kind, task.due, task.key)
+
+
 def _label(labels: dict[str, str], key: str, fallback: str) -> str:
     return labels.get(f"component.{DOMAIN}.{key}", fallback)
 
@@ -56,7 +66,7 @@ def summary_lines(
     plants = manager.plants()
     grouped: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
     busy: set[str] = set()
-    tasks = sorted(manager.visible_tasks(), key=lambda t: (-t.severity, t.due, t.key))
+    tasks = sorted(manager.visible_tasks(), key=task_order)
     for task in tasks:
         if task.due > today:
             continue
