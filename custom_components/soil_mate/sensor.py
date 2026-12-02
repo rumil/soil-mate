@@ -43,6 +43,20 @@ class PlantSensorDescription(SensorEntityDescription):
     value: Callable[[PlantSnapshot], Any]
     attributes: Callable[[PlantSnapshot], dict[str, Any]] = lambda _: {}
     event: Callable[[PlantSnapshot], CareEvent | None] | None = None
+    picture: Callable[[PlantSnapshot], str | None] | None = None
+
+
+def _photo_attrs(s: PlantSnapshot) -> dict[str, Any]:
+    """Attribution the photo's licence asks for (shown in the details, D-070)."""
+    if s.photo is None:
+        return {}
+    photo = s.photo.photo
+    return {
+        "photo_author": photo.author,
+        "photo_license": photo.license,
+        "photo_license_url": photo.license_url,
+        "photo_source": photo.source_url,
+    }
 
 
 def _event_attrs(event: CareEvent | None) -> dict[str, Any]:
@@ -62,15 +76,21 @@ PLANT_SENSORS: tuple[PlantSensorDescription, ...] = (
         device_class=SensorDeviceClass.ENUM,
         options=[s.value for s in PlantStatus],
         value=lambda s: s.result.status.value,
-        attributes=lambda s: {
-            "reasons": list(s.result.reasons),
-            "threshold": s.result.check_soil_below,
-            "threshold_kind": s.result.threshold_kind.value if s.result.threshold_kind else None,
-            "water_now_below": s.result.water_now_below,
-            "species": s.profile.scientific_name,
-            "profile_verified": s.profile.verified,
-            "no_data_since": s.no_data_since.isoformat() if s.no_data_since else None,
-        },
+        attributes=lambda s: (
+            {
+                "reasons": list(s.result.reasons),
+                "threshold": s.result.check_soil_below,
+                "threshold_kind": s.result.threshold_kind.value
+                if s.result.threshold_kind
+                else None,
+                "water_now_below": s.result.water_now_below,
+                "species": s.profile.scientific_name,
+                "profile_verified": s.profile.verified,
+                "no_data_since": s.no_data_since.isoformat() if s.no_data_since else None,
+            }
+            | _photo_attrs(s)
+        ),
+        picture=lambda s: s.photo.url if s.photo else None,
     ),
     PlantSensorDescription(
         key="last_watered",
@@ -160,6 +180,12 @@ class PlantSensor(PlantEntity, SensorEntity):
     @property
     def native_value(self) -> Any:
         return self.entity_description.value(self.coordinator.data)
+
+    @property
+    def entity_picture(self) -> str | None:
+        if self.entity_description.picture is None:
+            return None
+        return self.entity_description.picture(self.coordinator.data)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

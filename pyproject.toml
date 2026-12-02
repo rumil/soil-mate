@@ -30,6 +30,7 @@ asyncio_default_fixture_loop_scope = "function"
 # Let Home Assistant install its httpx alias before respx is imported.
 addopts = "-p no:cacheprovider -p no:respx"
 pythonpath = ["."]
+markers = ["photo_requests: let the test reach the (mocked) photo services"]
 
 [tool.coverage.run]
 source = ["custom_components/soil_mate"]

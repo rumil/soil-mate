@@ -50,6 +50,7 @@ from .core.status import (
 )
 from .history import async_hourly
 from .manager import PlantConfig, SoilMateManager
+from .photos import StoredPhoto
 
 # Detections newer than this are announced on the bus; older ones are history from the bootstrap.
 ANNOUNCE_WITHIN = timedelta(hours=24)
@@ -74,6 +75,7 @@ class PlantSnapshot:
     anomalies: tuple[Anomaly, ...] = ()
     # Since when the soil sensor has no value; the last known level stands in meanwhile (D-072).
     no_data_since: datetime | None = None
+    photo: StoredPhoto | None = None  # species photo, when photos are on (D-077)
 
     @property
     def tasks(self) -> tuple[tk.TaskCandidate, ...]:
@@ -407,6 +409,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
             scheduled=tuple(scheduled),
             anomalies=tuple(anomalies),
             no_data_since=no_data_since,
+            photo=manager.plant_photo(plant),
         )
 
     def _anomalies(self, now: datetime, plant: PlantConfig, profile: CareProfile) -> list[Anomaly]:

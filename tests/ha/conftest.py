@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigSubentryData
@@ -26,6 +27,17 @@ from custom_components.soil_mate.const import (
     DOMAIN,
     SUBENTRY_PLANT,
 )
+
+
+@pytest.fixture(autouse=True)
+def no_photo_requests(request: pytest.FixtureRequest) -> Any:
+    """Tests never reach Wikidata or Commons unless marked ``photo_requests`` (mocked there)."""
+    if request.node.get_closest_marker("photo_requests"):
+        yield
+        return
+    with patch("custom_components.soil_mate.photos.PlantPhotos.async_fetch", return_value=set()):
+        yield
+
 
 SENSOR_CLASSES = {
     "moisture": ("moisture", "%"),

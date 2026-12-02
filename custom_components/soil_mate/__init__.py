@@ -14,7 +14,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
@@ -26,6 +26,7 @@ from .const import (
     CONF_SUMMARY_AI,
     CONF_SUMMARY_TIME,
     DOMAIN,
+    PHOTO_RETRY,
 )
 from .coordinator import PlantCoordinator
 from .core.anomalies import AnomalyType
@@ -45,6 +46,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.CALENDAR,
     Platform.EVENT,
+    Platform.IMAGE,
     Platform.SENSOR,
     Platform.TODO,
 ]
@@ -100,6 +102,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     library = await hass.async_add_executor_job(Library.load)
     manager = SoilMateManager(hass, entry, store, knowledge, library)
     await manager.async_load_labels()  # texts for anomaly notifications fired at startup
+    await manager.photos.async_load()
     manager.async_sync_plants(dt_util.utcnow())
 
     for plant_id in manager.plants():
@@ -123,7 +126,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     )
     async_check_issues(hass, manager)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    _async_start_photos(hass, entry, manager)
     return True
+
+
+def _async_start_photos(
+    hass: HomeAssistant, entry: SoilMateConfigEntry, manager: SoilMateManager
+) -> None:
+    """Look up missing species photos now (in the background) and again every few hours."""
+
+    @callback
+    def fetch(*_: Any) -> None:
+        if manager.photo_keys():
+            entry.async_create_background_task(
+                hass, manager.async_fetch_photos(), f"{DOMAIN} photos", eager_start=False
+            )
+
+    fetch()
+    entry.async_on_unload(async_track_time_interval(hass, fetch, PHOTO_RETRY))
 
 
 NOTIFICATION_ACTION = "mobile_app_notification_action"

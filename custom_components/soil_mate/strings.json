@@ -21,6 +21,7 @@
           "task_language": "Language of task texts",
           "routine_tasks": "Routine tasks (fertilizing, repotting, rotating, cleaning)",
           "air_warnings": "Air humidity and temperature warnings",
+          "photos": "Species photos",
           "anomalies": "Anomalies to report",
           "ai_task_entity": "AI Task entity (optional)",
           "summary_time": "Daily AI rewording at (optional)",
@@ -31,6 +32,7 @@
           "calendar_days": "How many days ahead the calendar shows forecast waterings.",
           "task_language": "To-do items and calendar events are shared by everyone in the household, so their language is set here, not per user.",
           "ai_task_entity": "Writes the plant summary and profiles for species outside the library. Leave empty to turn AI features off.",
+          "photos": "Shows a photo of each plant's species from Wikimedia Commons (free licences only). Only the species' GBIF key is sent; the photo is downloaded once and kept in Home Assistant's cache.",
           "summary_ai": "Off: the summary is plain text built from the tasks, always current. On: the AI Task entity rewords it at the time below; a sentence that changes which plants it is about is not used."
         }
       }
@@ -143,12 +145,14 @@
             "pause_in_rest": "Pause rotating, cleaning and the own task in the rest period",
             "air_warnings": "Air humidity and temperature warnings",
             "anomaly_warnings": "Anomaly warnings (wet soil, weak watering, sensor problems)",
-            "humidifier": "I use a humidifier for this plant"
+            "humidifier": "I use a humidifier for this plant",
+            "photo": "Show the species photo"
           },
           "data_description": {
             "fertilizing_days": "Empty: from the species (liquid) or 90 days (sticks or granules).",
             "repot_months": "Empty: from the species. Repotting is never suggested in the rest period.",
-            "humidifier": "On: the dry-air advice suggests the humidifier. Off: it suggests placing the plants well. Either way, while the air stays dry, spider mite checks and leaf rinsing come up."
+            "humidifier": "On: the dry-air advice suggests the humidifier. Off: it suggests placing the plants well. Either way, while the air stays dry, spider mite checks and leaf rinsing come up.",
+            "photo": "Off: this plant shows its icon instead."
           }
         },
         "pot": {
@@ -279,6 +283,11 @@
     "calendar": {
       "plant_care": {
         "name": "Plant care"
+      }
+    },
+    "image": {
+      "photo": {
+        "name": "Photo"
       }
     },
     "event": {

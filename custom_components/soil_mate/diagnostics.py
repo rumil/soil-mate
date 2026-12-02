@@ -57,6 +57,7 @@ async def async_get_config_entry_diagnostics(
             if snap.moisture_reported_at
             else None,
             "no_data_since": snap.no_data_since.isoformat() if snap.no_data_since else None,
+            "photo": snap.photo.photo.as_dict() if snap.photo else None,
             "pot": _pot(coordinator),
             "anomalies": [{"key": a.key, "severity": a.severity.value} for a in snap.anomalies],
             "soil_checks": [

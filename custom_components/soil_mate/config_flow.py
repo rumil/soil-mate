@@ -46,6 +46,8 @@ from .const import (
     CONF_OPB_CLIENT_SECRET,
     CONF_OVERRIDES,
     CONF_PAUSE_IN_REST,
+    CONF_PHOTO,
+    CONF_PHOTOS,
     CONF_POT_DIAMETER,
     CONF_POT_HEIGHT,
     CONF_POT_LIGHT,
@@ -241,6 +243,7 @@ class SoilMateOptionsFlow(OptionsFlow):
                         CONF_TASK_LANGUAGE: user_input.get(CONF_TASK_LANGUAGE, LANGUAGE_SYSTEM),
                         CONF_ROUTINE_TASKS: bool(user_input.get(CONF_ROUTINE_TASKS, True)),
                         CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
+                        CONF_PHOTOS: bool(user_input.get(CONF_PHOTOS, True)),
                         CONF_ANOMALIES: list(
                             user_input.get(CONF_ANOMALIES, [t.value for t in AnomalyType])
                         ),
@@ -257,6 +260,7 @@ class SoilMateOptionsFlow(OptionsFlow):
                 ),
                 probatio.Optional(CONF_ROUTINE_TASKS): selector.BooleanSelector(),
                 probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
+                probatio.Optional(CONF_PHOTOS): selector.BooleanSelector(),
                 probatio.Optional(CONF_ANOMALIES): selector.SelectSelector(
                     selector.SelectSelectorConfig(
                         options=[t.value for t in AnomalyType],
@@ -285,6 +289,7 @@ class SoilMateOptionsFlow(OptionsFlow):
             CONF_TASK_LANGUAGE: LANGUAGE_SYSTEM,
             CONF_ROUTINE_TASKS: True,
             CONF_AIR_WARNINGS: True,
+            CONF_PHOTOS: True,
             CONF_ANOMALIES: [t.value for t in AnomalyType],
         } | dict(self.config_entry.options)
         return self.async_show_form(
@@ -623,6 +628,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     CONF_AIR_WARNINGS: bool(user_input.get(CONF_AIR_WARNINGS, True)),
                     CONF_ANOMALY_WARNINGS: bool(user_input.get(CONF_ANOMALY_WARNINGS, True)),
                     CONF_HUMIDIFIER: bool(user_input.get(CONF_HUMIDIFIER, False)),
+                    CONF_PHOTO: bool(user_input.get(CONF_PHOTO, True)),
                 }
                 return self.async_update_and_abort(
                     self._get_entry(), subentry, data_updates=updates
@@ -663,6 +669,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 probatio.Optional(CONF_AIR_WARNINGS): selector.BooleanSelector(),
                 probatio.Optional(CONF_ANOMALY_WARNINGS): selector.BooleanSelector(),
                 probatio.Optional(CONF_HUMIDIFIER): selector.BooleanSelector(),
+                probatio.Optional(CONF_PHOTO): selector.BooleanSelector(),
             }
         )
         current = {
@@ -677,6 +684,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             CONF_AIR_WARNINGS: data.get(CONF_AIR_WARNINGS, True),
             CONF_ANOMALY_WARNINGS: data.get(CONF_ANOMALY_WARNINGS, True),
             CONF_HUMIDIFIER: data.get(CONF_HUMIDIFIER, False),
+            CONF_PHOTO: data.get(CONF_PHOTO, True),
         }
         months = ", ".join(str(m) for m in profile["fertilizing_months"])
         rest = ", ".join(str(m) for m in profile["dormancy_months"]) or "-"

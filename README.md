@@ -192,6 +192,20 @@ For automations: the bus events `soil_mate_anomaly` (plant, anomaly, severity, d
 `soil_mate_task_due` (task type, due date, plants) and `soil_mate_event_recorded`, and the event
 entity *Soil Mate Activity* (`task_due`, `anomaly`, `care_event`) that carries the same data.
 
+## Species photos
+
+Each plant shows a photo of its species (the status entity's picture), found through the species'
+GBIF key on Wikidata and taken from Wikimedia Commons. Only freely licensed photos are used (CC0,
+public domain, CC BY, CC BY-SA); the author, licence and source are in the status attributes
+`photo_author`, `photo_license`, `photo_license_url` and `photo_source`, and in `get_status`.
+A species without such a photo shows the icon.
+
+Only the GBIF key and the Commons file name are sent. The photo is downloaded once per species,
+kept in Home Assistant's cache folder (not in backups, fetched again if it goes missing) and served
+at `/soil_mate/photos/`. Turn photos off for all plants in the options, or for one plant in its
+routine tasks step. Each plant also has a *Photo* image entity, disabled by default because image
+entities rewrite their state every few minutes.
+
 ## Assist and AI
 
 **Assist.** Soil Mate registers an LLM API. In *Settings → Voice assistants*, open your conversation

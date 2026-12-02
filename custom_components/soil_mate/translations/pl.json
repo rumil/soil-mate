@@ -21,6 +21,7 @@
           "task_language": "Język tekstów zadań",
           "routine_tasks": "Zadania pielęgnacyjne (nawożenie, przesadzanie, obracanie, czyszczenie)",
           "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
+          "photos": "Zdjęcia gatunków",
           "anomalies": "Zgłaszane anomalie",
           "ai_task_entity": "Encja AI Task (opcjonalnie)",
           "summary_time": "Codzienne przeredagowanie przez AI o (opcjonalnie)",
@@ -31,6 +32,7 @@
           "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania.",
           "task_language": "Zadania na liście i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno.",
           "ai_task_entity": "Pisze podsumowanie roślin i profile gatunków spoza biblioteki. Zostaw puste, by wyłączyć funkcje AI.",
+          "photos": "Pokazuje zdjęcie gatunku każdej rośliny z Wikimedia Commons (tylko wolne licencje). Wysyłany jest tylko klucz GBIF gatunku; zdjęcie pobierane jest raz i trzymane w pamięci podręcznej Home Assistanta.",
           "summary_ai": "Wyłączone: podsumowanie to zwykły tekst zbudowany z zadań, zawsze aktualny. Włączone: encja AI Task przeredagowuje je o godzinie poniżej; zdanie, które zmienia rośliny, nie jest używane."
         }
       }
@@ -143,12 +145,14 @@
             "pause_in_rest": "Wstrzymaj obracanie, czyszczenie i własne zadanie w okresie spoczynku",
             "air_warnings": "Ostrzeżenia o wilgotności i temperaturze powietrza",
             "anomaly_warnings": "Ostrzeżenia o anomaliach (mokra ziemia, słabe podlanie, problemy z czujnikiem)",
-            "humidifier": "Używam nawilżacza dla tej rośliny"
+            "humidifier": "Używam nawilżacza dla tej rośliny",
+            "photo": "Pokazuj zdjęcie gatunku"
           },
           "data_description": {
             "fertilizing_days": "Puste: według gatunku (nawóz płynny) albo 90 dni (pałeczki lub granulat).",
             "repot_months": "Puste: według gatunku. Przesadzanie nigdy nie jest proponowane w okresie spoczynku.",
-            "humidifier": "Włączone: porada przy suchym powietrzu wskazuje nawilżacz. Wyłączone: wskazuje dobre ustawienie roślin. W obu przypadkach, dopóki powietrze jest suche, pojawia się kontrola przędziorków i płukanie liści."
+            "humidifier": "Włączone: porada przy suchym powietrzu wskazuje nawilżacz. Wyłączone: wskazuje dobre ustawienie roślin. W obu przypadkach, dopóki powietrze jest suche, pojawia się kontrola przędziorków i płukanie liści.",
+            "photo": "Wyłączone: ta roślina pokazuje zamiast niego ikonę."
           }
         },
         "pot": {
@@ -279,6 +283,11 @@
     "calendar": {
       "plant_care": {
         "name": "Pielęgnacja roślin"
+      }
+    },
+    "image": {
+      "photo": {
+        "name": "Zdjęcie"
       }
     },
     "event": {

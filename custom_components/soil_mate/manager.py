@@ -27,10 +27,13 @@ from .const import (
     CONF_EXTERNAL_ACCEPTED,
     CONF_FERTILIZING_DAYS,
     CONF_FERTILIZING_MODE,
+    CONF_GBIF_KEY,
     CONF_HUMIDIFIER,
     CONF_MANUAL_THRESHOLD,
     CONF_OVERRIDES,
     CONF_PAUSE_IN_REST,
+    CONF_PHOTO,
+    CONF_PHOTOS,
     CONF_POT_DIAMETER,
     CONF_POT_HEIGHT,
     CONF_POT_LIGHT,
@@ -58,6 +61,7 @@ from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
 from .knowledge.library import Library
 from .knowledge.resolver import plant_profile
+from .photos import PlantPhotos, StoredPhoto
 from .store import KnowledgeCache, SoilMateStore
 
 type CareEventSeed = tuple[str, datetime]  # (event id, time) of a detected watering
@@ -105,6 +109,8 @@ class PlantConfig:
     air_warnings: bool = True
     anomaly_warnings: bool = True
     humidifier: bool = False
+    photo: bool = True
+    gbif_key: int | None = None
     pot: Pot = field(default_factory=Pot)
 
     @classmethod
@@ -135,6 +141,8 @@ class PlantConfig:
             air_warnings=bool(data.get(CONF_AIR_WARNINGS, True)),
             anomaly_warnings=bool(data.get(CONF_ANOMALY_WARNINGS, True)),
             humidifier=bool(data.get(CONF_HUMIDIFIER, False)),
+            photo=bool(data.get(CONF_PHOTO, True)),
+            gbif_key=_int_or_none(data.get(CONF_GBIF_KEY)),
             pot=Pot(
                 diameter_cm=_float_or_none(data.get(CONF_POT_DIAMETER)),
                 height_cm=_float_or_none(data.get(CONF_POT_HEIGHT)),
@@ -170,6 +178,7 @@ class SoilMateManager:
         self.knowledge = knowledge
         self.library = library
         self.coordinators: dict[str, PlantCoordinator] = {}
+        self.photos = PlantPhotos(hass, knowledge)
         self._task_listeners: list[Callable[[], None]] = []
         self.labels: dict[str, str] = {}  # selector texts in the task language (notifications)
 
@@ -203,6 +212,38 @@ class SoilMateManager:
             external_accepted=plant.external_accepted,
             generated=generated,
         )
+
+    def gbif_key(self, plant: PlantConfig) -> int | None:
+        """The plant's GBIF key: chosen in the flow, else the library species'."""
+        if plant.gbif_key:
+            return plant.gbif_key
+        entry = self.library.get(plant.species_id) if plant.species_id else None
+        return entry.gbif_key if entry else None
+
+    def photos_enabled(self, plant: PlantConfig) -> bool:
+        return (
+            bool(self.entry.options.get(CONF_PHOTOS, True)) and plant.photo and not plant.archived
+        )
+
+    def plant_photo(self, plant: PlantConfig) -> StoredPhoto | None:
+        """The species photo shown for this plant, if photos are on and one is cached."""
+        key = self.gbif_key(plant)
+        return self.photos.get(key) if key and self.photos_enabled(plant) else None
+
+    def photo_keys(self) -> set[int]:
+        """Species whose photo is wanted by at least one plant."""
+        return {
+            key
+            for plant in self.plants().values()
+            if self.photos_enabled(plant) and (key := self.gbif_key(plant))
+        }
+
+    async def async_fetch_photos(self) -> None:
+        """Look up missing photos; plants of species that got one are shown again."""
+        found = await self.photos.async_fetch(self.photo_keys())
+        for plant_id, coordinator in self.coordinators.items():
+            if found and self.gbif_key(self.plant(plant_id)) in found:
+                coordinator.async_recompute()
 
     def plant_id_from_device(self, device_id: str) -> str:
         device = dr.async_get(self.hass).async_get(device_id)

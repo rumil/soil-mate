@@ -1,16 +1,22 @@
-"""Species photos: Wikidata and Commons client (recorded answers) and the integration (D-076)."""
+"""Species photos: Wikidata and Commons client (recorded answers) and the integration (D-076, D-077)."""
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import aiohttp
 import pytest
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.soil_mate.knowledge.photos import (
     COMMONS,
@@ -22,6 +28,8 @@ from custom_components.soil_mate.knowledge.photos import (
     free_licence,
     plain_text,
 )
+
+from .conftest import plant_subentry
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "photos"
 # GBIF key, Wikidata item, Commons file
@@ -186,3 +194,204 @@ def test_free_licences(code: str | None, free: bool) -> None:
 def test_plain_text() -> None:
     assert plain_text('<a href="x">Jane&nbsp;Doe</a>  (own work)') == "Jane Doe (own work)"
     assert plain_text("") is None and plain_text("<br>") is None
+
+
+# --- The integration: cache, static URL, status picture, toggles (D-077) ---
+
+PHOTO_URL = "/soil_mate/photos/5361899.jpg"
+
+
+def thumbnail(species: str) -> str:
+    answer = fixture(f"commons_{species}.json")
+    return str(answer["query"]["pages"][0]["imageinfo"][0]["thumburl"])
+
+
+def mock_ficus(aioclient_mock: AiohttpClientMocker) -> None:
+    mock_species(aioclient_mock, "ficus_lyrata")
+    aioclient_mock.get(
+        thumbnail("ficus_lyrata"), content=JPEG, headers={"content-type": "image/jpeg"}
+    )
+
+
+async def _setup_ficus(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    options: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> MockConfigEntry:
+    hass.config.config_dir = str(tmp_path)
+    entry = make_entry(
+        plant_subentry(
+            "Fig",
+            species_id="ficus_lyrata",
+            scientific_name="Ficus lyrata",
+            subentry_id="p1",
+            extra=extra,
+        ),
+        options=options,
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return entry
+
+
+def _status(hass: HomeAssistant) -> Any:
+    entity_id = er.async_get(hass).async_get_entity_id("sensor", "soil_mate", "p1_status")
+    assert entity_id
+    return hass.states.get(entity_id)
+
+
+async def _get_status(hass: HomeAssistant) -> dict[str, Any]:
+    response = await hass.services.async_call(
+        "soil_mate", "get_status", {}, blocking=True, return_response=True
+    )
+    return response["plants"][0]  # type: ignore[index]
+
+
+@pytest.mark.photo_requests
+async def test_status_shows_the_cached_species_photo(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    mock_ficus(aioclient_mock)
+    entry = await _setup_ficus(hass, tmp_path, make_entry)
+    assert aioclient_mock.call_count == 4  # search, claims, file info, thumbnail
+
+    status = _status(hass)
+    assert status.attributes["entity_picture"] == PHOTO_URL
+    assert status.attributes["photo_license"] == "CC BY-SA 2.0"
+    assert status.attributes["photo_author"] == "Alejandro Bayer Tamayo from Armenia, Colombia"
+    assert status.attributes["photo_source"].startswith("https://commons.wikimedia.org/wiki/")
+    assert (tmp_path / ".cache" / "soil_mate" / "photos" / "5361899.jpg").read_bytes() == JPEG
+    photo = (await _get_status(hass))["photo"]
+    assert photo["url"] == PHOTO_URL and photo["license"] == "CC BY-SA 2.0"
+
+    # Served from a static path (cached by the browser, no state writes for a token).
+    client = await hass_client()
+    resp = await client.get(PHOTO_URL)
+    assert resp.status == 200 and await resp.read() == JPEG
+
+    # The image entity exists on the device but is off by default (it rewrites its token often).
+    image = er.async_get(hass).async_get_entity_id("image", "soil_mate", "p1_photo")
+    assert (
+        image
+        and er.async_get(hass).async_get(image).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    )
+
+    # Fetched once: a reload or restart asks nothing again.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert aioclient_mock.call_count == 4
+    assert _status(hass).attributes["entity_picture"] == PHOTO_URL
+
+
+@pytest.mark.photo_requests
+async def test_photo_causes_no_state_changes(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Recorder budget (about 50 state changes per plant a day): a photo adds none."""
+    mock_ficus(aioclient_mock)
+    entry = await _setup_ficus(hass, tmp_path, make_entry)
+    plant_entities = {
+        e.entity_id
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.config_subentry_id == "p1"
+    }
+    changes: list[str] = []
+    hass.bus.async_listen(
+        "state_changed",
+        lambda event: (
+            changes.append(event.data["entity_id"])
+            if event.data["entity_id"] in plant_entities
+            else None
+        ),
+    )
+    for _ in range(24):
+        freezer.tick(timedelta(minutes=5))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert changes == []
+
+
+@pytest.mark.photo_requests
+@pytest.mark.parametrize(
+    ("options", "extra"),
+    [({"photos": False}, None), (None, {"photo": False})],
+    ids=["global_off", "plant_off"],
+)
+async def test_photos_can_be_turned_off(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+    options: dict[str, Any] | None,
+    extra: dict[str, Any] | None,
+) -> None:
+    mock_ficus(aioclient_mock)
+    await _setup_ficus(hass, tmp_path, make_entry, options=options, extra=extra)
+    assert aioclient_mock.call_count == 0
+    assert "entity_picture" not in _status(hass).attributes
+    assert (await _get_status(hass))["photo"] is None
+    assert er.async_get(hass).async_get_entity_id("image", "soil_mate", "p1_photo") is None
+
+
+@pytest.mark.photo_requests
+async def test_lost_file_is_fetched_again(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    mock_ficus(aioclient_mock)
+    entry = await _setup_ficus(hass, tmp_path, make_entry)
+    (tmp_path / ".cache" / "soil_mate" / "photos" / "5361899.jpg").unlink()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert aioclient_mock.call_count == 8
+    assert _status(hass).attributes["entity_picture"] == PHOTO_URL
+
+
+@pytest.mark.photo_requests
+async def test_failed_lookup_is_retried_later(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    aioclient_mock.get(WIKIDATA, params=search_params(5361899), status=503)
+    await _setup_ficus(hass, tmp_path, make_entry)
+    assert aioclient_mock.call_count == 1
+    assert "entity_picture" not in _status(hass).attributes
+
+    aioclient_mock.clear_requests()
+    mock_ficus(aioclient_mock)
+    freezer.tick(timedelta(hours=6, minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _status(hass).attributes["entity_picture"] == PHOTO_URL
+
+
+@pytest.mark.photo_requests
+async def test_species_without_photo_is_not_asked_again(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    aioclient_mock.get(WIKIDATA, params=search_params(5361899), json={"query": {"search": []}})
+    await _setup_ficus(hass, tmp_path, make_entry)
+    freezer.tick(timedelta(hours=7))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert aioclient_mock.call_count == 1
+    assert "entity_picture" not in _status(hass).attributes

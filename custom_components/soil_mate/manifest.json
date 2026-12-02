@@ -13,6 +13,9 @@
     "@rumil"
   ],
   "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
   "documentation": "https://github.com/rumil/soil-mate",
   "integration_type": "service",
   "iot_class": "calculated",

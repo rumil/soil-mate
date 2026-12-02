@@ -29,6 +29,7 @@ CONF_CUSTOM_NAME: Final = "custom_task_name"
 CONF_CUSTOM_DAYS: Final = "custom_task_days"
 CONF_PAUSE_IN_REST: Final = "pause_in_rest"
 CONF_AIR_WARNINGS: Final = "air_warnings"
+CONF_PHOTO: Final = "photo"  # per plant; CONF_PHOTOS is the global switch (D-077)
 # Pot data for plants without a sensor (D-047); all optional
 CONF_POT_DIAMETER: Final = "pot_diameter_cm"
 CONF_POT_HEIGHT: Final = "pot_height_cm"
@@ -43,6 +44,7 @@ CONF_CALENDAR_DAYS: Final = "calendar_days"
 CONF_TASK_LANGUAGE: Final = "task_language"
 CONF_ROUTINE_TASKS: Final = "routine_tasks"  # global switch; CONF_AIR_WARNINGS is both
 CONF_ANOMALIES: Final = "anomalies"  # enabled anomaly types (global)
+CONF_PHOTOS: Final = "photos"  # species photos from Wikidata/Commons (D-076)
 CONF_AI_TASK: Final = "ai_task_entity"  # optional AI Task entity (summary, profiles)
 CONF_SUMMARY_TIME: Final = "summary_time"  # optional daily summary time "HH:MM:SS"
 CONF_SUMMARY_AI: Final = "summary_ai"  # let AI reword the summary line by line (D-062)
@@ -68,6 +70,7 @@ REFRESH_COOLDOWN_S: Final = 90
 # for a sensor that has not reported yet is not silence until this has passed (D-058).
 STARTUP_GRACE: Final = timedelta(minutes=10)
 SAVE_DELAY_S: Final = 1
+PHOTO_RETRY: Final = timedelta(hours=6)  # missing photos are looked up again this often
 KNOWLEDGE_MAX_AGE: Final = timedelta(days=90)
 
 EVENT_RECORDED: Final = f"{DOMAIN}_event_recorded"
