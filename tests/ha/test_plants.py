@@ -183,31 +183,41 @@ async def test_low_moisture_check_soil_task_lifecycle(
     assert len(await open_tasks(hass)) == 1  # still dry a day later: still a task
 
 
-async def test_all_plant_entity_ids_include_the_area(
+async def test_soil_mate_leaves_the_device_area_to_the_user(
     hass: HomeAssistant,
     make_sensor: Callable[..., FakeSensor],
     make_entry: Callable[..., MockConfigEntry],
 ) -> None:
-    """The device has its area before its entities exist: one naming scheme for all (D-044)."""
+    """D-091: a plant has no area in Soil Mate. An area stored by 0.9 is dropped by the migration
+    and not applied; an area the user gives the device in Home Assistant stays."""
     area = ar.async_get(hass).async_get_or_create("Sunroom")
-    probe = make_sensor("a1")
+    probe = make_sensor("a1", area_name="Hall")
     entry = make_entry(
         plant_subentry(
             "Lily",
             sensors={"soil_moisture": probe.entities["moisture"]},
             subentry_id="p1",
-            area_id=area.id,
+            extra={"area_id": area.id},  # what 0.9 stored
         )
     )
     await setup(hass, entry)
+    assert entry.minor_version == 4
+    assert "area_id" not in entry.subentries["p1"].data
     ids = [
         e.entity_id
         for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
         if e.config_subentry_id == "p1"
     ]
     assert len(ids) >= 9
-    assert all(i.split(".", 1)[1].startswith("sunroom_lily_") for i in ids), ids
-    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, "p1"), entry.entry_id)
+    assert all(i.split(".", 1)[1].startswith("lily_") for i in ids), ids
+    devices = dr.async_get(hass)
+    device = devices.async_get_device_by_identifier((DOMAIN, "p1"), entry.entry_id)
+    assert device and device.area_id is None
+
+    devices.async_update_device(device.id, area_id=area.id)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    device = devices.async_get_device_by_identifier((DOMAIN, "p1"), entry.entry_id)
     assert device and device.area_id == area.id
 
 

@@ -217,7 +217,7 @@ def test_a_watering_expected_later_today_is_upcoming_until_it_is_a_task() -> Non
         visible_tasks=lambda day=None: tasks,
     )
     labels: dict[str, str] = {}
-    (item,) = _upcoming(manager, labels, {}, lambda _: None, today)  # type: ignore[arg-type]
+    (item,) = _upcoming(manager, labels, {}, today)  # type: ignore[arg-type]
     assert item["date"] == "2026-11-30" and item["type"] == "water"
     tasks.append(TaskCandidate("plant:p1:water:x", "p1", TaskType.WATER, today, Severity.CRITICAL))
-    assert _upcoming(manager, labels, {}, lambda _: None, today) == []  # type: ignore[arg-type]
+    assert _upcoming(manager, labels, {}, today) == []  # type: ignore[arg-type]

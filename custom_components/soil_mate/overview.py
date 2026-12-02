@@ -11,7 +11,6 @@ from datetime import date, timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
@@ -36,15 +35,6 @@ async def async_labels(hass: HomeAssistant, language: str) -> dict[str, str]:
 
 def _label(labels: dict[str, str], key: str, fallback: str) -> str:
     return labels.get(f"component.{DOMAIN}.{key}", fallback)
-
-
-def plant_room(hass: HomeAssistant, manager: SoilMateManager, plant_id: str) -> str | None:
-    device = dr.async_get(hass).async_get_device_by_identifier(
-        (DOMAIN, plant_id), manager.entry.entry_id
-    )
-    if device and device.area_id and (area := ar.async_get(hass).async_get_area(device.area_id)):
-        return area.name
-    return None
 
 
 def plant_names(hass: HomeAssistant, manager: SoilMateManager, plant_id: str) -> set[str]:
@@ -136,7 +126,6 @@ def overview(  # noqa: PLR0912 (one loop that gathers several kinds of items)
         entry: dict[str, Any] = {
             "name": snap.plant.name,
             "species": snap.profile.scientific_name,
-            "room": plant_room(hass, manager, plant_id),
             "status": _label(labels, f"entity.sensor.status.state.{status.value}", status),
             "actions": actions,
             "soil_moisture_pct": round(snap.moisture) if snap.moisture is not None else None,

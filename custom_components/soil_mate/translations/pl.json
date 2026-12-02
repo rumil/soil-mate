@@ -28,11 +28,11 @@
           "summary_ai": "Niech AI przeredaguje podsumowanie (opcjonalnie)"
         },
         "data_description": {
-          "openplantbook_client_id": "Służy tylko do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki. Dane dostępowe utworzysz na open.plantbook.io.",
+          "openplantbook_client_id": "Służy do pobrania zakresów temperatury dla gatunków spoza wbudowanej biblioteki oraz zdjęć gatunków. Dane dostępowe utworzysz na open.plantbook.io.",
           "calendar_days": "Na ile dni naprzód kalendarz pokazuje prognozowane podlania.",
           "task_language": "Teksty zadań, powiadomienia, podsumowanie i wydarzenia w kalendarzu są wspólne dla wszystkich domowników, dlatego ich język ustawia się tutaj, a nie u każdego użytkownika osobno.",
           "ai_task_entity": "Pisze podsumowanie roślin i profile gatunków spoza biblioteki. Zostaw puste, by wyłączyć funkcje AI.",
-          "photos": "Pokazuje zdjęcie gatunku każdej rośliny z Wikimedia Commons (tylko wolne licencje). Wysyłany jest tylko klucz GBIF gatunku; zdjęcie pobierane jest raz i trzymane w pamięci podręcznej Home Assistanta.",
+          "photos": "Pokazuje zdjęcie gatunku każdej rośliny z OpenPlantbook (wymaga podania danych dostępowych poniżej). Wysyłana jest tylko nazwa naukowa gatunku; zdjęcie pobierane jest raz i trzymane w pamięci podręcznej Home Assistanta.",
           "summary_ai": "Wyłączone: podsumowanie to zwykły tekst zbudowany z zadań, zawsze aktualny. Włączone: encja AI Task przeredagowuje je o godzinie poniżej; zdanie, które zmienia rośliny, nie jest używane."
         }
       }
@@ -76,7 +76,7 @@
         },
         "sensors": {
           "title": "Czujniki",
-          "description": "Sprawdź przypisanie. Czujniki powietrza są proponowane z obszaru rośliny.",
+          "description": "Sprawdź przypisanie. Proponowane są czujniki powietrza w pobliżu czujnika gleby.",
           "data": {
             "soil_moisture": "Wilgotność gleby",
             "conductivity": "Przewodność gleby (EC)",
@@ -84,14 +84,13 @@
             "illuminance": "Natężenie światła",
             "air_humidity": "Wilgotność powietrza",
             "air_temperature": "Temperatura powietrza",
-            "area_id": "Obszar",
             "allow_shared": "Pozwól użyć czujnika gleby, którego używa już inna roślina"
           }
         },
         "reconfigure": {
           "title": "Zmień roślinę",
           "menu_options": {
-            "sensors": "Czujniki i obszar",
+            "sensors": "Czujniki",
             "change_species": "Gatunek",
             "care": "Profil opieki i próg",
             "archive": "Archiwizacja",
@@ -512,13 +511,12 @@
         "threshold_manual": "Podlej poniżej {threshold}% (ustawiony przez Ciebie)",
         "threshold_fallback": "Sprawdź poniżej {threshold}% (ostrożny poziom, doniczka się uczy)",
         "no_sensor": "Brak czujnika",
-        "photos": "Zdjęcia: Wikimedia Commons. Autor i licencja w szczegółach rośliny.",
+        "photos": "Zdjęcia: OpenPlantbook.",
         "choose_plant": "Wybierz roślinę w ustawieniach karty.",
         "plant_missing": "Tej rośliny nie ma w Soil Mate.",
         "not_set_up": "Soil Mate nie jest skonfigurowany.",
         "editor_plant": "Roślina",
         "editor_plants": "Rośliny (puste: wszystkie)",
-        "editor_area": "Obszar",
         "editor_title": "Tytuł",
         "editor_display": "Układ",
         "display_full": "Pełny",
@@ -531,7 +529,11 @@
         "editor_hide_photo": "Ukryj zdjęcie",
         "editor_hide_species": "Ukryj gatunek",
         "editor_max_items": "Najwięcej zadań (0: wszystkie)",
-        "editor_columns": "Kolumny (0: automatycznie)"
+        "editor_columns": "Kolumny (0: automatycznie)",
+        "close": "Zamknij",
+        "editor_on_click": "Kliknięcie rośliny",
+        "on_click_expand": "Pokaż szczegóły pod kafelkiem",
+        "on_click_more_info": "Otwórz okno Home Assistanta"
       }
     }
   },

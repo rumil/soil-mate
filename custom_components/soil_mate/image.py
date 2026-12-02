@@ -58,12 +58,7 @@ class PlantPhoto(PlantEntity, ImageEntity):
         photo = self.coordinator.data.photo
         if photo is None:
             return {}
-        return {
-            "author": photo.photo.author,
-            "license": photo.photo.license,
-            "license_url": photo.photo.license_url,
-            "source": photo.photo.source_url,
-        }
+        return {"source": photo.photo.source}
 
     async def async_image(self) -> bytes | None:
         photo = self.coordinator.data.photo

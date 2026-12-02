@@ -57,13 +57,12 @@ async def test_add_plant_from_library_with_device(
     assert suggested["soil_moisture"] == probe.entities["moisture"]
     assert suggested["conductivity"] == probe.entities["conductivity"]
     assert suggested["soil_temperature"] == probe.entities["temperature"]
-    assert suggested["area_id"]
+    assert "area_id" not in {str(k) for k in result["data_schema"].schema}  # no area (D-091)
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
         {
             "soil_moisture": probe.entities["moisture"],
             "conductivity": probe.entities["conductivity"],
-            "area_id": suggested["area_id"],
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -103,6 +102,7 @@ async def test_shared_sensor_needs_confirmation(
         result["flow_id"], {"soil_moisture": probe.entities["moisture"], "allow_shared": True}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()  # the reload that adds the plant ends before teardown
 
 
 async def test_unknown_species_via_gbif_and_custom(

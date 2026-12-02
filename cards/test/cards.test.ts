@@ -51,13 +51,14 @@ afterEach(() => {
 });
 
 describe("tasks card", () => {
-  it("shows each task with its short reason, room and buttons named by their effect", async () => {
+  it("shows each task with its short reason and buttons named by their effect, no area", async () => {
     const { root } = await mount("soil-mate-tasks-card", {});
     const content = textOf(root);
     expect(content).toContain("Do zrobienia");
     expect(content).toContain("2 zadania");
     expect(content).toContain("Podlej: Monstera");
-    expect(content).toContain("Ziemia 18%, próg 24% · Pokój A");
+    expect(content).toContain("Ziemia 18%, próg 24%");
+    expect(content).not.toContain("·");
     const buttons = [...root.querySelectorAll(".btn")].map((b) => b.textContent?.trim());
     expect(buttons).toEqual(["Podlane", "Sucha, podlana", "Wciąż wilgotna"]);
     // The long description only behind the visible Details button.
@@ -76,8 +77,8 @@ describe("tasks card", () => {
     expect(textOf(root)).toContain("Zapisano: Podlane, Monstera");
   });
 
-  it("filters by area and says when there is nothing to do", async () => {
-    const { root } = await mount("soil-mate-tasks-card", { area: "room_c", title: "Biuro" });
+  it("filters by plant and says when there is nothing to do", async () => {
+    const { root } = await mount("soil-mate-tasks-card", { plants: ["dev9"], title: "Biuro" });
     expect(textOf(root)).toContain("Biuro");
     expect(textOf(root)).toContain("Nic do zrobienia.");
   });
@@ -109,17 +110,75 @@ describe("plants card", () => {
     expect(textOf(root)).toContain("Podlej teraz");
     expect(textOf(root)).toContain("18% · Podlewanie dzisiaj");
     expect(textOf(root)).toContain("Brak czujnika · Sprawdzenie dzisiaj");
-    expect(tiles[0].querySelector(".photo")?.getAttribute("style")).toContain("/soil_mate/photos/2868241.jpg");
+    expect(tiles[0].querySelector(".photo")?.getAttribute("style")).toContain("/soil_mate/photos/opb-");
     expect(tiles[1].querySelector("ha-icon")?.getAttribute("icon")).toBe("mdi:sprout");
-    expect(textOf(root)).toContain("Zdjęcia: Wikimedia Commons");
+    expect(textOf(root)).toContain("Zdjęcia: OpenPlantbook.");
   });
 
-  it("opens the plant's details on click", async () => {
-    const { card, root } = await mount("soil-mate-plants-card", {});
+  it("opens Home Assistant's dialog on click unless asked to expand (cards from 0.9 keep working so)", async () => {
+    for (const config of [{}, { on_click: "more_info" }]) {
+      const { card, root } = await mount("soil-mate-plants-card", config);
+      const opened: string[] = [];
+      card.addEventListener("hass-more-info", (e) => opened.push((e as CustomEvent).detail.entityId));
+      (root.querySelector(".tile") as HTMLButtonElement).click();
+      await card.updateComplete;
+      expect(opened).toEqual(["sensor.monstera_status"]);
+      expect(root.querySelector(".panel")).toBeNull();
+      expect(root.querySelector(".tile")?.hasAttribute("aria-expanded")).toBe(false);
+      document.body.innerHTML = "";
+      resetStore();
+    }
+  });
+
+  it("shows the plant's details below its tile, with the plant card's content and buttons", async () => {
+    const { card, root, callWS } = await mount("soil-mate-plants-card", { on_click: "expand" });
     const opened: string[] = [];
     card.addEventListener("hass-more-info", (e) => opened.push((e as CustomEvent).detail.entityId));
-    (root.querySelector(".tile") as HTMLButtonElement).click();
-    expect(opened).toEqual(["sensor.monstera_status"]);
+    const tiles = root.querySelectorAll<HTMLButtonElement>(".tile");
+    tiles[0].click();
+    await card.updateComplete;
+    expect(opened).toEqual([]);
+    const panel = root.querySelector(".panel.plant")!;
+    expect(panel).not.toBeNull();
+    expect(panel.previousElementSibling).toBe(tiles[0]); // right after its tile in the grid
+    expect(tiles[0].getAttribute("aria-expanded")).toBe("true");
+    expect(tiles[1].getAttribute("aria-expanded")).toBe("false");
+    const content = (panel.textContent ?? "").replace(/\s+/g, " ");
+    expect(content).toContain("Monstera deliciosa");
+    expect(content).toContain("Podlej poniżej 24% (nauczony próg tej doniczki)");
+    expect(content).toContain("Dobrze: 16–29 °C");
+    expect(content).toContain("Ostatnio podlana: 9 dni temu");
+    expect(panel.querySelectorAll(".task")).toHaveLength(1);
+
+    // Its buttons work as on the tasks card.
+    (panel.querySelector(".btn.primary") as HTMLButtonElement).click();
+    await card.updateComplete;
+    expect(callWS).toHaveBeenCalledWith({ type: "soil_mate/cards/action", key: "plant:p1:water:x", action: "done" });
+    expect(textOf(root)).toContain("Zapisano: Podlane, Monstera");
+
+    // A row still opens Home Assistant's dialog of its sensor.
+    (panel.querySelectorAll(".bar-row")[1] as HTMLElement).click();
+    expect(opened).toEqual(["sensor.room_a_temperature"]);
+
+    // Another tile moves the details there; the same tile or the close button closes them.
+    tiles[1].click();
+    await card.updateComplete;
+    expect(root.querySelectorAll(".panel")).toHaveLength(1);
+    expect(root.querySelector(".panel")?.previousElementSibling).toBe(tiles[1]);
+    expect(textOf(root)).toContain("Brak czujnika");
+    tiles[1].click();
+    await card.updateComplete;
+    expect(root.querySelector(".panel")).toBeNull();
+    tiles[0].click();
+    await card.updateComplete;
+    (root.querySelector(".panel .close") as HTMLButtonElement).click();
+    await card.updateComplete;
+    expect(root.querySelector(".panel")).toBeNull();
+  });
+
+  it("new cards show the details below the tile", async () => {
+    const cls = customElements.get("soil-mate-plants-card") as unknown as { getStubConfig(): Record<string, unknown> };
+    expect(cls.getStubConfig()).toEqual({ type: "custom:soil-mate-plants-card", on_click: "expand" });
   });
 });
 

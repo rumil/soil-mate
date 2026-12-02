@@ -18,7 +18,6 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
@@ -31,7 +30,6 @@ from .const import (
     CONF_ANOMALIES,
     CONF_ANOMALY_WARNINGS,
     CONF_ARCHIVED,
-    CONF_AREA_ID,
     CONF_CALENDAR_DAYS,
     CONF_CLEAN_DAYS,
     CONF_CUSTOM_DAYS,
@@ -148,7 +146,7 @@ def suggest_device_sensors(hass: HomeAssistant, device_id: str) -> dict[Role, st
 def suggest_air_sensors(
     hass: HomeAssistant, area_id: str | None, exclude_device: str | None
 ) -> dict[Role, str]:
-    """Air humidity/temperature sensors in the plant's area (a suggestion only)."""
+    """Air humidity/temperature sensors in the soil sensor's HA area (a suggestion only)."""
     if not area_id:
         return {}
     registry = er.async_get(hass)
@@ -183,7 +181,6 @@ def _sensor_schema() -> probatio.Schema:
         fields[probatio.Optional(role.value)] = selector.EntitySelector(
             selector.EntitySelectorConfig(filter=ROLE_FILTERS[role])
         )
-    fields[probatio.Optional(CONF_AREA_ID)] = selector.AreaSelector()
     fields[probatio.Optional(CONF_ALLOW_SHARED, default=False)] = selector.BooleanSelector()
     return probatio.Schema(fields)
 
@@ -192,7 +189,8 @@ class SoilMateConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create the single Soil Mate entry that holds global settings."""
 
     VERSION = 1
-    MINOR_VERSION = 3  # 1.2: options of removed features dropped (D-075); 1.3: to-do list (D-081)
+    # 1.2: options of removed features dropped (D-075); 1.3: to-do list (D-081); 1.4: plant area (D-091)
+    MINOR_VERSION = 4
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -467,7 +465,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 errors["base"] = "sensor_in_use"
                 placeholders["plant"] = other
             else:
-                self._data |= {CONF_SENSORS: sensors, CONF_AREA_ID: user_input.get(CONF_AREA_ID)}
+                self._data |= {CONF_SENSORS: sensors}
                 if self.source == SOURCE_RECONFIGURE:
                     return self.async_update_and_abort(
                         self._get_entry(), self._get_reconfigure_subentry(), data_updates=self._data
@@ -479,9 +477,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         if user_input is None:
             if self.source == SOURCE_RECONFIGURE:
                 data = self._get_reconfigure_subentry().data
-                suggested: dict[str, Any] = dict(data.get(CONF_SENSORS) or {}) | {
-                    CONF_AREA_ID: data.get(CONF_AREA_ID)
-                }
+                suggested: dict[str, Any] = dict(data.get(CONF_SENSORS) or {})
             else:
                 device_roles = (
                     suggest_device_sensors(self.hass, self._device_id) if self._device_id else {}
@@ -489,13 +485,10 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                 device = (
                     dr.async_get(self.hass).async_get(self._device_id) if self._device_id else None
                 )
+                # Air sensors near the soil sensor (same HA area) are only a suggestion.
                 area_id = device.area_id if device else None
                 air = suggest_air_sensors(self.hass, area_id, self._device_id)
-                suggested = {r.value: e for r, e in (device_roles | air).items()} | {
-                    CONF_AREA_ID: area_id
-                }
-                if area_id and ar.async_get(self.hass).async_get_area(area_id) is None:
-                    suggested[CONF_AREA_ID] = None
+                suggested = {r.value: e for r, e in (device_roles | air).items()}
         else:
             suggested = user_input
         return self.async_show_form(

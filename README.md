@@ -4,7 +4,7 @@ A Home Assistant integration that turns plant species knowledge and soil sensor 
 concrete care tasks: when to water (from a forecast of how fast the soil dries, not a fixed
 interval), when to fertilize, when the air is too dry, and what other care is due.
 
-> **Status: pre-release (v0.9).** All features of the plan work: watering detection, per-pot thresholds and
+> **Status: pre-release (v0.10).** All features of the plan work: watering detection, per-pot thresholds and
 > forecasts, plants without a sensor, routine care, air and anomaly warnings, Assist tools, a plant
 > summary, species photos, dashboard cards and example blueprints. v0.8 focused on plant health
 > only and replaced the to-do list with Soil Mate's own cards (see the release notes). It is being
@@ -42,7 +42,7 @@ On the Soil Mate entry choose **Add plant**:
    (40 common houseplants) work right away. Other species are matched with GBIF and start with a
    cautious default profile until you accept their data.
 2. **Sensor device.** Pick the soil sensor in the pot. Its entities are assigned by device class and
-   unit, never by name, and you can correct them. Air sensors are suggested from the plant's area.
+   unit, never by name, and you can correct them. Air sensors near the soil sensor are suggested.
 3. A soil sensor already used by another plant needs an explicit confirmation and shows up in
    *Repairs* while shared.
 4. **Pot** (only for a plant without a soil sensor, optional): size, material, substrate and light.
@@ -202,13 +202,13 @@ entity *Soil Mate Activity* (`task_due`, `anomaly`, `care_event`) that carries t
 
 ## Species photos
 
-Each plant shows a photo of its species (the status entity's picture), found through the species'
-GBIF key on Wikidata and taken from Wikimedia Commons. Only freely licensed photos are used (CC0,
-public domain, CC BY, CC BY-SA); the author, licence and source are in the status attributes
-`photo_author`, `photo_license`, `photo_license_url` and `photo_source`, and in `get_status`.
-A species without such a photo shows the icon.
+When you set up OpenPlantbook (options), each plant shows the photo of its species from
+OpenPlantbook (the status entity's picture). Without OpenPlantbook, or for a species OpenPlantbook
+has no photo of, the plant shows its icon. OpenPlantbook gives no author or licence for its photos;
+the status attribute `photo_source` and `get_status` name OpenPlantbook as the source.
 
-Only the GBIF key and the Commons file name are sent. The photo is downloaded once per species,
+Only the species' scientific name is sent, to OpenPlantbook with your credentials. A species
+without a photo is asked again after a month. The photo is downloaded once per species,
 kept in Home Assistant's cache folder (not in backups, fetched again if it goes missing) and served
 at `/soil_mate/photos/`. Turn photos off for all plants in the options, or for one plant in its
 routine tasks step. Each plant also has a *Photo* image entity, disabled by default because image
@@ -245,16 +245,23 @@ appear in the card picker as *Soil Mate: …*; each has a settings form. Put the
 
 | Card | Shows | Settings |
 |---|---|---|
-| `custom:soil-mate-tasks-card` | What to do for the plants, most urgent first, with buttons | title, areas, plants, short reason on/off, most tasks shown |
-| `custom:soil-mate-upcoming-card` | Care coming up, grouped by day (no buttons) | title, areas, plants, days ahead (1-14, default 7) |
-| `custom:soil-mate-plants-card` | A tile per plant: photo, status, soil moisture with the threshold, next watering | title, areas, plants, columns, photo on/off |
+| `custom:soil-mate-tasks-card` | What to do for the plants, most urgent first, with buttons | title, plants, short reason on/off, most tasks shown |
+| `custom:soil-mate-upcoming-card` | Care coming up, grouped by day (no buttons) | title, plants, days ahead (1-14, default 7) |
+| `custom:soil-mate-plants-card` | A tile per plant: photo, status, soil moisture with the threshold, next watering | title, plants, columns, photo on/off, what a click does |
 | `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture and air (with the species' range), last care, its tasks | plant (required), full or compact, bars, facts, tasks, photo, species |
 
-Each task shows a short action, the plant, its area, one short reason and buttons named by what
+Each task shows a short action, the plant, one short reason and buttons named by what
 they record: *Watered*, *Fertilized*, *Checked*, or *Dry, watered* / *Still moist* for a plant
 without a sensor. The full explanation is behind the *Details* button. Nothing is hidden behind
-gestures. The same buttons appear on notifications and are understood by Assist. Clicking a plant
-opens its status, which also shows the photo's author and licence.
+gestures. The same buttons appear on notifications and are understood by Assist.
+
+Clicking a plant on the plants card does what its *Click on a plant* setting says:
+
+- *Show the details below the tile* (`on_click: expand`, new cards): the plant card's content
+  opens below the tile's row, with the plant's tasks and their buttons. Click the tile again or the
+  arrow to close it. It needs no dialog, so it also works inside pop-ups (for example Bubble Card's).
+- *Open Home Assistant's dialog* (`on_click: more_info`, also when the setting is missing, so cards
+  from 0.9 and earlier keep working as before): the status entity's dialog.
 
 Task texts use the language of task texts (below); the cards' own words follow your profile's
 language. Example layout: [docs/dashboard.md](docs/dashboard.md).
@@ -264,9 +271,9 @@ language. Example layout: [docs/dashboard.md](docs/dashboard.md).
 Tasks are shown on the cards, in notifications and by Assist. Task texts use Home Assistant's
 language by default. Because tasks are shared by everyone, you can choose the language of task texts
 in the integration options (English or Polish) when people in the household read another language
-than the one HA runs in. Task texts name the plant, never the room: area names are written in
-Home Assistant in one language, which need not be the language of task texts. The cards show the
-plant's area as a label.
+than the one HA runs in. Soil Mate does not use Home Assistant's areas: texts and cards name the
+plant only (area names are written in one language, which need not be the language of task texts).
+A plant's device has whatever area you give it in Home Assistant.
 
 - A task's button (*Watered*, *Checked*, ...) completes that occurrence. Watering, fertilizing and
   similar tasks also record the care event, with the person who tapped. A task never comes back for
@@ -342,8 +349,8 @@ from horticultural sources (botanical gardens and university extension services)
 its sources or a note when it is an assumption. Every value shows where it came from:
 `library`, `openplantbook`, `ai`, `user` or `default`.
 
-Optional OpenPlantbook credentials (options) are used only for temperature ranges of species
-outside the library.
+Optional OpenPlantbook credentials (options) are used for temperature ranges of species outside
+the library and for species photos.
 
 ## Troubleshooting
 

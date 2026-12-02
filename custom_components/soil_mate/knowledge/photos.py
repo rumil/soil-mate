@@ -1,47 +1,43 @@
-"""Species photos from Wikidata (P846 GBIF taxon ID -> P18 image) and Wikimedia Commons (D-076).
+"""Species photos from OpenPlantbook (D-089; Wikimedia Commons was the source before, D-076).
 
-Only the GBIF key and the Commons file name are sent. Only free licences are used: CC0, public
-domain, CC BY and CC BY-SA (no NC or ND). The thumbnail is downloaded once and cached by the
-integration; author and licence come from the file's Commons metadata.
+Photos are shown only when the user has set up OpenPlantbook: its plant record names the photo
+(``image_url``). OpenPlantbook gives no author or licence for its photos, so the source shown with
+them is "OpenPlantbook". The photo is downloaded once and cached by the integration.
 """
 
 from __future__ import annotations
 
-import html
-import re
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, fields
+from datetime import datetime
 from typing import Any, Final
+from urllib.parse import urlsplit
 
 import aiohttp
 
-WIKIDATA: Final = "https://www.wikidata.org/w/api.php"
-COMMONS: Final = "https://commons.wikimedia.org/w/api.php"
-# Wikimedia asks automated clients for a descriptive User-Agent; the public project page only.
+from .openplantbook import OpenPlantbookClient, OpenPlantbookError, best_pid
+
+SOURCE: Final = "OpenPlantbook"
 HEADERS: Final = {"User-Agent": "SoilMate (https://github.com/rumil/soil-mate)"}
 TIMEOUT: Final = aiohttp.ClientTimeout(total=20)
-THUMB_WIDTH: Final = 500  # px; a standard Commons size (about 150 KB), sharp on a card tile
 MAX_BYTES: Final = 2_000_000
 CHUNK: Final = 64 * 1024
 PNG_END: Final = b"IEND\xaeB`\x82"  # the last chunk of every PNG, with its CRC
 MIMES: Final = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
-MAX_FILES: Final = 3  # images tried per species (an item may list several)
 
 
 class PhotoError(Exception):
-    """Wikidata or Commons could not be reached or answered unexpectedly."""
+    """OpenPlantbook or its image server could not be reached or answered unexpectedly."""
 
 
 @dataclass(frozen=True, slots=True)
 class Photo:
-    """A free-licensed species photo and what its licence asks to show."""
+    """A species photo and where it comes from."""
 
-    file: str  # Commons file name, without "File:"
-    url: str  # thumbnail
+    pid: str  # OpenPlantbook plant id
+    url: str  # where the photo was downloaded from
     mime: str
-    license: str  # short name, e.g. "CC BY-SA 4.0"
-    source_url: str  # the file's page on Commons
-    author: str | None = None
-    license_url: str | None = None
+    source: str = SOURCE
 
     @property
     def extension(self) -> str:
@@ -51,136 +47,51 @@ class Photo:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Photo:
+    def from_dict(cls, data: Mapping[str, Any]) -> Photo:
         known: dict[str, Any] = {f.name: data[f.name] for f in fields(cls) if f.name in data}
         return cls(**known)
 
 
-def free_licence(code: str | None) -> bool:
-    """Commons licence code (``License`` metadata) allowed for Soil Mate's photos."""
-    if not code:
-        return False
-    code = code.strip().lower()
-    if code.startswith(("cc0", "cc-zero", "pd")):
-        return True
-    if code.startswith("cc-by"):
-        return not any(part in code for part in ("-nc", "-nd"))
-    return False
-
-
-def plain_text(value: str | None) -> str | None:
-    """Commons metadata is HTML: tags removed, entities decoded, whitespace collapsed."""
-    if not value:
+def image_url(detail: Mapping[str, Any] | None) -> str | None:
+    """The photo named by an OpenPlantbook plant record (HTTPS only)."""
+    url = (detail or {}).get("image_url")
+    if not isinstance(url, str) or urlsplit(url).scheme != "https" or not urlsplit(url).netloc:
         return None
-    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", value)).split())
-    return text or None
+    return url
 
 
-async def _get(session: aiohttp.ClientSession, url: str, params: dict[str, str]) -> Any:
+async def find_photo(
+    client: OpenPlantbookClient,
+    scientific_name: str,
+    now: datetime,
+    detail: Mapping[str, Any] | None = None,
+) -> tuple[str, str] | None:
+    """The species' OpenPlantbook id and photo URL, or None when it has none.
+
+    ``detail`` is a plant record already cached for the species (species outside the library);
+    otherwise the species is searched by its scientific name.
+    """
     try:
-        async with session.get(url, params=params, headers=HEADERS, timeout=TIMEOUT) as resp:
-            resp.raise_for_status()
-            data = await resp.json()
-    except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+        if detail is None or image_url(detail) is None:
+            pid = best_pid(await client.search(scientific_name, now), scientific_name)
+            detail = await client.detail(pid, now) if pid else None
+    except OpenPlantbookError as err:
         raise PhotoError(str(err)) from err
-    if not isinstance(data, dict) or "error" in data:
-        raise PhotoError(f"unexpected answer from {url}")
-    return data
-
-
-async def _item(session: aiohttp.ClientSession, gbif_key: int) -> str | None:
-    """The Wikidata item with this GBIF taxon ID; None when there is none or several."""
-    data = await _get(
-        session,
-        WIKIDATA,
-        {
-            "action": "query",
-            "list": "search",
-            "srsearch": f"haswbstatement:P846={gbif_key}",
-            "srlimit": "5",
-            "srprop": "",
-            "format": "json",
-            "formatversion": "2",
-        },
-    )
-    hits = [str(hit["title"]) for hit in data.get("query", {}).get("search", [])]
-    return hits[0] if len(hits) == 1 else None
-
-
-async def _files(session: aiohttp.ClientSession, item: str) -> list[str]:
-    """The item's images (P18), preferred ones first, deprecated ones left out."""
-    data = await _get(
-        session,
-        WIKIDATA,
-        {
-            "action": "wbgetclaims",
-            "entity": item,
-            "property": "P18",
-            "format": "json",
-            "formatversion": "2",
-        },
-    )
-    claims = data.get("claims", {}).get("P18", [])
-    ranked = sorted(
-        (c for c in claims if c.get("rank") != "deprecated"),
-        key=lambda c: c.get("rank") != "preferred",
-    )
-    files = [c.get("mainsnak", {}).get("datavalue", {}).get("value") for c in ranked]
-    return [f for f in files if isinstance(f, str) and f]
-
-
-async def _photo(session: aiohttp.ClientSession, file: str) -> Photo | None:
-    data = await _get(
-        session,
-        COMMONS,
-        {
-            "action": "query",
-            "titles": f"File:{file}",
-            "prop": "imageinfo",
-            "iiprop": "url|extmetadata|mime",
-            "iiurlwidth": str(THUMB_WIDTH),
-            "iiextmetadatafilter": "LicenseShortName|License|LicenseUrl|Artist",
-            "format": "json",
-            "formatversion": "2",
-        },
-    )
-    pages = data.get("query", {}).get("pages", [])
-    info = (pages[0].get("imageinfo") or [{}])[0] if pages else {}
-    meta = {k: v.get("value") for k, v in (info.get("extmetadata") or {}).items()}
-    mime, thumb = info.get("mime"), info.get("thumburl")
-    if not free_licence(meta.get("License")) or mime not in MIMES or not thumb:
+    url = image_url(detail)
+    if detail is None or url is None:
         return None
-    return Photo(
-        file=file,
-        url=str(thumb),
-        mime=str(mime),
-        license=str(meta.get("LicenseShortName") or meta.get("License")),
-        source_url=str(info.get("descriptionurl") or ""),
-        author=plain_text(meta.get("Artist")),
-        license_url=meta.get("LicenseUrl") or None,
-    )
+    return str(detail.get("pid") or scientific_name), url
 
 
-async def find_photo(session: aiohttp.ClientSession, gbif_key: int) -> Photo | None:
-    """The species' free-licensed photo, or None when Wikidata has none."""
-    item = await _item(session, gbif_key)
-    if item is None:
-        return None
-    for file in (await _files(session, item))[:MAX_FILES]:
-        if (photo := await _photo(session, file)) is not None:
-            return photo
-    return None
-
-
-async def download(session: aiohttp.ClientSession, photo: Photo) -> bytes:
-    """The thumbnail's complete bytes (at most ``MAX_BYTES``).
+async def download(session: aiohttp.ClientSession, url: str) -> tuple[bytes, str]:
+    """The photo's complete bytes (at most ``MAX_BYTES``) and its type.
 
     The body is read to its end: ``StreamReader.read(n)`` returns only what has arrived so far,
     which cut every photo of v0.8.0 after its first network chunk (about 14 KB).
     """
     body = bytearray()
     try:
-        async with session.get(photo.url, headers=HEADERS, timeout=TIMEOUT) as resp:
+        async with session.get(url, headers=HEADERS, timeout=TIMEOUT) as resp:
             resp.raise_for_status()
             if resp.content_type not in MIMES:
                 raise PhotoError(f"not an image: {resp.content_type}")
@@ -193,7 +104,7 @@ async def download(session: aiohttp.ClientSession, photo: Photo) -> bytes:
         raise PhotoError(str(err)) from err
     if not complete_image(bytes(body), mime):
         raise PhotoError("image empty or incomplete")
-    return bytes(body)
+    return bytes(body), mime
 
 
 def complete_image(body: bytes, mime: str) -> bool:

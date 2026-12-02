@@ -19,7 +19,6 @@ import probatio as vol
 from homeassistant.components import websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
@@ -164,28 +163,14 @@ async def async_card_data(hass: HomeAssistant, language: str) -> dict[str, Any]:
         return {"error": "not_set_up", "texts": texts, "language": language}
     task_labels = manager.labels
     devices = _devices(hass, manager)
-    areas = ar.async_get(hass)
     today = dt_util.now().date()
-
-    def area_name(area_id: str | None) -> str | None:
-        area = areas.async_get_area(area_id) if area_id else None
-        return area.name if area else None
-
-    plants = []
-    for plant_id, coordinator in manager.coordinators.items():
-        snap = coordinator.data
-        if snap is None or snap.plant.archived:
-            continue
-        device = devices.get(plant_id)
-        area_id = device.area_id if device else None
-        plants.append(
-            _plant(
-                hass, manager, snap, ui=ui, device=device, area_id=area_id, area=area_name(area_id)
-            )
-        )
+    plants = [
+        _plant(hass, manager, coordinator.data, ui=ui, device=devices.get(plant_id))
+        for plant_id, coordinator in manager.coordinators.items()
+        if coordinator.data is not None and not coordinator.data.plant.archived
+    ]
     tasks = [
-        _task(manager, task_labels, task, devices=devices, area_name=area_name)
-        for task in manager.visible_tasks(today)
+        _task(manager, task_labels, task, devices=devices) for task in manager.visible_tasks(today)
     ]
     return {
         "language": language,
@@ -194,7 +179,7 @@ async def async_card_data(hass: HomeAssistant, language: str) -> dict[str, Any]:
         "today": today.isoformat(),
         "plants": plants,
         "tasks": tasks,
-        "upcoming": _upcoming(manager, task_labels, devices, area_name, today),
+        "upcoming": _upcoming(manager, task_labels, devices, today),
     }
 
 
@@ -215,8 +200,6 @@ def _plant(
     *,
     ui: dict[str, str],
     device: dr.DeviceEntry | None,
-    area_id: str | None,
-    area: str | None,
 ) -> dict[str, Any]:
     from .coordinator import PlantCoordinator  # noqa: PLC0415 (imports the package)
 
@@ -249,8 +232,6 @@ def _plant(
         "device_id": device.id if device else None,
         "name": plant.name,
         "species": profile.scientific_name,
-        "area_id": area_id,
-        "area": area,
         "status": status.value,
         "status_label": ui.get(
             f"component.{DOMAIN}.entity.sensor.status.state.{status.value}", status.value
@@ -275,9 +256,7 @@ def _plant(
         "bars": bars,
         "photo": {
             "url": photo.url,
-            "author": photo.photo.author,
-            "license": photo.photo.license,
-            "source": photo.photo.source_url,
+            "source": photo.photo.source,
         }
         if photo
         else None,
@@ -294,9 +273,7 @@ def _task(
     task: TaskCandidate,
     *,
     devices: dict[str, dr.DeviceEntry],
-    area_name: Any,
 ) -> dict[str, Any]:
-    area_id = _area(devices, task.plant_id)
     return {
         "key": task.key,
         "type": task.task_type.value,
@@ -306,26 +283,17 @@ def _task(
         "action": task_action(labels, manager, task),
         "target": task_target(manager, task),
         "why": task_why(labels, task, manager),
-        # Under the action: the plant's area, as a label (never inside a sentence, D-084).
-        "where": area_name(area_id),
         "description": task_advice(labels, task, manager),
         "plant_ids": [task.plant_id],
         "device_ids": [devices[task.plant_id].id] if task.plant_id in devices else [],
-        "area_ids": [area_id] if area_id else [],
         "buttons": task_buttons(labels, task),
     }
-
-
-def _area(devices: dict[str, dr.DeviceEntry], plant_id: str) -> str | None:
-    device = devices.get(plant_id)
-    return device.area_id if device else None
 
 
 def _upcoming(
     manager: SoilMateManager,
     labels: dict[str, str],
     devices: dict[str, dr.DeviceEntry],
-    area_name: Any,
     today: date,
 ) -> list[dict[str, Any]]:
     """Forecast waterings or checks and routines to come, within ``UPCOMING_DAYS``.
@@ -359,17 +327,14 @@ def _upcoming(
         for day, task in due:
             if day > horizon:
                 continue
-            area_id = _area(devices, plant_id)
             items.append(
                 {
                     "date": day.isoformat(),
                     "type": task.task_type.value,
                     "action": task_action(labels, manager, task),
                     "target": task_target(manager, task),
-                    "where": area_name(area_id),
                     "plant_ids": [plant_id],
                     "device_ids": [devices[plant_id].id] if plant_id in devices else [],
-                    "area_ids": [area_id] if area_id else [],
                 }
             )
     return sorted(items, key=lambda i: (i["date"], i["action"], i["target"]))

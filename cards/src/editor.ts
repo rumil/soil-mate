@@ -8,7 +8,6 @@ import type { CardData, Hass } from "./types";
 type Schema = Record<string, unknown>[];
 
 const FILTERS: Schema = [
-  { name: "area", selector: { area: { multiple: true } } },
   { name: "plants", selector: { device: { integration: "soil_mate", multiple: true } } },
 ];
 
@@ -24,11 +23,24 @@ const SCHEMAS: Record<string, (texts: Record<string, string>) => Schema> = {
     ...FILTERS,
     { name: "days", default: 7, selector: { number: { min: 1, max: 14, mode: "slider" } } },
   ],
-  "custom:soil-mate-plants-card": () => [
+  "custom:soil-mate-plants-card": (texts) => [
     { name: "title", selector: { text: {} } },
     ...FILTERS,
     { name: "columns", selector: { number: { min: 0, max: 6, mode: "box" } } },
     { name: "hide_photo", selector: { boolean: {} } },
+    {
+      name: "on_click",
+      default: "more_info",
+      selector: {
+        select: {
+          mode: "list",
+          options: [
+            { value: "expand", label: texts.on_click_expand ?? "Show the details below the tile" },
+            { value: "more_info", label: texts.on_click_more_info ?? "Open Home Assistant's dialog" },
+          ],
+        },
+      },
+    },
   ],
   "custom:soil-mate-plant-card": (texts) => [
     { name: "plant", required: true, selector: { device: { integration: "soil_mate" } } },

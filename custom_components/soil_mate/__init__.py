@@ -74,7 +74,8 @@ REMOVED_ROLES = frozenset({"battery"})
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """1.2: drop options and sensor roles of removed features (D-075); 1.3: the to-do list (D-081)."""
+    """1.2: drop options and sensor roles of removed features (D-075); 1.3: the to-do list (D-081);
+    1.4: the plant's area (D-091)."""
     if entry.version > 1:
         return False  # downgrade from a future version
     if entry.minor_version < 2:
@@ -97,6 +98,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             registry.async_remove(todo_id)
         hass.config_entries.async_update_entry(entry, minor_version=3)
         _LOGGER.debug("Migrated Soil Mate entry to 1.3")
+    if entry.minor_version < 4:
+        # The device keeps the area it has; the user changes it in Home Assistant (D-091).
+        for subentry in list(entry.subentries.values()):
+            if CONF_AREA_ID in subentry.data:
+                data = {k: v for k, v in subentry.data.items() if k != CONF_AREA_ID}
+                hass.config_entries.async_update_subentry(entry, subentry, data=data)
+        hass.config_entries.async_update_entry(entry, minor_version=4)
+        _LOGGER.debug("Migrated Soil Mate entry to 1.4")
     return True
 
 
@@ -112,9 +121,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
     await manager.photos.async_load()
     manager.async_sync_plants(dt_util.utcnow())
 
-    # Devices get their area before their entities exist, so entity IDs are generated the same
-    # way for every entity of a plant (HA builds them from area + device + entity name; D-044).
-    # They also exist before the first refresh, whose events carry the plants' device ids.
+    # Devices exist before their entities (one naming scheme for all of a plant's entities, D-044)
+    # and before the first refresh, whose events carry the plants' device ids.
     _async_sync_devices(hass, entry, manager)
     for plant_id in manager.plants():
         coordinator = PlantCoordinator(hass, manager, plant_id)
@@ -148,7 +156,7 @@ def _async_start_photos(
 
     @callback
     def fetch(*_: Any) -> None:
-        if manager.photo_keys():
+        if manager.photo_names():
             entry.async_create_background_task(
                 hass, manager.async_fetch_photos(), f"{DOMAIN} photos", eager_start=False
             )
@@ -197,7 +205,7 @@ def _async_schedule_summary(hass: HomeAssistant, entry: SoilMateConfigEntry) -> 
 def _async_sync_devices(
     hass: HomeAssistant, entry: SoilMateConfigEntry, manager: SoilMateManager
 ) -> None:
-    """Apply area and archive state to plant devices (decision D-009)."""
+    """Create plant devices and apply the archive state (D-009; the area is the user's, D-091)."""
     registry = dr.async_get(hass)
     for plant_id, plant in manager.plants().items():
         device = registry.async_get_device_by_identifier((DOMAIN, plant_id), entry.entry_id)
@@ -206,15 +214,11 @@ def _async_sync_devices(
             device = registry.async_get_or_create(
                 config_entry_id=entry.entry_id, config_subentry_id=plant_id, **info
             )
-        subentry = entry.subentries[plant_id]
         changes: dict[str, object] = {}
         if plant.archived and device.disabled_by is None:
             changes["disabled_by"] = dr.DeviceEntryDisabler.INTEGRATION
         elif not plant.archived and device.disabled_by is dr.DeviceEntryDisabler.INTEGRATION:
             changes["disabled_by"] = None
-        area_id = subentry.data.get(CONF_AREA_ID)
-        if area_id and device.area_id != area_id:
-            changes["area_id"] = area_id
         if changes:
             registry.async_update_device(device.id, **changes)  # type: ignore[arg-type]
 

@@ -1,16 +1,15 @@
-"""Species photos: Wikidata and Commons client (recorded answers) and the integration (D-076, D-077)."""
+"""Species photos: OpenPlantbook lookup, download and the integration's cache (D-077, D-089)."""
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
-import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import aiohttp
 import pytest
@@ -22,157 +21,123 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant.typing import ClientSessionGenerator
 
+from custom_components.soil_mate.knowledge.openplantbook import OpenPlantbookClient
 from custom_components.soil_mate.knowledge.photos import (
-    COMMONS,
-    WIKIDATA,
     Photo,
     PhotoError,
     complete_image,
     download,
     find_photo,
-    free_licence,
-    plain_text,
+    image_url,
 )
+from custom_components.soil_mate.store import KNOWLEDGE_VERSION
 
 from .conftest import plant_subentry
 
-FIXTURES = Path(__file__).parent.parent / "fixtures" / "photos"
-# GBIF key, Wikidata item, Commons file
-SPECIES = {
-    "ficus_lyrata": (5361899, "Q1498748", "Ficus lyrata (Árbol lira) (14394247887).jpg"),
-    "monstera_deliciosa": (2868241, "Q161077", "Monstera deliciosa2.jpg"),
-    "streptocarpus_ionanthus": (6710927, "Q50870323", "Potted African violet.jpg"),
+OPB = "https://open.plantbook.io/api/v1"
+CREDENTIALS = {"openplantbook_client_id": "id", "openplantbook_client_secret": "secret"}
+IMAGE = "https://opb-img.plantbook.io/ficus%20lyrata.jpg"
+# A plant record as OpenPlantbook gives it (only the fields used here; no author or licence).
+DETAIL = {
+    "pid": "ficus lyrata",
+    "display_pid": "Ficus lyrata",
+    "image_url": IMAGE,
+    "image_source": "",
+    "image_license": "",
 }
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 100 + b"\xff\xd9"
+NOW = datetime(2026, 12, 2, tzinfo=UTC)
 
 
-def fixture(name: str) -> Any:
-    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
-
-
-def search_params(gbif_key: int) -> dict[str, str]:
-    return {
-        "action": "query",
-        "list": "search",
-        "srsearch": f"haswbstatement:P846={gbif_key}",
-        "srlimit": "5",
-        "srprop": "",
-        "format": "json",
-        "formatversion": "2",
-    }
-
-
-def claims_params(item: str) -> dict[str, str]:
-    return {
-        "action": "wbgetclaims",
-        "entity": item,
-        "property": "P18",
-        "format": "json",
-        "formatversion": "2",
-    }
-
-
-def commons_params(file: str) -> dict[str, str]:
-    return {
-        "action": "query",
-        "titles": f"File:{file}",
-        "prop": "imageinfo",
-        "iiprop": "url|extmetadata|mime",
-        "iiurlwidth": "500",
-        "iiextmetadatafilter": "LicenseShortName|License|LicenseUrl|Artist",
-        "format": "json",
-        "formatversion": "2",
-    }
-
-
-def mock_species(
-    aioclient_mock: AiohttpClientMocker, species: str, commons: Any | None = None
+def mock_opb(
+    aioclient_mock: AiohttpClientMocker,
+    detail: dict[str, Any] | None = DETAIL,
+    image: bool = True,
 ) -> None:
-    """Recorded answers (trimmed, read 2026-12-02) for one species."""
-    key, item, file = SPECIES[species]
+    aioclient_mock.post(f"{OPB}/token/", json={"access_token": "t", "expires_in": 86400})
     aioclient_mock.get(
-        WIKIDATA, params=search_params(key), json=fixture(f"wikidata_search_{key}.json")
+        f"{OPB}/plant/search",
+        json={
+            "results": [
+                {"pid": "ficus lyrata 'bambino'"},
+                {"pid": "ficus lyrata", "display_pid": "Ficus lyrata"},
+            ]
+        },
     )
-    aioclient_mock.get(
-        WIKIDATA, params=claims_params(item), json=fixture(f"wikidata_claims_{item}.json")
-    )
-    aioclient_mock.get(
-        COMMONS,
-        params=commons_params(file),
-        json=commons if commons is not None else fixture(f"commons_{species}.json"),
-    )
+    aioclient_mock.get(f"{OPB}/plant/detail/ficus%20lyrata/", json=detail)
+    if image:
+        aioclient_mock.get(IMAGE, content=JPEG, headers={"content-type": "image/jpeg"})
 
 
-async def test_photo_with_author_and_licence(
+def client(hass: HomeAssistant) -> OpenPlantbookClient:
+    return OpenPlantbookClient(async_get_clientsession(hass), "id", "secret")
+
+
+async def test_photo_of_the_species_record(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    mock_species(aioclient_mock, "ficus_lyrata")
-    photo = await find_photo(async_get_clientsession(hass), 5361899)
-    assert photo is not None
-    assert photo.file == "Ficus lyrata (Árbol lira) (14394247887).jpg"
-    assert photo.license == "CC BY-SA 2.0" and photo.mime == "image/jpeg"
-    assert photo.author == "Alejandro Bayer Tamayo from Armenia, Colombia"
-    assert photo.license_url == "https://creativecommons.org/licenses/by-sa/2.0"
-    assert photo.source_url.startswith("https://commons.wikimedia.org/wiki/File:Ficus_lyrata")
-    assert "/500px-" in photo.url
-    assert Photo.from_dict(photo.as_dict()) == photo
-    # Only the GBIF key and the file name leave the house, with a descriptive User-Agent.
-    for _method, url, _data, headers in aioclient_mock.mock_calls:
-        assert headers["User-Agent"].startswith("SoilMate")
-        assert set(url.query) <= set(search_params(0)) | set(claims_params("")) | set(
-            commons_params("")
-        )
+    mock_opb(aioclient_mock)
+    assert await find_photo(client(hass), "Ficus lyrata", NOW) == ("ficus lyrata", IMAGE)
+    # The species-level record, found by its scientific name; nothing else is sent.
+    searched = [url for method, url, *_ in aioclient_mock.mock_calls if "search" in str(url)]
+    assert [dict(url.query) for url in searched] == [{"alias": "Ficus lyrata", "limit": "20"}]
+    photo = Photo("ficus lyrata", IMAGE, "image/jpeg")
+    assert photo.source == "OpenPlantbook" and Photo.from_dict(photo.as_dict()) == photo
 
 
-async def test_photo_without_author(
+async def test_cached_record_is_used_without_a_search(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    mock_species(aioclient_mock, "monstera_deliciosa")
-    photo = await find_photo(async_get_clientsession(hass), 2868241)
-    assert photo is not None and photo.author is None and photo.license == "CC BY-SA 3.0"
+    assert await find_photo(client(hass), "Ficus lyrata", NOW, DETAIL) == ("ficus lyrata", IMAGE)
+    assert aioclient_mock.call_count == 0
 
 
-async def test_non_free_licence_gives_no_photo(
+async def test_no_record_no_image_and_errors(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    answer = fixture("commons_streptocarpus_ionanthus.json")
-    meta = answer["query"]["pages"][0]["imageinfo"][0]["extmetadata"]
-    meta["License"]["value"] = "cc-by-nc-sa-4.0"
-    mock_species(aioclient_mock, "streptocarpus_ionanthus", commons=answer)
-    assert await find_photo(async_get_clientsession(hass), 6710927) is None
+    mock_opb(aioclient_mock, detail=DETAIL | {"image_url": ""}, image=False)
+    assert await find_photo(client(hass), "Ficus lyrata", NOW) is None
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{OPB}/token/", json={"access_token": "t", "expires_in": 86400})
+    aioclient_mock.get(f"{OPB}/plant/search", json={"results": []})
+    assert await find_photo(client(hass), "Nothing", NOW) is None
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{OPB}/token/", json={"access_token": "t", "expires_in": 86400})
+    aioclient_mock.get(f"{OPB}/plant/search", status=503)
+    with pytest.raises(PhotoError):
+        await find_photo(client(hass), "Ficus lyrata", NOW)
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{OPB}/token/", status=401)
+    with pytest.raises(PhotoError):
+        await find_photo(client(hass), "Ficus lyrata", NOW)
 
 
-async def test_no_item_and_errors(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
-    session = async_get_clientsession(hass)
-    aioclient_mock.get(WIKIDATA, params=search_params(1), json={"query": {"search": []}})
-    assert await find_photo(session, 1) is None
-    aioclient_mock.get(WIKIDATA, params=search_params(2), status=503)
-    with pytest.raises(PhotoError):
-        await find_photo(session, 2)
-    aioclient_mock.get(WIKIDATA, params=search_params(3), exc=aiohttp.ClientError())
-    with pytest.raises(PhotoError):
-        await find_photo(session, 3)
-    aioclient_mock.get(WIKIDATA, params=search_params(4), json={"error": {"code": "x"}})
-    with pytest.raises(PhotoError):
-        await find_photo(session, 4)
+def test_image_url_is_https_only() -> None:
+    assert image_url(DETAIL) == IMAGE
+    assert image_url({"image_url": "http://opb-img.plantbook.io/a.jpg"}) is None
+    assert image_url({"image_url": "https:///a.jpg"}) is None
+    assert image_url({"image_url": None}) is None and image_url(None) is None
 
 
 async def test_download_checks_type_and_size(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     session = async_get_clientsession(hass)
-    photo = Photo("a.jpg", "https://upload.example/a.jpg", "image/jpeg", "CC0", "https://c/a")
-    aioclient_mock.get(photo.url, content=JPEG, headers={"content-type": "image/jpeg"})
-    assert await download(session, photo) == JPEG
+    aioclient_mock.get(IMAGE, content=JPEG, headers={"content-type": "image/jpeg"})
+    assert await download(session, IMAGE) == (JPEG, "image/jpeg")
     aioclient_mock.clear_requests()
-    aioclient_mock.get(photo.url, content=b"<html>", headers={"content-type": "text/html"})
+    aioclient_mock.get(IMAGE, content=b"<html>", headers={"content-type": "text/html"})
     with pytest.raises(PhotoError):
-        await download(session, photo)
+        await download(session, IMAGE)
     aioclient_mock.clear_requests()
     big = b"0" * 2_000_001
-    aioclient_mock.get(photo.url, content=big, headers={"content-type": "image/jpeg"})
+    aioclient_mock.get(IMAGE, content=big, headers={"content-type": "image/jpeg"})
     with pytest.raises(PhotoError):
-        await download(session, photo)
+        await download(session, IMAGE)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(IMAGE, exc=aiohttp.ClientError())
+    with pytest.raises(PhotoError):
+        await download(session, IMAGE)
 
 
 class _Network:
@@ -208,15 +173,13 @@ class _Network:
 async def test_download_reads_the_whole_body_in_pieces(hass: HomeAssistant) -> None:
     """v0.8.0 kept only the first piece (13.6 KB of a 67.6 KB thumbnail)."""
     body = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 260 + b"\xff\xd9"
-    photo = Photo("a.jpg", "https://upload.example/a.jpg", "image/jpeg", "CC0", "https://c/a")
     network = _Network(body, piece=13_646)
-    assert await download(network, photo) == body  # type: ignore[arg-type]
+    assert await download(network, IMAGE) == (body, "image/jpeg")  # type: ignore[arg-type]
 
 
 async def test_download_rejects_a_cut_off_image(hass: HomeAssistant) -> None:
-    photo = Photo("a.jpg", "https://upload.example/a.jpg", "image/jpeg", "CC0", "https://c/a")
     with pytest.raises(PhotoError):
-        await download(_Network(JPEG[:-2], piece=10), photo)  # type: ignore[arg-type]
+        await download(_Network(JPEG[:-2], piece=10), IMAGE)  # type: ignore[arg-type]
 
 
 def test_complete_images() -> None:
@@ -228,47 +191,14 @@ def test_complete_images() -> None:
     assert not complete_image(b"", "image/jpeg") and not complete_image(JPEG, "image/gif")
 
 
-@pytest.mark.parametrize(
-    ("code", "free"),
-    [
-        ("cc0", True),
-        ("pd", True),
-        ("pd-old-70", True),
-        ("cc-by-4.0", True),
-        ("cc-by-sa-3.0-de", True),
-        ("CC-BY-SA-2.0", True),
-        ("cc-by-nc-4.0", False),
-        ("cc-by-nd-4.0", False),
-        ("cc-by-nc-sa-2.0", False),
-        ("gfdl", False),
-        ("", False),
-        (None, False),
-    ],
-)
-def test_free_licences(code: str | None, free: bool) -> None:
-    assert free_licence(code) is free
+# --- The integration: cache, static URL, status picture, toggles (D-077, D-089) ---
+
+FILE = f"opb-{hashlib.sha256(b'ficus lyrata').hexdigest()[:16]}.jpg"
+PHOTO_URL = f"/soil_mate/photos/{FILE}?v={hashlib.sha256(JPEG).hexdigest()[:10]}"
 
 
-def test_plain_text() -> None:
-    assert plain_text('<a href="x">Jane&nbsp;Doe</a>  (own work)') == "Jane Doe (own work)"
-    assert plain_text("") is None and plain_text("<br>") is None
-
-
-# --- The integration: cache, static URL, status picture, toggles (D-077) ---
-
-PHOTO_URL = f"/soil_mate/photos/5361899.jpg?v={hashlib.sha256(JPEG).hexdigest()[:10]}"
-
-
-def thumbnail(species: str) -> str:
-    answer = fixture(f"commons_{species}.json")
-    return str(answer["query"]["pages"][0]["imageinfo"][0]["thumburl"])
-
-
-def mock_ficus(aioclient_mock: AiohttpClientMocker) -> None:
-    mock_species(aioclient_mock, "ficus_lyrata")
-    aioclient_mock.get(
-        thumbnail("ficus_lyrata"), content=JPEG, headers={"content-type": "image/jpeg"}
-    )
+def _cache(tmp_path: Path) -> Path:
+    return tmp_path / ".cache" / "soil_mate" / "photos"
 
 
 async def _setup_ficus(
@@ -277,17 +207,17 @@ async def _setup_ficus(
     make_entry: Callable[..., MockConfigEntry],
     options: dict[str, Any] | None = None,
     extra: dict[str, Any] | None = None,
+    **plant: Any,
 ) -> MockConfigEntry:
     hass.config.config_dir = str(tmp_path)
     entry = make_entry(
         plant_subentry(
             "Fig",
-            species_id="ficus_lyrata",
-            scientific_name="Ficus lyrata",
+            **(plant or {"species_id": "ficus_lyrata", "scientific_name": "Ficus lyrata"}),
             subentry_id="p1",
             extra=extra,
         ),
-        options=options,
+        options=CREDENTIALS if options is None else options,
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -307,30 +237,33 @@ async def _get_status(hass: HomeAssistant) -> dict[str, Any]:
     return response["plants"][0]  # type: ignore[index]
 
 
+async def _tick(hass: HomeAssistant, freezer: FrozenDateTimeFactory, delta: timedelta) -> None:
+    freezer.tick(delta)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
 @pytest.mark.photo_requests
-async def test_status_shows_the_cached_species_photo(
+async def test_status_shows_the_cached_openplantbook_photo(
     hass: HomeAssistant,
     tmp_path: Path,
     make_entry: Callable[..., MockConfigEntry],
     aioclient_mock: AiohttpClientMocker,
     hass_client: ClientSessionGenerator,
 ) -> None:
-    mock_ficus(aioclient_mock)
+    mock_opb(aioclient_mock)
     entry = await _setup_ficus(hass, tmp_path, make_entry)
-    assert aioclient_mock.call_count == 4  # search, claims, file info, thumbnail
+    assert aioclient_mock.call_count == 4  # token, search, plant record, photo
 
     status = _status(hass)
     assert status.attributes["entity_picture"] == PHOTO_URL
-    assert status.attributes["photo_license"] == "CC BY-SA 2.0"
-    assert status.attributes["photo_author"] == "Alejandro Bayer Tamayo from Armenia, Colombia"
-    assert status.attributes["photo_source"].startswith("https://commons.wikimedia.org/wiki/")
-    assert (tmp_path / ".cache" / "soil_mate" / "photos" / "5361899.jpg").read_bytes() == JPEG
-    photo = (await _get_status(hass))["photo"]
-    assert photo["url"] == PHOTO_URL and photo["license"] == "CC BY-SA 2.0"
+    assert status.attributes["photo_source"] == "OpenPlantbook"
+    assert not {"photo_author", "photo_license"} & set(status.attributes)
+    assert (_cache(tmp_path) / FILE).read_bytes() == JPEG
+    assert (await _get_status(hass))["photo"] == {"url": PHOTO_URL, "source": "OpenPlantbook"}
 
     # Served from a static path (cached by the browser, no state writes for a token).
-    client = await hass_client()
-    resp = await client.get(PHOTO_URL)
+    resp = await (await hass_client()).get(PHOTO_URL)
     assert resp.status == 200 and await resp.read() == JPEG
 
     # The image entity exists on the device but is off by default (it rewrites its token often).
@@ -348,6 +281,34 @@ async def test_status_shows_the_cached_species_photo(
 
 
 @pytest.mark.photo_requests
+async def test_species_outside_the_library_uses_its_cached_record(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+    hass_storage: dict[str, Any],
+) -> None:
+    """The plant flow already stored the species' OpenPlantbook record: only the photo is
+    downloaded."""
+    aioclient_mock.get(IMAGE, content=JPEG, headers={"content-type": "image/jpeg"})
+    hass.config.config_dir = str(tmp_path)
+    entry = make_entry(
+        plant_subentry("Fig", species_id=None, scientific_name="Ficus lyrata", subentry_id="p1"),
+        options=CREDENTIALS,
+    )
+    hass_storage[f"soil_mate.{entry.entry_id}.knowledge"] = {
+        "version": KNOWLEDGE_VERSION,
+        "minor_version": 1,
+        "key": f"soil_mate.{entry.entry_id}.knowledge",
+        "data": {"items": {"ficus lyrata": {"fetched": NOW.isoformat(), "openplantbook": DETAIL}}},
+    }
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert [str(url) for _m, url, *_ in aioclient_mock.mock_calls] == [IMAGE]
+    assert _status(hass).attributes["entity_picture"] == PHOTO_URL
+
+
+@pytest.mark.photo_requests
 async def test_photo_causes_no_state_changes(
     hass: HomeAssistant,
     tmp_path: Path,
@@ -356,7 +317,7 @@ async def test_photo_causes_no_state_changes(
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Recorder budget (about 50 state changes per plant a day): a photo adds none."""
-    mock_ficus(aioclient_mock)
+    mock_opb(aioclient_mock)
     entry = await _setup_ficus(hass, tmp_path, make_entry)
     plant_entities = {
         e.entity_id
@@ -373,27 +334,25 @@ async def test_photo_causes_no_state_changes(
         ),
     )
     for _ in range(24):
-        freezer.tick(timedelta(minutes=5))
-        async_fire_time_changed(hass)
-        await hass.async_block_till_done(wait_background_tasks=True)
+        await _tick(hass, freezer, timedelta(minutes=5))
     assert changes == []
 
 
 @pytest.mark.photo_requests
 @pytest.mark.parametrize(
     ("options", "extra"),
-    [({"photos": False}, None), (None, {"photo": False})],
-    ids=["global_off", "plant_off"],
+    [({}, None), (CREDENTIALS | {"photos": False}, None), (CREDENTIALS, {"photo": False})],
+    ids=["no_openplantbook", "global_off", "plant_off"],
 )
-async def test_photos_can_be_turned_off(
+async def test_no_photos_without_openplantbook_or_when_off(
     hass: HomeAssistant,
     tmp_path: Path,
     make_entry: Callable[..., MockConfigEntry],
     aioclient_mock: AiohttpClientMocker,
-    options: dict[str, Any] | None,
+    options: dict[str, Any],
     extra: dict[str, Any] | None,
 ) -> None:
-    mock_ficus(aioclient_mock)
+    mock_opb(aioclient_mock)
     await _setup_ficus(hass, tmp_path, make_entry, options=options, extra=extra)
     assert aioclient_mock.call_count == 0
     assert "entity_picture" not in _status(hass).attributes
@@ -402,38 +361,57 @@ async def test_photos_can_be_turned_off(
 
 
 @pytest.mark.photo_requests
-async def test_lost_file_is_fetched_again(
+async def test_commons_photos_of_09_are_removed(
     hass: HomeAssistant,
     tmp_path: Path,
     make_entry: Callable[..., MockConfigEntry],
     aioclient_mock: AiohttpClientMocker,
 ) -> None:
-    mock_ficus(aioclient_mock)
+    """0.10 shows only OpenPlantbook photos; the Commons files and records go (also without
+    OpenPlantbook, where no photo is shown at all)."""
+    hass.config.config_dir = str(tmp_path)
+    _cache(tmp_path).mkdir(parents=True)
+    (_cache(tmp_path) / "5361899.jpg").write_bytes(JPEG)
+    entry = make_entry(
+        plant_subentry(
+            "Fig", species_id="ficus_lyrata", scientific_name="Ficus lyrata", subentry_id="p1"
+        ),
+    )
+    with patch(
+        "custom_components.soil_mate.store.KnowledgeCache.async_load",
+        autospec=True,
+        side_effect=lambda cache: setattr(
+            cache, "items", {"photo:5361899": {"photo": {"file": "x.jpg"}}, "ficus lyrata": {}}
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert list(_cache(tmp_path).iterdir()) == []
+    assert entry.runtime_data.manager.knowledge.items == {"ficus lyrata": {}}
+    assert "entity_picture" not in _status(hass).attributes
+    assert aioclient_mock.call_count == 0
+
+
+@pytest.mark.photo_requests
+async def test_lost_or_cut_off_file_is_fetched_again(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    mock_opb(aioclient_mock)
     entry = await _setup_ficus(hass, tmp_path, make_entry)
-    (tmp_path / ".cache" / "soil_mate" / "photos" / "5361899.jpg").unlink()
+    (_cache(tmp_path) / FILE).unlink()
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert aioclient_mock.call_count == 8
     assert _status(hass).attributes["entity_picture"] == PHOTO_URL
 
-
-@pytest.mark.photo_requests
-async def test_cut_off_file_from_080_is_fetched_again_under_a_new_url(
-    hass: HomeAssistant,
-    tmp_path: Path,
-    make_entry: Callable[..., MockConfigEntry],
-    aioclient_mock: AiohttpClientMocker,
-) -> None:
-    """v0.8.0 saved the first ~14 KB of each photo; browsers keep a photo URL for a month."""
-    mock_ficus(aioclient_mock)
-    entry = await _setup_ficus(hass, tmp_path, make_entry)
-    cached = tmp_path / ".cache" / "soil_mate" / "photos" / "5361899.jpg"
-    cached.write_bytes(JPEG[:40])  # what 0.8.0 left behind
+    (_cache(tmp_path) / FILE).write_bytes(JPEG[:40])
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert aioclient_mock.call_count == 8  # looked up and downloaded again
-    assert cached.read_bytes() == JPEG
-    assert _status(hass).attributes["entity_picture"] == PHOTO_URL
+    assert aioclient_mock.call_count == 12
+    assert (_cache(tmp_path) / FILE).read_bytes() == JPEG
     assert (await _get_status(hass))["photo"]["url"] == PHOTO_URL
 
 
@@ -445,31 +423,34 @@ async def test_failed_lookup_is_retried_later(
     aioclient_mock: AiohttpClientMocker,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    aioclient_mock.get(WIKIDATA, params=search_params(5361899), status=503)
+    aioclient_mock.post(f"{OPB}/token/", json={"access_token": "t", "expires_in": 86400})
+    aioclient_mock.get(f"{OPB}/plant/search", status=503)
     await _setup_ficus(hass, tmp_path, make_entry)
-    assert aioclient_mock.call_count == 1
+    assert aioclient_mock.call_count == 2
     assert "entity_picture" not in _status(hass).attributes
 
     aioclient_mock.clear_requests()
-    mock_ficus(aioclient_mock)
-    freezer.tick(timedelta(hours=6, minutes=1))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
+    mock_opb(aioclient_mock)
+    await _tick(hass, freezer, timedelta(hours=6, minutes=1))
     assert _status(hass).attributes["entity_picture"] == PHOTO_URL
 
 
 @pytest.mark.photo_requests
-async def test_species_without_photo_is_not_asked_again(
+async def test_species_without_photo_is_asked_again_after_a_month(
     hass: HomeAssistant,
     tmp_path: Path,
     make_entry: Callable[..., MockConfigEntry],
     aioclient_mock: AiohttpClientMocker,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    aioclient_mock.get(WIKIDATA, params=search_params(5361899), json={"query": {"search": []}})
+    mock_opb(aioclient_mock, detail=DETAIL | {"image_url": ""}, image=False)
     await _setup_ficus(hass, tmp_path, make_entry)
-    freezer.tick(timedelta(hours=7))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done(wait_background_tasks=True)
-    assert aioclient_mock.call_count == 1
+    assert aioclient_mock.call_count == 3  # token, search, plant record
+    await _tick(hass, freezer, timedelta(hours=7))
+    assert aioclient_mock.call_count == 3
     assert "entity_picture" not in _status(hass).attributes
+
+    aioclient_mock.clear_requests()
+    mock_opb(aioclient_mock)
+    await _tick(hass, freezer, timedelta(days=30))
+    assert _status(hass).attributes["entity_picture"] == PHOTO_URL

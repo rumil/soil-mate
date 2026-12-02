@@ -47,16 +47,8 @@ class PlantSensorDescription(SensorEntityDescription):
 
 
 def _photo_attrs(s: PlantSnapshot) -> dict[str, Any]:
-    """Attribution the photo's licence asks for (shown in the details, D-070)."""
-    if s.photo is None:
-        return {}
-    photo = s.photo.photo
-    return {
-        "photo_author": photo.author,
-        "photo_license": photo.license,
-        "photo_license_url": photo.license_url,
-        "photo_source": photo.source_url,
-    }
+    """Where the photo comes from (OpenPlantbook gives no author or licence, D-089)."""
+    return {} if s.photo is None else {"photo_source": s.photo.photo.source}
 
 
 def _event_attrs(event: CareEvent | None) -> dict[str, Any]:

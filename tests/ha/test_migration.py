@@ -45,7 +45,7 @@ async def test_entry_options_and_plant_sensors_are_migrated(
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert (entry.version, entry.minor_version) == (1, 3)
+    assert (entry.version, entry.minor_version) == (1, 4)
     assert entry.options == {"anomalies": ["wet_too_long"], "calendar_days": 10}
     assert entry.subentries["p1"].data["sensors"] == {"soil_moisture": probe.entities["moisture"]}
 

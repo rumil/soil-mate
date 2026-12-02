@@ -7,26 +7,23 @@ export function list(value: string | string[] | undefined | null): string[] {
   return Array.isArray(value) ? value.filter(Boolean) : [value];
 }
 
-/** Whether an item with these areas and devices passes the card's area and plant filters. */
-export function matches(config: FilterConfig, areaIds: (string | null)[], deviceIds: (string | null)[]): boolean {
-  const areas = list(config.area);
+/** Whether an item of these plants (devices) passes the card's plant filter (all when empty). */
+export function matches(config: FilterConfig, deviceIds: (string | null)[]): boolean {
   const plants = list(config.plants);
-  if (areas.length && !areaIds.some((a) => a !== null && areas.includes(a))) return false;
-  if (plants.length && !deviceIds.some((d) => d !== null && plants.includes(d))) return false;
-  return true;
+  return !plants.length || deviceIds.some((d) => d !== null && plants.includes(d));
 }
 
 export function filterPlants(data: CardData, config: FilterConfig): PlantData[] {
-  return (data.plants ?? []).filter((p) => matches(config, [p.area_id], [p.device_id]));
+  return (data.plants ?? []).filter((p) => matches(config, [p.device_id]));
 }
 
 export function filterTasks(data: CardData, config: FilterConfig): TaskData[] {
-  return (data.tasks ?? []).filter((t) => matches(config, t.area_ids, t.device_ids));
+  return (data.tasks ?? []).filter((t) => matches(config, t.device_ids));
 }
 
 export function filterUpcoming(data: CardData, config: FilterConfig, days: number): UpcomingData[] {
   const last = addDays(data.today ?? todayIso(), days);
-  return (data.upcoming ?? []).filter((u) => u.date <= last && matches(config, u.area_ids, u.device_ids));
+  return (data.upcoming ?? []).filter((u) => u.date <= last && matches(config, u.device_ids));
 }
 
 /** A translated card text with ``{placeholders}`` filled in; the key itself when missing. */
