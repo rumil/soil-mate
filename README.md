@@ -430,7 +430,8 @@ Automations that find a plant's entities by its device keep working.
 
 ## Species profiles
 
-The built-in library covers 40 common houseplants, searchable by Latin, English and Polish names.
+The built-in library covers 41 common houseplants, searchable by Latin, English and Polish names
+and by earlier scientific names.
 Profiles are qualitative and species-level (watering style, sensitivity to overwatering, air
 humidity and temperature, rest period, fertilizing, repotting, and a base drying time used for
 plants without a sensor). They are written in our own words

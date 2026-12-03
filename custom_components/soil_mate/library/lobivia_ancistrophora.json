@@ -1,0 +1,139 @@
+{
+  "format": 1,
+  "id": "lobivia_ancistrophora",
+  "scientific_name": "Lobivia ancistrophora",
+  "synonyms": ["Echinopsis ancistrophora", "Pseudolobivia ancistrophora"],
+  "rank": "species",
+  "gbif_key": 11107604,
+  "names": {
+    "en": [
+      "lobivia",
+      "cob cactus"
+    ],
+    "pl": [
+      "lobiwia",
+      "lobivia"
+    ]
+  },
+  "sources": {
+    "ncsu": {
+      "title": "NC State Extension Plant Toolbox: Echinopsis",
+      "url": "https://plants.ces.ncsu.edu/plants/echinopsis/",
+      "accessed": "2026-12-03"
+    },
+    "clemson": {
+      "title": "Clemson Cooperative Extension HGIC: Indoor Cacti",
+      "url": "https://hgic.clemson.edu/factsheet/indoor-cacti/",
+      "accessed": "2026-12-03"
+    }
+  },
+  "fields": {
+    "watering_style": {
+      "value": "mostly_dry",
+      "refs": [
+        "ncsu",
+        "clemson"
+      ],
+      "note": "NC State: drought tolerant, cactus mix for good drainage. Clemson: well-drained soil, let it dry between waterings; in winter let it get very dry."
+    },
+    "overwatering_sensitivity": {
+      "value": "high",
+      "refs": [
+        "ncsu",
+        "clemson"
+      ],
+      "note": "NC State: overwatering causes root rot. Clemson: waterlogged soil quickly rots the roots."
+    },
+    "air_humidity_min": {
+      "value": 20,
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: well adapted to the dry air of a home; 20 % only flags extremely dry air."
+    },
+    "temperature_min": {
+      "value": 7,
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: dormant cacti do best at 45-55 °F (7-13 °C) in winter; below 7 °C is flagged."
+    },
+    "temperature_max": {
+      "value": 32,
+      "refs": [
+        "clemson",
+        "ncsu"
+      ],
+      "note": "Clemson: 65-85 °F (18-29 °C) while growing; NC State lists heat tolerance. Assumption: warn only above 32 °C."
+    },
+    "dormancy_months": {
+      "value": [
+        10,
+        11,
+        12,
+        1,
+        2
+      ],
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: growing season March to September, dormant in winter; a cool, dry rest helps flowering."
+    },
+    "dormancy_reduce_watering": {
+      "value": true,
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: in winter water only enough to keep it from shriveling, usually a light watering every few weeks."
+    },
+    "dormancy_no_fertilizing": {
+      "value": true,
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: do not fertilize arid climate cacti in winter."
+    },
+    "fertilizing_months": {
+      "value": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: low-nitrogen fertilizer June through September."
+    },
+    "fertilizing_interval_days": {
+      "value": 30,
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: once a month in that period."
+    },
+    "repot_interval_months": {
+      "value": 36,
+      "refs": [
+        "clemson"
+      ],
+      "note": "Clemson: likes to be slightly pot-bound, repot only as needed, best in April. Assumption: about every three years."
+    },
+    "toxic_to_pets": {
+      "value": null,
+      "note": "Neither source says; left unknown. The spines can hurt pets."
+    },
+    "wet_leaves_ok": {
+      "value": true,
+      "refs": [
+        "ncsu"
+      ],
+      "note": "NC State: no hairs. A cactus has no leaves to wipe; rinsing dust off is fine if the pot drains."
+    },
+    "base_drying_days": {
+      "value": 21,
+      "note": "Estimate for a succulent in a pot of about 15 cm in a heated room (D-049); refined per pot by soil checks (D-047)."
+    }
+  },
+  "rationale": "Small globular cactus from the Andes; dry intervals, full sun, cool and dry winter rest for flowering."
+}

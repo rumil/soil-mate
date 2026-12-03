@@ -51,6 +51,8 @@ def test_library_contains_required_species_with_sources(library: Library) -> Non
         ("Sansevieria trifasciata", "dracaena_trifasciata"),
         ("Calathea makoyana", "goeppertia_makoyana"),
         ("Saintpaulia", "streptocarpus_ionanthus"),
+        ("lobiwia", "lobivia_ancistrophora"),
+        ("Echinopsis ancistrophora", "lobivia_ancistrophora"),
         ("snake plant", "dracaena_trifasciata"),
         ("Chinese money", "pilea_peperomioides"),
         ("dracena", "dracaena_fragrans"),
