@@ -509,7 +509,7 @@ async def test_species_without_photo_is_asked_again_by_its_synonyms(
     aioclient_mock: AiohttpClientMocker,
     hass_storage: dict[str, Any],
 ) -> None:
-    """A snake plant found without a photo before 0.16 (searched by its current name only) is
+    """A snake plant found without a photo by 0.15.0 (searched by its current name only) is
     looked up again at once by its earlier name; then it is not asked again."""
     mock_snake_plant(aioclient_mock)
     hass.config.config_dir = str(tmp_path)
