@@ -11,6 +11,11 @@ A need sets the status only while its task is open (D-092): once the task is che
 occurrence, the status falls back to the next need with an open task, else to the soil's state
 without a task (``base``: "water soon" or "ok"); the need stays in the reasons. "Needs attention"
 means the plant has an open task. See ``resolve``.
+
+A "still moist" answer to a soil task of a pot with a sensor (D-098) holds the soil tasks of the
+running cycle: none until the reading has dropped ``RECHECK_DROP`` below the answer and
+``RECHECK_AFTER`` has passed, or ``RECHECK_LATEST`` has passed (below the safety floor:
+``RECHECK_AFTER`` alone). Then the task comes back as a new occurrence. A watering ends the hold.
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ from .anomalies import Anomaly, AnomalySeverity, AnomalyType
 from .events import CareEvent
 from .forecast import Confidence, Forecast
 from .limits import FALLBACK_CHECK_SOIL, SAFETY_FLOOR
-from .manual import CONFIDENT_CYCLES, NextCheck
+from .manual import CONFIDENT_CYCLES, Check, CheckAnswer, NextCheck
 from .profile import CareProfile
 from .tasks import Severity, TaskCandidate, TaskState, TaskStatus, TaskType, task_key
 
@@ -75,6 +80,12 @@ AFTER_WATERING_GRACE: Final = timedelta(hours=24)
 # Right after a watering the sensor may not have reported the rise yet, and its first readings
 # jump (23 -> 5 -> 11 -> 29 % within minutes): no soil task for this long (D-092).
 WATERING_SETTLE: Final = timedelta(hours=1)
+# After "still moist" (D-098): ask again once the soil dried this much further, not before a day,
+# and at the latest after three days whatever the reading (the probe may sit apart from the
+# roots). Below the safety floor a day is enough.
+RECHECK_DROP: Final = 3.0
+RECHECK_AFTER: Final = timedelta(hours=24)
+RECHECK_LATEST: Final = timedelta(hours=72)
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +108,7 @@ class PlantInputs:
     learned_threshold: float | None = None  # set once the pot is calibrated
     forecast: Forecast | None = None
     cycle_start: datetime | None = None  # start of the running drying cycle
+    last_check: Check | None = None  # the latest answer to a soil task (D-098)
     # Home Assistant's time zone: task due dates are local days (passed in, never read).
     local_tz: tzinfo = UTC
 
@@ -156,7 +168,7 @@ def check_soil_level(inputs: PlantInputs) -> float:
     return threshold(inputs)[0]
 
 
-def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one branch per status)
+def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911 (one branch per status)
     """Status, reasons and task candidates for one plant."""
     learning = _learning(inputs)
     if inputs.archived:
@@ -241,12 +253,7 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
     confirmed = below_floor_since is not None and inputs.now - below_floor_since >= FLOOR_CONFIRM
 
     spells = (dry_since, below_floor_since)
-    # One occurrence per drying cycle once calibrated, per dry spell while learning: a task
-    # checked off stays hidden until the soil was wet again.
-    if inputs.calibrated and inputs.cycle_start is not None:
-        occurrence = "cycle-" + inputs.cycle_start.isoformat(timespec="minutes")
-    else:
-        occurrence = (dry_since or inputs.now).isoformat(timespec="minutes")
+    occurrence = _occurrence(inputs, dry_since, moisture, floor_dry=confirmed)
 
     since_watering = inputs.now - inputs.cycle_start if inputs.cycle_start is not None else None
     settling = since_watering is not None and timedelta(0) <= since_watering < WATERING_SETTLE
@@ -265,6 +272,8 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
 
     def soil_need(task_type: TaskType, severity: Severity, reason: str) -> PlantResult:
         """Water or check task with the numbers its text shows (reading, level, floor)."""
+        if not occurrence:  # held by a "still moist" answer: the need stays in the reasons
+            return result(quiet, (reason,), (), *spells)
         # The need began with the dry spell, but not before the running cycle: a weak watering
         # may leave the old spell open, and its task must not be dated before the watering.
         started = dry_since
@@ -290,6 +299,66 @@ def evaluate(inputs: PlantInputs) -> PlantResult:  # noqa: PLR0911, PLR0912 (one
     if forecast_soon:
         return result(PlantStatus.WATER_SOON, ("forecast",), (), *spells)
     return result(PlantStatus.OK, (), (), *spells)
+
+
+# Soil tasks answered after a finger check (D-047, D-098): a check takes "dry, watered" or "still
+# moist", a watering task also "still moist" (no watering is recorded then).
+CHECK_REASONS: Final = ("estimated_check", "below_fallback_level", "low_after_watering")
+WATER_REASONS: Final = ("below_threshold", "below_safety_floor")
+
+
+def soil_answers(task: TaskCandidate) -> tuple[str, ...]:
+    """The answers (``dry``, ``moist``) a task takes besides its own "done"."""
+    first = task.reasons[0] if task.reasons else None
+    if task.task_type is TaskType.CHECK_SOIL and first in CHECK_REASONS:
+        return ("dry", "moist")
+    if task.task_type is TaskType.WATER and first in WATER_REASONS:
+        return ("moist",)
+    return ()
+
+
+def _occurrence(
+    inputs: PlantInputs, dry_since: datetime | None, moisture: float, *, floor_dry: bool
+) -> str:
+    """The soil task's occurrence, or "" while a "still moist" answer holds it (D-098).
+
+    One occurrence per drying cycle once calibrated, per dry spell while learning: a task checked
+    off stays hidden until the soil was wet again. A hold that ended starts a new occurrence.
+    """
+    if inputs.calibrated and inputs.cycle_start is not None:
+        occurrence = "cycle-" + inputs.cycle_start.isoformat(timespec="minutes")
+    else:
+        occurrence = (dry_since or inputs.now).isoformat(timespec="minutes")
+    moist = _moist_answer(inputs)
+    if moist is None:
+        return occurrence
+    if _held(moist, inputs.now, moisture, floor_dry=floor_dry):
+        return ""
+    return f"{occurrence}-moist-{moist.at.isoformat(timespec='minutes')}"
+
+
+def _moist_answer(inputs: PlantInputs) -> Check | None:
+    """The "still moist" answer that holds this cycle's soil tasks, if any: the latest answer,
+    given after the last watering (a watering, recorded or detected, starts a new cycle)."""
+    check = inputs.last_check
+    if check is None or check.answer is not CheckAnswer.MOIST:
+        return None
+    starts = [inputs.cycle_start, inputs.last_watering.at if inputs.last_watering else None]
+    if any(start is not None and check.at < start for start in starts):
+        return None
+    return check
+
+
+def _held(check: Check, now: datetime, moisture: float, *, floor_dry: bool) -> bool:
+    """True while a "still moist" answer keeps the soil task away (D-098)."""
+    waited = now - check.at
+    if waited >= RECHECK_LATEST:
+        return False
+    if waited < RECHECK_AFTER:
+        return True
+    if floor_dry or check.moisture is None:
+        return False
+    return moisture > check.moisture - RECHECK_DROP
 
 
 def _learning(inputs: PlantInputs) -> LearningStage:

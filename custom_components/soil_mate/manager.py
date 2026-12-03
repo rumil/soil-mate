@@ -65,7 +65,7 @@ from .core.anomalies import Anomaly
 from .core.fertilizer import WITH_FERTILIZER
 from .core.manual import Check, CheckAnswer, Pot
 from .core.profile import CareProfile
-from .core.status import room_states_per_plant
+from .core.status import room_states_per_plant, soil_answers
 from .knowledge.library import Library
 from .knowledge.openplantbook import OpenPlantbookClient
 from .knowledge.resolver import plant_profile
@@ -508,13 +508,17 @@ class SoilMateManager:
         source: ev.EventSource,
         user_id: str | None = None,
     ) -> None:
-        """An answer to "check the soil" (plants without a sensor, D-047).
+        """An answer to a soil check: "check the soil" without a sensor (D-047), or a soil task
+        of a pot with a sensor (D-098), stored with the reading at that moment.
 
         "Dry" means the soil was dry and the plant was watered: it also records the watering.
         """
         now = dt_util.utcnow()
         record = self.store.plant(plant_id)
-        record.checks = [*record.checks, Check(now, answer)][-200:]
+        coordinator = self.coordinators.get(plant_id)
+        snapshot = coordinator.data if coordinator is not None else None
+        moisture = snapshot.moisture if snapshot is not None else None
+        record.checks = [*record.checks, Check(now, answer, moisture)][-200:]
         self.store.async_schedule_save()
         if answer is CheckAnswer.DRY:
             self.async_record_event(
@@ -616,7 +620,12 @@ class SoilMateManager:
             self.async_record_event(
                 candidate.plant_id, ev.EventType.FERTILIZING, source=source, user_id=user_id
             )
-        elif action in ("dry", "moist") and "estimated_check" in candidate.reasons:
+        elif action in ("dry", "moist") and action in soil_answers(candidate):
+            if "estimated_check" not in candidate.reasons:
+                # A pot with a sensor: the answer closes this occurrence, so the task does not
+                # come back before the sensor shows the watering (D-098, D-092).
+                record = self.store.plant(candidate.plant_id)
+                record.tasks = tk.complete(record.tasks, key, dt_util.utcnow(), user_id)
             answer = CheckAnswer.DRY if action == "dry" else CheckAnswer.MOIST
             self.async_record_check(candidate.plant_id, answer, source=source, user_id=user_id)
         else:

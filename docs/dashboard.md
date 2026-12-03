@@ -63,7 +63,7 @@ sort:
 ## Tasks on another dashboard (Bubble Card)
 
 A plant's *Needs attention* entity is on exactly while it has an open task, and its attributes
-hold the tasks and their button labels (`task_1_action`, `task_1_button_1`, `task_1_button_2`,
+hold the tasks and their button labels (`task_1_action`, `task_1_button_1` to `task_1_button_3`,
 ...). The action `soil_mate.press_task_button` presses a button and records who pressed it. So a
 "Now" section needs one auto-entities rule and fixed button settings, with no templates:
 

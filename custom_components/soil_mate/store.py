@@ -20,8 +20,8 @@ from .core.manual import Check, CheckAnswer
 from .core.tasks import TaskState
 
 STORAGE_VERSION: Final = 1
-STORAGE_MINOR: Final = 4  # 1.2: air_acknowledged (D-060); 1.3: removed features (D-075)
-# 1.4: to-do list and snoozing removed (D-081)
+STORAGE_MINOR: Final = 5  # 1.2: air_acknowledged (D-060); 1.3: removed features (D-075)
+# 1.4: to-do list and snoozing removed (D-081); 1.5: optional ``moisture`` of a check (D-098)
 KNOWLEDGE_VERSION: Final = 1
 
 
@@ -33,7 +33,8 @@ class _VersionedStore(Store[dict[str, Any]]):
     async def _async_migrate_func(
         self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
     ) -> dict[str, Any]:
-        # 1.1 -> 1.2 only adds the optional ``air_acknowledged`` (empty when missing).
+        # 1.1 -> 1.2 only adds the optional ``air_acknowledged`` (empty when missing); 1.4 -> 1.5
+        # only the optional ``moisture`` of a check.
         data = old_data
         if old_minor_version < 3 and "plants" in data:
             data = _drop_removed_features(data)
@@ -124,7 +125,11 @@ class SoilMateStore:
                 rejected=list(rec.get("rejected", [])),
                 added=_dt(rec.get("added")),
                 checks=[
-                    Check(datetime.fromisoformat(c["at"]), CheckAnswer(c["answer"]))
+                    Check(
+                        datetime.fromisoformat(c["at"]),
+                        CheckAnswer(c["answer"]),
+                        c.get("moisture"),
+                    )
                     for c in rec.get("checks", [])
                 ],
                 announced=dict(rec.get("announced") or {}),
@@ -162,7 +167,9 @@ class SoilMateStore:
                     "air_since": {k: v.isoformat() for k, v in rec.air_since.items()},
                     "air_acknowledged": {k: v.isoformat() for k, v in rec.air_acknowledged.items()},
                     "checks": [
-                        {"at": c.at.isoformat(), "answer": c.answer.value} for c in rec.checks
+                        {"at": c.at.isoformat(), "answer": c.answer.value}
+                        | ({} if c.moisture is None else {"moisture": c.moisture})
+                        for c in rec.checks
                     ],
                     "announced": rec.announced,
                 }

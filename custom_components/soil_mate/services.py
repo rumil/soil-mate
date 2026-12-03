@@ -64,7 +64,7 @@ PRESS_SCHEMA = probatio.All(
                 probatio.Coerce(int), probatio.Range(min=1, max=20)
             ),
             probatio.Optional(ATTR_BUTTON, default=1): probatio.All(
-                probatio.Coerce(int), probatio.Range(min=1, max=2)
+                probatio.Coerce(int), probatio.Range(min=1, max=3)
             ),
             probatio.Optional(ATTR_TASK_KEY): cv.string,
             probatio.Optional(ATTR_TASK_TYPE): cv.string,

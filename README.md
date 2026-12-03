@@ -98,9 +98,9 @@ a pot needs it.
 
 | Status | When | Task |
 |---|---|---|
-| Check the soil | Learning: reading below the cautious level. Calibrated: watered less than a day ago but still low | Check the soil with a finger |
+| Check the soil | Learning: reading below the cautious level. Calibrated: watered less than a day ago but still low | Check the soil with a finger: *Dry, watered* or *Still moist, not watering* |
 | Water soon | Calibrated: forecast reaches the threshold within 24 h | none yet (calendar shows it) |
-| Water now | Calibrated: reading below the threshold; any time: below the safety floor for an hour | Water |
+| Water now | Calibrated: reading below the threshold; any time: below the safety floor for an hour | Water: *Watered* or *Still moist, not watering* |
 | No data | The soil sensor has no value and nothing is known yet | none |
 | Air too dry, Too cold, Too hot | An air problem whose task is not checked off yet (see [Routine care and air](#routine-care-and-air)) | the air task |
 
@@ -112,8 +112,15 @@ A need sets the status only while its task is open. Once you check the task off,
 without a task: *Water soon* for a calibrated pot that is below its threshold or will be within a
 day, otherwise *OK*. The same need comes back only as a new task: for example, after you check
 the soil a few hours after watering, the plant shows *Water soon*; if the reading is still below
-the threshold a day after the watering, it shows *Water now* with a new task. While learning,
-a checked soil stays *OK* until the soil was wet again and dries out.
+the threshold a day after the watering, it shows *Water now* with a new task.
+
+**Still moist.** Every soil task of a pot with a sensor (check the soil, water, water now) has a
+*Still moist, not watering* button for when your finger says the soil is not dry yet. No watering is
+recorded and the task goes away. It comes back once the reading has dropped another 3 percentage
+points and at least a day has passed, or after three days whatever the reading (the probe may sit
+apart from the roots); below the safety floor, after a day. A watering ends the wait. *Dry, watered*
+on a soil check records the watering, so you do not need to press anything else. Each answer is
+stored with the sensor's reading at that moment; thresholds do not use the answers yet.
 
 *Needs attention* is on exactly while the plant has an open task (any task: watering, air,
 rotating...). *Water soon* alone has no task, so it does not need attention. In the first hour
@@ -288,8 +295,8 @@ appear in the card picker as *Soil Mate: …*; each has a settings form. Put the
 | `custom:soil-mate-plant-card` | One plant: photo, species, status, bars for soil moisture, air (with the species' range) and fertilizer in soil, last care, its tasks | plant (required: the plant's device, or any entity of the plant), full or compact, bars, facts, tasks, photo, species |
 
 Each task shows a short action, the plant, one short reason and buttons named by what
-they record: *Watered*, *Fertilized*, *Checked*, or *Dry, watered* / *Still moist* for a plant
-without a sensor. The full explanation is behind the *Details* button. Nothing is hidden behind
+they record: *Watered*, *Fertilized*, *Done*; a soil check takes *Dry, watered* / *Still moist, not
+watering*, and a watering also *Still moist, not watering*. The full explanation is behind the *Details* button. Nothing is hidden behind
 gestures. The same buttons appear on notifications and are understood by Assist.
 
 Clicking a plant on the plants card does what its *Click on a plant* setting says:
@@ -314,7 +321,7 @@ attributes list those tasks in the task language, with the same buttons as the c
 - `task_count`, and `tasks`: a list of `key`, `type`, `action`, `why` and `buttons` (`action`,
   `label`).
 - For cards that cannot read a list or use templates (Bubble Card, auto-entities): `task_1_action`,
-  `task_1_why`, `task_1_button_1` and `task_1_button_2`, and the same for tasks 2 and 3 (empty when
+  `task_1_why`, `task_1_button_1` to `task_1_button_3`, and the same for tasks 2 and 3 (empty when
   there is none).
 
 The action `soil_mate.press_task_button` presses such a button and records the person who pressed
@@ -322,12 +329,12 @@ it, like a card does. Its fields are:
 
 - `plant`: the plant's device or any of its entities;
 - `task`: 1 = the most urgent, as in the attributes;
-- `button`: 1 or 2;
+- `button`: 1, 2 or 3;
 - optional `task_type`: refuse if the task has meanwhile become another kind;
 - `task_key`: instead of plant and task.
 
 It works for users without admin rights. For example, the first button of the first task gives
-*Watered with fertilizer* for a *Water with fertilizer* task, *Checked* for a soil check and *Done*
+*Watered with fertilizer* for a *Water with fertilizer* task, *Dry, watered* for a soil check and *Done*
 for dry air. The device's *Mark watered* button always records a plain watering.
 
 ## Tasks
@@ -339,7 +346,7 @@ than the one HA runs in. Soil Mate does not use Home Assistant's areas: texts an
 plant only (area names are written in one language, which need not be the language of task texts).
 A plant's device has whatever area you give it in Home Assistant.
 
-- A task's button (*Watered*, *Checked*, ...) completes that occurrence. Watering, fertilizing and
+- A task's button (*Watered*, *Dry, watered*, ...) completes that occurrence. Watering, fertilizing and
   similar tasks also record the care event, with the person who tapped. A task never comes back for
   the same occurrence, also after a restart.
 - A needed task stays until it is done or no longer needed: there is no snoozing.
@@ -384,7 +391,7 @@ them; copy and change them as you like:
 | [Plant actions](blueprints/automation/soil_mate/plant_actions.yaml) | *Needs attention* entity, `soil_mate_event_recorded` event | your own actions when a plant starts or stops needing attention, or when care is recorded |
 
 The buttons on a push are named by their effect like on the cards: *Watered*, *Fertilized*,
-*Checked* and so on, *Dry, watered* / *Still moist* for plants without a sensor. Texts and labels
+*Dry, watered* / *Still moist, not watering* and so on. Texts and labels
 follow the language of task texts. Soil Mate handles the buttons itself, so the care is recorded
 with the person who tapped.
 

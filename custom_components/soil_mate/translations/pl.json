@@ -405,15 +405,13 @@
         "air_too_dry": "Wilgotność powietrza od tygodnia ok. {value}%, ten gatunek potrzebuje co najmniej {limit}%. Pomoże nawilżacz albo zgrupowanie roślin; zraszanie działa tylko na krótko.",
         "too_cold": "W ostatniej dobie temperatura spadła do {value} °C, ten gatunek potrzebuje co najmniej {limit} °C. Sprawdź, czy nie ciągnie od okna lub drzwi.",
         "too_hot": "W ostatniej dobie temperatura wzrosła do {value} °C, ten gatunek znosi do {limit} °C. Sprawdź, czy obok nie ma kaloryfera lub ostrego słońca.",
-        "estimated_check_keep_moist": "Szacunek z gatunku i doniczki. Podlej, gdy wierzch zaczyna przesychać. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
-        "estimated_check_top_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: wierzchnie 2-3 cm suche w dotyku. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
-        "estimated_check_mostly_dry": "Szacunek z gatunku i doniczki. Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Potem naciśnij „Ziemia sucha, podlane” albo „Ziemia jeszcze wilgotna”.",
+        "estimated_check": "Szacunek z gatunku i doniczki.",
         "wet_too_long": "Ziemia prawie nie przeschła od {days} dni (limit dla tego gatunku: {limit}). Sprawdź, czy w osłonce lub podstawce nie stoi woda i czy otwór odpływowy nie jest zatkany.",
         "weak_watering": "Ostatnie podlanie podniosło odczyt o {rise} pkt, zwykle o {usual}: za mało wody albo spłynęła bokiem przesuszonej bryły.",
         "below_safety_floor": "Wilgotność ziemi {moisture}%, poniżej minimum bezpieczeństwa {floor}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
         "below_threshold_learned": "Wilgotność ziemi {moisture}%, poniżej progu podlewania tej doniczki {threshold}% (nauczonego z jej historii); sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
         "below_threshold_manual": "Wilgotność ziemi {moisture}%, poniżej ustawionego przez Ciebie progu podlewania {threshold}%; sucho od {since}. Podlej obficie, aż woda wypłynie otworem odpływowym, a po 15 minutach wylej nadmiar z podstawki.",
-        "below_fallback_level": "Wilgotność ziemi {moisture}%, poniżej ostrożnego poziomu {threshold}% od {since}. Soil Mate wciąż uczy się tej doniczki, więc prosi o sprawdzenie, a nie o podlanie: podlej, jeśli ziemia jest sucha dla tej rośliny.",
+        "below_fallback_level": "Wilgotność ziemi {moisture}%, poniżej ostrożnego poziomu {threshold}% od {since}. Soil Mate wciąż uczy się tej doniczki, więc prosi o sprawdzenie, a nie o podlanie.",
         "low_after_watering": "Podlana mniej niż dobę temu, a czujnik wciąż pokazuje {moisture}% (próg podlewania {threshold}%). Sprawdź, czy woda wsiąkła przy czujniku, czy spłynęła po ściance doniczki.",
         "air_too_dry_no_humidifier": "Wilgotność powietrza od tygodnia ok. {value}%; ten gatunek potrzebuje co najmniej {limit}%. Bez nawilżacza: odsuń roślinę od kaloryfera i postaw blisko innych roślin; tacka z mokrym keramzytem pod doniczką (doniczka nad wodą) trochę pomaga. Zraszanie nie pomaga: działa kilka minut.",
         "spider_mites": "Suche powietrze sprzyja przędziorkom. Obejrzyj spód liści: szukaj delikatnej pajęczynki i drobnych jasnych plamek. Jeśli je znajdziesz, opłucz roślinę pod prysznicem i odstaw ją od innych.",
@@ -422,6 +420,14 @@
         "with_fertilizer": "Nawóz rozpuść w wodzie do podlewania, w dawce z etykiety.",
         "fertilize_liquid": "Rozpuść w wodzie w dawce z etykiety i podlej nim wilgotną ziemię, nigdy przesuszoną: najlepiej przy najbliższym podlewaniu.",
         "fertilize_long_acting": "Wciśnij nowe pałeczki w wilgotną ziemię przy brzegu doniczki, z dala od łodygi (ile sztuk: według etykiety i wielkości doniczki), potem podlej. Działają ok. {interval} dni."
+      }
+    },
+    "task_answer": {
+      "options": {
+        "check_keep_moist": "Sucha znaczy: wierzch zaczyna przesychać. Jeśli tak, podlej i naciśnij „{dry}”. Jeśli ziemia jest jeszcze wilgotna, nie podlewaj i naciśnij „{moist}”: Soil Mate zapyta znowu, gdy ziemia bardziej przeschnie.",
+        "check_top_dry": "Sucha znaczy: wierzchnie 2-3 cm suche w dotyku. Jeśli tak, podlej i naciśnij „{dry}”. Jeśli ziemia jest jeszcze wilgotna, nie podlewaj i naciśnij „{moist}”: Soil Mate zapyta znowu, gdy ziemia bardziej przeschnie.",
+        "check_mostly_dry": "Sucha znaczy: prawie cała bryła sucha; sprawdź głęboko drewnianym patyczkiem albo po ciężarze doniczki. Jeśli tak, podlej i naciśnij „{dry}”. Jeśli ziemia jest jeszcze wilgotna, nie podlewaj i naciśnij „{moist}”: Soil Mate zapyta znowu, gdy ziemia bardziej przeschnie.",
+        "water": "Jeśli ziemia w dotyku jest jeszcze wilgotna, nie podlewaj i naciśnij „{moist}”: Soil Mate zapyta znowu, gdy ziemia bardziej przeschnie."
       }
     },
     "pot_material": {
@@ -469,7 +475,7 @@
       "options": {
         "done": "Zrobione",
         "dry": "Sucha, podlana",
-        "moist": "Wciąż wilgotna",
+        "moist": "Wilgotna, nie podlewam",
         "watered": "Podlane",
         "fertilized": "Nawóz podany",
         "misted": "Zroszone",
@@ -647,7 +653,7 @@
     },
     "record_check": {
       "name": "Zapisz sprawdzenie ziemi",
-      "description": "Odpowiedź na „sprawdź ziemię” dla rośliny bez czujnika: sucha (i podlana) albo jeszcze wilgotna. Każda odpowiedź poprawia termin następnego sprawdzenia.",
+      "description": "Odpowiedź po sprawdzeniu ziemi palcem: sucha (i podlana) albo jeszcze wilgotna (bez podlania). Bez czujnika każda odpowiedź poprawia termin następnego sprawdzenia; z czujnikiem „wilgotna” wstrzymuje zadanie, aż ziemia bardziej przeschnie.",
       "fields": {
         "plant": {
           "name": "Roślina",
@@ -687,7 +693,7 @@
         },
         "button": {
           "name": "Przycisk",
-          "description": "1 = pierwszy przycisk (task_N_button_1), 2 = drugi."
+          "description": "1 = pierwszy przycisk (task_N_button_1), 2 = drugi, 3 = trzeci."
         },
         "task_key": {
           "name": "Klucz zadania",

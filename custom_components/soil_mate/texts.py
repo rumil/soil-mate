@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .core.fertilizer import WITH_FERTILIZER
 from .core.routines import FertilizingMode
+from .core.status import soil_answers
 from .core.tasks import TaskCandidate, TaskType
 
 if TYPE_CHECKING:
@@ -73,12 +74,19 @@ def task_summary(labels: dict[str, str], manager: SoilMateManager, task: TaskCan
 
 
 def task_buttons(labels: dict[str, str], task: TaskCandidate) -> list[dict[str, Any]]:
-    """Buttons named by their effect: action ``done``, ``dry`` or ``moist`` and its label."""
-    if "estimated_check" in task.reasons:
+    """Buttons named by their effect: action ``done``, ``fed``, ``dry`` or ``moist`` and its
+    label. A soil check takes only its answers; a watering also "still moist" (D-098)."""
+    answers = soil_answers(task)
+    moist = {"action": "moist", "label": label(labels, "push_action", "moist"), "primary": False}
+    if "dry" in answers:
         return [
             {"action": "dry", "label": label(labels, "push_action", "dry"), "primary": True},
-            {"action": "moist", "label": label(labels, "push_action", "moist"), "primary": False},
+            moist,
         ]
+    return [*_done_buttons(labels, task), *([moist] if "moist" in answers else [])]
+
+
+def _done_buttons(labels: dict[str, str], task: TaskCandidate) -> list[dict[str, Any]]:
     if WITH_FERTILIZER in task.reasons:  # liquid fertilizer joined the watering (D-093)
         return [
             {
@@ -144,20 +152,52 @@ def task_advice(
 ) -> str | None:
     """Short concrete advice for tasks that carry values (soil reading, air, temperature), and how
     to give fertilizer of the plant's kind (D-093)."""
-    advice = _advice(labels, task, manager)
+    advice = _join(_advice(labels, task, manager), _answer_advice(labels, task, manager))
     if WITH_FERTILIZER in task.reasons:
         how = labels.get(f"component.{DOMAIN}.selector.task_advice.options.{WITH_FERTILIZER}")
         return f"{advice} {how}" if advice and how else advice or how
     return advice
 
 
+def _join(*parts: str | None) -> str | None:
+    return " ".join(p for p in parts if p) or None
+
+
+def _answer_advice(
+    labels: dict[str, str], task: TaskCandidate, manager: SoilMateManager | None
+) -> str | None:
+    """What "dry" means for the plant and which button to press after the check (D-098)."""
+    answers = soil_answers(task)
+    if not answers:
+        return None
+    if "dry" in answers:
+        style = _style(task, manager)
+        if style is None:
+            return None
+        option = f"check_{style}"
+    else:
+        option = "water"
+    template = labels.get(f"component.{DOMAIN}.selector.task_answer.options.{option}")
+    if not template:
+        return None
+    return template.format(
+        dry=label(labels, "push_action", "dry"), moist=label(labels, "push_action", "moist")
+    )
+
+
+def _style(task: TaskCandidate, manager: SoilMateManager | None) -> str | None:
+    """The plant's watering style: carried by an estimated check, else from its profile."""
+    if task.reasons[:1] == ("estimated_check",) and len(task.reasons) > 1:
+        return task.reasons[1]
+    plant = manager.plants().get(task.plant_id) if manager is not None else None
+    return manager.profile(plant).watering_style.value if manager and plant else None
+
+
 def _advice(
     labels: dict[str, str], task: TaskCandidate, manager: SoilMateManager | None
 ) -> str | None:
-    if task.reasons and task.reasons[0] == "estimated_check" and len(task.reasons) > 1:
-        return labels.get(
-            f"component.{DOMAIN}.selector.task_advice.options.estimated_check_{task.reasons[1]}"
-        )
+    if task.reasons and task.reasons[0] == "estimated_check":
+        return labels.get(f"component.{DOMAIN}.selector.task_advice.options.estimated_check")
     if not task.details or not task.reasons:
         return None
     prefix = f"component.{DOMAIN}.selector.task_advice.options."

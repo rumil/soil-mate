@@ -405,15 +405,13 @@
         "air_too_dry": "Air humidity has averaged about {value}% for a week; this species needs at least {limit}%. A humidifier or grouping plants helps; misting helps only for a short time.",
         "too_cold": "It went down to {value} °C in the last day; this species needs at least {limit} °C. Look for a draught from a window or door.",
         "too_hot": "It went up to {value} °C in the last day; this species tolerates up to {limit} °C. Look for a radiator or strong sun nearby.",
-        "estimated_check_keep_moist": "Estimated from the species and pot. Water when the surface just starts to dry. Then press \"Soil dry, watered\" or \"Soil still moist\".",
-        "estimated_check_top_dry": "Estimated from the species and pot. Dry means the top 2-3 cm are dry to the touch. Then press \"Soil dry, watered\" or \"Soil still moist\".",
-        "estimated_check_mostly_dry": "Estimated from the species and pot. Dry means most of the pot is dry: check deep with a wooden stick or by the pot's weight. Then press \"Soil dry, watered\" or \"Soil still moist\".",
+        "estimated_check": "Estimated from the species and pot.",
         "wet_too_long": "The soil has barely dried for {days} days (limit {limit} for this species). Check for water standing in the cover pot or saucer and for a blocked drainage hole.",
         "weak_watering": "The last watering raised the reading by {rise} points, usually {usual}: too little water, or it ran down the side of dry soil.",
         "below_safety_floor": "Soil moisture {moisture}%, below the safety minimum of {floor}%; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
         "below_threshold_learned": "Soil moisture {moisture}%, below this pot's watering level of {threshold}% (learned from its history); dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
         "below_threshold_manual": "Soil moisture {moisture}%, below the watering level of {threshold}% you set; dry since {since}. Water thoroughly until water runs out of the drainage hole, and empty the saucer after 15 minutes.",
-        "below_fallback_level": "Soil moisture {moisture}%, below the cautious level of {threshold}% since {since}. Soil Mate is still learning this pot, so it asks for a check, not for water: water if the soil is dry for this plant.",
+        "below_fallback_level": "Soil moisture {moisture}%, below the cautious level of {threshold}% since {since}. Soil Mate is still learning this pot, so it asks for a check, not for water.",
         "low_after_watering": "Watered less than a day ago, but the sensor still reads {moisture}% (watering level {threshold}%). Check whether the water soaked in around the probe or ran down the side of the pot.",
         "air_too_dry_no_humidifier": "Air humidity has averaged about {value}% for a week; this species needs at least {limit}%. Without a humidifier: keep it away from radiators and close to other plants; a tray of wet pebbles under the pot (pot above the water) helps a little. Misting does not help: the effect lasts minutes.",
         "spider_mites": "Dry air favours spider mites. Look under the leaves for fine webbing and tiny pale specks. If you find them, rinse the plant in the shower and keep it away from other plants.",
@@ -422,6 +420,14 @@
         "with_fertilizer": "Mix the fertilizer into the watering water at the dose on its label.",
         "fertilize_liquid": "Mix it into the watering water at the dose on the label and give it to moist soil, never to dried-out soil: best with the next watering.",
         "fertilize_long_acting": "Push new sticks into moist soil near the edge of the pot, away from the stem (how many: see the label and the pot size), then water. They last about {interval} days."
+      }
+    },
+    "task_answer": {
+      "options": {
+        "check_keep_moist": "Dry means the surface just starts to dry. If it is dry, water and press \"{dry}\". If it is still moist, do not water and press \"{moist}\": Soil Mate asks again once the soil dries further.",
+        "check_top_dry": "Dry means the top 2-3 cm are dry to the touch. If they are, water and press \"{dry}\". If the soil is still moist, do not water and press \"{moist}\": Soil Mate asks again once the soil dries further.",
+        "check_mostly_dry": "Dry means most of the pot is dry: check deep with a wooden stick or by the pot's weight. If it is, water and press \"{dry}\". If the soil is still moist, do not water and press \"{moist}\": Soil Mate asks again once the soil dries further.",
+        "water": "If the soil still feels moist to the touch, do not water and press \"{moist}\": Soil Mate asks again once the soil dries further."
       }
     },
     "pot_material": {
@@ -469,7 +475,7 @@
       "options": {
         "done": "Done",
         "dry": "Dry, watered",
-        "moist": "Still moist",
+        "moist": "Still moist, not watering",
         "watered": "Watered",
         "fertilized": "Fertilized",
         "misted": "Misted",
@@ -647,7 +653,7 @@
     },
     "record_check": {
       "name": "Record a soil check",
-      "description": "Answer to \"check the soil\" for a plant without a sensor: dry (and watered) or still moist. Each answer refines when to check next.",
+      "description": "Answer to a soil check by touch: dry (and watered) or still moist (not watered). Without a sensor each answer refines when to check next; with a sensor \"still moist\" holds the soil task until the soil dries further.",
       "fields": {
         "plant": {
           "name": "Plant",
@@ -687,7 +693,7 @@
         },
         "button": {
           "name": "Button",
-          "description": "1 = the first button (task_N_button_1), 2 = the second."
+          "description": "1 = the first button (task_N_button_1), 2 = the second, 3 = the third."
         },
         "task_key": {
           "name": "Task key",

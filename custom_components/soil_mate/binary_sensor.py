@@ -71,7 +71,7 @@ class NeedsAttention(PlantEntity, BinarySensorEntity):
             buttons: list[dict[str, str]] = task.get("buttons", [])
             attrs[f"task_{n}_action"] = task.get("action")
             attrs[f"task_{n}_why"] = task.get("why")
-            for b in (1, 2):
+            for b in (1, 2, 3):
                 attrs[f"task_{n}_button_{b}"] = (
                     buttons[b - 1]["label"] if len(buttons) >= b else None
                 )
