@@ -2,6 +2,7 @@
   "format": 1,
   "id": "aloe_vera",
   "scientific_name": "Aloe vera",
+  "synonyms": ["Aloe barbadensis"],
   "rank": "species",
   "gbif_key": 2777724,
   "names": {

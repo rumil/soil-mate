@@ -112,6 +112,51 @@ async def test_no_record_no_image_and_errors(
         await find_photo(client(hass), "Ficus lyrata", NOW)
 
 
+SNAKE_IMAGE = "https://opb-img.plantbook.io/sansevieria%20trifasciata.jpg"
+SNAKE = {"pid": "sansevieria trifasciata", "image_url": SNAKE_IMAGE}
+
+
+def mock_snake_plant(aioclient_mock: AiohttpClientMocker) -> None:
+    """OpenPlantbook keeps the snake plant under its earlier name only."""
+    aioclient_mock.post(f"{OPB}/token/", json={"access_token": "t", "expires_in": 86400})
+    aioclient_mock.get(
+        f"{OPB}/plant/search", params={"alias": "Dracaena trifasciata"}, json={"results": []}
+    )
+    aioclient_mock.get(
+        f"{OPB}/plant/search",
+        params={"alias": "Sansevieria trifasciata"},
+        json={"results": [{"pid": "sansevieria trifasciata"}]},
+    )
+    aioclient_mock.get(f"{OPB}/plant/detail/sansevieria%20trifasciata/", json=SNAKE)
+    aioclient_mock.get(SNAKE_IMAGE, content=JPEG, headers={"content-type": "image/jpeg"})
+
+
+def _aliases(aioclient_mock: AiohttpClientMocker) -> list[str]:
+    return [url.query["alias"] for _m, url, *_ in aioclient_mock.mock_calls if "search" in str(url)]
+
+
+async def test_photo_found_by_a_synonym(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    mock_snake_plant(aioclient_mock)
+    found = await find_photo(
+        client(hass), "Dracaena trifasciata", NOW, synonyms=("Sansevieria trifasciata",)
+    )
+    assert found == ("sansevieria trifasciata", SNAKE_IMAGE)
+    assert _aliases(aioclient_mock) == ["Dracaena trifasciata", "Sansevieria trifasciata"]
+
+
+async def test_synonyms_are_not_searched_when_the_name_has_a_photo(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    mock_opb(aioclient_mock)
+    assert await find_photo(client(hass), "Ficus lyrata", NOW, synonyms=("Ficus pandurata",)) == (
+        "ficus lyrata",
+        IMAGE,
+    )
+    assert _aliases(aioclient_mock) == ["Ficus lyrata"]
+
+
 def test_image_url_is_https_only() -> None:
     assert image_url(DETAIL) == IMAGE
     assert image_url({"image_url": "http://opb-img.plantbook.io/a.jpg"}) is None
@@ -454,3 +499,71 @@ async def test_species_without_photo_is_asked_again_after_a_month(
     mock_opb(aioclient_mock)
     await _tick(hass, freezer, timedelta(days=30))
     assert _status(hass).attributes["entity_picture"] == PHOTO_URL
+
+
+@pytest.mark.photo_requests
+async def test_species_without_photo_is_asked_again_by_its_synonyms(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+    hass_storage: dict[str, Any],
+) -> None:
+    """A snake plant found without a photo before 0.16 (searched by its current name only) is
+    looked up again at once by its earlier name; then it is not asked again."""
+    mock_snake_plant(aioclient_mock)
+    hass.config.config_dir = str(tmp_path)
+    entry = make_entry(
+        plant_subentry(
+            "Snake",
+            species_id="dracaena_trifasciata",
+            scientific_name="Dracaena trifasciata",
+            subentry_id="p1",
+        ),
+        options=CREDENTIALS,
+    )
+    hass_storage[f"soil_mate.{entry.entry_id}.knowledge"] = {
+        "version": KNOWLEDGE_VERSION,
+        "minor_version": 1,
+        "key": f"soil_mate.{entry.entry_id}.knowledge",
+        "data": {
+            "items": {"photo:opb:dracaena trifasciata": {"fetched": NOW.isoformat(), "photo": None}}
+        },
+    }
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _aliases(aioclient_mock) == ["Dracaena trifasciata", "Sansevieria trifasciata"]
+    file = f"opb-{hashlib.sha256(b'dracaena trifasciata').hexdigest()[:16]}.jpg"
+    assert _status(hass).attributes["entity_picture"].startswith(f"/soil_mate/photos/{file}?v=")
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(_aliases(aioclient_mock)) == 2
+
+
+@pytest.mark.photo_requests
+async def test_species_searched_by_all_its_names_waits_a_month(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    make_entry: Callable[..., MockConfigEntry],
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    aioclient_mock.post(f"{OPB}/token/", json={"access_token": "t", "expires_in": 86400})
+    aioclient_mock.get(f"{OPB}/plant/search", json={"results": []})
+    hass.config.config_dir = str(tmp_path)
+    entry = make_entry(
+        plant_subentry(
+            "Snake",
+            species_id="dracaena_trifasciata",
+            scientific_name="Dracaena trifasciata",
+            subentry_id="p1",
+        ),
+        options=CREDENTIALS,
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert _aliases(aioclient_mock) == ["Dracaena trifasciata", "Sansevieria trifasciata"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(_aliases(aioclient_mock)) == 2
+    assert "entity_picture" not in _status(hass).attributes

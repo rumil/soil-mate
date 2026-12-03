@@ -7,7 +7,7 @@ them is "OpenPlantbook". The photo is downloaded once and cached by the integrat
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from typing import Any, Final
@@ -65,22 +65,26 @@ async def find_photo(
     scientific_name: str,
     now: datetime,
     detail: Mapping[str, Any] | None = None,
+    synonyms: Sequence[str] = (),
 ) -> tuple[str, str] | None:
     """The species' OpenPlantbook id and photo URL, or None when it has none.
 
     ``detail`` is a plant record already cached for the species (species outside the library);
-    otherwise the species is searched by its scientific name.
+    otherwise the species is searched by its scientific name and then by its synonyms, in order,
+    until a record with a photo is found: OpenPlantbook often keeps a plant under an earlier name
+    (``sansevieria trifasciata`` for *Dracaena trifasciata*).
     """
-    try:
-        if detail is None or image_url(detail) is None:
-            pid = best_pid(await client.search(scientific_name, now), scientific_name)
-            detail = await client.detail(pid, now) if pid else None
-    except OpenPlantbookError as err:
-        raise PhotoError(str(err)) from err
-    url = image_url(detail)
-    if detail is None or url is None:
-        return None
-    return str(detail.get("pid") or scientific_name), url
+    if (url := image_url(detail)) is not None and detail is not None:
+        return str(detail.get("pid") or scientific_name), url
+    for name in (scientific_name, *synonyms):
+        try:
+            pid = best_pid(await client.search(name, now), name)
+            found = await client.detail(pid, now) if pid else None
+        except OpenPlantbookError as err:
+            raise PhotoError(str(err)) from err
+        if found is not None and (url := image_url(found)) is not None:
+            return str(found.get("pid") or name), url
+    return None
 
 
 async def download(session: aiohttp.ClientSession, url: str) -> tuple[bytes, str]:

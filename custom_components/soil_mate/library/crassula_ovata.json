@@ -2,6 +2,7 @@
   "format": 1,
   "id": "crassula_ovata",
   "scientific_name": "Crassula ovata",
+  "synonyms": ["Crassula argentea", "Crassula portulacea"],
   "rank": "species",
   "gbif_key": 5362063,
   "names": {

@@ -3,8 +3,9 @@
 Each species' photo is downloaded once from OpenPlantbook (D-089) into Home Assistant's cache
 directory (not part of backups) and served from a static path, so the status entity's picture has
 a stable URL that causes no state writes. What was found (or that nothing was) is kept in the
-knowledge cache with the fetch time; a failed request is retried later, a species without a photo
-is asked again after a month. A file lost with the cache is fetched again.
+knowledge cache with the fetch time and the names searched; a failed request is retried later, a
+species without a photo is asked again after a month, or at once when its synonyms change. A file
+lost with the cache is fetched again.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -62,6 +63,11 @@ def _key(name: str) -> str:
 def _file(name: str, photo: Photo) -> str:
     digest = hashlib.sha256(name.casefold().encode()).hexdigest()[:16]
     return f"{PREFIX}{digest}.{photo.extension}"
+
+
+def _searched(name: str, synonyms: Sequence[str]) -> list[str]:
+    """The names a species' photo is searched by, as kept with the result."""
+    return [name, *synonyms]
 
 
 def _old_key(key: str) -> bool:
@@ -126,9 +132,14 @@ class PlantPhotos:
             dt_util.parse_datetime(str(record.get("fetched"))) or dt_util.utcnow(),
         )
 
-    def missing(self, names: set[str], now: datetime) -> list[str]:
+    def missing(
+        self,
+        names: set[str],
+        now: datetime,
+        synonyms: Mapping[str, Sequence[str]] | None = None,
+    ) -> list[str]:
         """Species never looked up, whose photo file is gone (e.g. after a restore), or that had
-        no photo a month ago."""
+        no photo a month ago or when it was searched by other names (synonyms added since)."""
         result = []
         for name in sorted(names):
             record = self._knowledge.get(_key(name))
@@ -139,23 +150,33 @@ class PlantPhotos:
                     result.append(name)
             else:
                 fetched = dt_util.parse_datetime(str(record.get("fetched")))
-                if fetched is None or now - fetched >= RECHECK:
+                searched = record.get("names", [name])
+                if (
+                    fetched is None
+                    or now - fetched >= RECHECK
+                    or searched != _searched(name, (synonyms or {}).get(name, ()))
+                ):
                     result.append(name)
         return result
 
     async def async_fetch(
-        self, client: OpenPlantbookClient, wanted: Mapping[str, Mapping[str, Any] | None]
+        self,
+        client: OpenPlantbookClient,
+        wanted: Mapping[str, Mapping[str, Any] | None],
+        synonyms: Mapping[str, Sequence[str]] | None = None,
     ) -> set[str]:
-        """Look up the missing species (scientific name -> plant record already cached, if any);
-        returns the names that now have a photo."""
+        """Look up the missing species (scientific name -> plant record already cached, if any;
+        library species also by their synonyms); returns the names that now have a photo."""
         found: set[str] = set()
+        synonyms = synonyms or {}
         async with self._lock:
             session = async_get_clientsession(self._hass)
             now = dt_util.utcnow()
-            for name in self.missing(set(wanted), now):
+            for name in self.missing(set(wanted), now, synonyms):
                 photo = None
+                others = tuple(synonyms.get(name, ()))
                 try:
-                    hit = await find_photo(client, name, now, wanted[name])
+                    hit = await find_photo(client, name, now, wanted[name], others)
                     if hit is not None:
                         body, mime = await download(session, hit[1])
                         photo = Photo(hit[0], hit[1], mime)
@@ -168,7 +189,11 @@ class PlantPhotos:
                     continue  # tried again later
                 self._knowledge.async_put(
                     _key(name),
-                    {"fetched": now.isoformat(), "photo": photo.as_dict() if photo else None},
+                    {
+                        "fetched": now.isoformat(),
+                        "photo": photo.as_dict() if photo else None,
+                        "names": _searched(name, others),
+                    },
                 )
         return found
 

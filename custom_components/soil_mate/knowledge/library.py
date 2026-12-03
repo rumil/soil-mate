@@ -22,6 +22,7 @@ class SpeciesEntry:
     species_id: str
     scientific_name: str
     rank: str
+    synonyms: tuple[str, ...]  # earlier or alternative scientific names of the same plant
     gbif_key: int | None
     names: Mapping[str, tuple[str, ...]]
     values: Mapping[str, Any]
@@ -65,6 +66,11 @@ def parse_entry(data: Mapping[str, Any]) -> SpeciesEntry:
     if missing:
         raise LibraryError(f"{data['id']}: missing fields {sorted(missing)}")
     sources = data.get("sources", {})
+    synonyms = data.get("synonyms", [])
+    if not isinstance(synonyms, list) or not all(isinstance(s, str) and s for s in synonyms):
+        raise LibraryError(f"{data['id']}: synonyms must be a list of names")
+    if fold(data["scientific_name"]) in {fold(s) for s in synonyms}:
+        raise LibraryError(f"{data['id']}: the scientific name is not its own synonym")
     values: dict[str, Any] = {}
     refs: dict[str, tuple[str, ...]] = {}
     notes: dict[str, str] = {}
@@ -83,6 +89,7 @@ def parse_entry(data: Mapping[str, Any]) -> SpeciesEntry:
         species_id=str(data["id"]),
         scientific_name=str(data["scientific_name"]),
         rank=str(data.get("rank", "species")),
+        synonyms=tuple(synonyms),
         gbif_key=data.get("gbif_key"),
         names={lang: tuple(n) for lang, n in data.get("names", {}).items()},
         values=values,
@@ -102,6 +109,7 @@ class Library:
         for entry in self._entries.values():
             for name in (
                 entry.scientific_name,
+                *entry.synonyms,
                 *(n for names in entry.names.values() for n in names),
             ):
                 self._index.append((fold(name), entry.species_id))

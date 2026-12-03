@@ -251,7 +251,10 @@ OpenPlantbook (the status entity's picture). Without OpenPlantbook, or for a spe
 has no photo of, the plant shows its icon. OpenPlantbook gives no author or licence for its photos;
 the status attribute `photo_source` and `get_status` name OpenPlantbook as the source.
 
-Only the species' scientific name is sent, to OpenPlantbook with your credentials. A species
+Only the species' scientific name is sent, to OpenPlantbook with your credentials. OpenPlantbook
+often keeps a plant under an earlier name (the snake plant, *Dracaena trifasciata*, is
+`sansevieria trifasciata` there), so a library species without a photo under its current name is
+also searched by its synonyms, such as *Sansevieria trifasciata* or *Calathea makoyana*. A species
 without a photo is asked again after a month. The photo is downloaded once per species,
 kept in Home Assistant's cache folder (not in backups, fetched again if it goes missing) and served
 at `/soil_mate/photos/`. Turn photos off for all plants in the options, or for one plant in its
