@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -273,12 +273,21 @@ class SoilMateManager:
                 wanted[name] = cached.get("openplantbook")
         return wanted
 
+    def photo_synonyms(self, names: Iterable[str]) -> dict[str, tuple[str, ...]]:
+        """Earlier scientific names of library species, also searched for a photo."""
+        return {
+            name: entry.synonyms
+            for name in names
+            if (entry := self.library.by_scientific_name(name)) and entry.synonyms
+        }
+
     async def async_fetch_photos(self) -> None:
         """Look up missing photos; plants of species that got one are shown again."""
         client = self.opb_client()
         if client is None:
             return
-        found = await self.photos.async_fetch(client, self.photo_names())
+        wanted = self.photo_names()
+        found = await self.photos.async_fetch(client, wanted, self.photo_synonyms(wanted))
         for plant_id, coordinator in self.coordinators.items():
             if found and self.photo_name(self.plant(plant_id)) in found:
                 coordinator.async_recompute()

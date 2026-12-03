@@ -49,6 +49,8 @@ def test_library_contains_required_species_with_sources(library: Library) -> Non
         ("peace lily", "spathiphyllum"),
         ("fikus lirolistny", "ficus_lyrata"),
         ("Sansevieria trifasciata", "dracaena_trifasciata"),
+        ("Calathea makoyana", "goeppertia_makoyana"),
+        ("Saintpaulia", "streptocarpus_ionanthus"),
         ("snake plant", "dracaena_trifasciata"),
         ("Chinese money", "pilea_peperomioides"),
         ("dracena", "dracaena_fragrans"),
@@ -83,9 +85,22 @@ def test_parse_entry_rejects_bad_files(library: Library) -> None:
             },
         },
         {**good, "fields": {**good["fields"], "watering_style": {"value": "top_dry", "refs": []}}},
+        {**good, "synonyms": "Ficus pandurata"},
+        {**good, "synonyms": [""]},
+        {**good, "synonyms": ["ficus LYRATA"]},
     ):
         with pytest.raises(LibraryError):
             parse_entry(broken)
+
+
+def test_synonyms_name_one_species_only(library: Library) -> None:
+    """A synonym is searched for the species' photo, so it must not be another entry's name."""
+    owners: dict[str, str] = {}
+    for entry in library.entries():
+        for name in (entry.scientific_name, *entry.synonyms):
+            assert owners.setdefault(fold(name), entry.species_id) == entry.species_id, name
+    assert library.get("dracaena_trifasciata").synonyms == ("Sansevieria trifasciata",)  # type: ignore[union-attr]
+    assert library.get("ficus_lyrata").synonyms == ()  # type: ignore[union-attr]
 
 
 def test_resolver_library_overrides_and_unknown(library: Library) -> None:

@@ -2,14 +2,14 @@
   "format": 1,
   "id": "dracaena_trifasciata",
   "scientific_name": "Dracaena trifasciata",
+  "synonyms": ["Sansevieria trifasciata"],
   "rank": "species",
   "gbif_key": 11041822,
   "names": {
     "en": [
       "snake plant",
       "mother-in-law's tongue",
-      "sansevieria",
-      "Sansevieria trifasciata"
+      "sansevieria"
     ],
     "pl": [
       "sansewieria gwinejska",
