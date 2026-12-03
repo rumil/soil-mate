@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import AsyncIterator, Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,11 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml.loader import load_yaml_dict
-from pytest_homeassistant.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 from custom_components.soil_mate.core import events as ev
 
@@ -76,30 +81,74 @@ async def test_notification_buttons_record_who_tapped(
     )
     await setup(hass, entry)
     (item,) = await open_tasks(hass)
-    # Review: "dry" / "moist" answer only a soil check of a plant without a sensor.
+    # A button the task does not have records nothing (no fertilizer joined this check).
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": f"SOIL_MATE_FED::{item['key']}"},
+        context=Context(user_id="phone-user"),
+    )
+    await hass.async_block_till_done()
+    manager = entry.runtime_data.manager
+    assert ev.last(manager.events("p1"), ev.EventType.WATERING) is None
+    assert len(await open_tasks(hass)) == 1
+    # A soil check of a pot with a sensor takes "dry, watered" (D-098).
     hass.bus.async_fire(
         "mobile_app_notification_action",
         {"action": f"SOIL_MATE_DRY::{item['key']}"},
         context=Context(user_id="phone-user"),
     )
     await hass.async_block_till_done()
-    manager = entry.runtime_data.manager
-    assert ev.last(manager.events("p1"), ev.EventType.WATERING) is None
-    assert manager.checks("p1") == [] and len(await open_tasks(hass)) == 1
-    hass.bus.async_fire(
-        "mobile_app_notification_action",
-        {"action": f"SOIL_MATE_DONE::{item['key']}"},
-        context=Context(user_id="phone-user"),
-    )
-    await hass.async_block_till_done()
+    watering = ev.last(manager.events("p1"), ev.EventType.WATERING)
+    assert watering is not None and watering.user_id == "phone-user"
+    assert [(c.answer.value, c.moisture) for c in manager.checks("p1")] == [("dry", 12.0)]
     assert await open_tasks(hass) == []
-    state = entry.runtime_data.manager.task_states("p1")[item["key"]]
-    assert state.completed_by == "phone-user"
     # Unknown or stale actions are ignored.
     hass.bus.async_fire("mobile_app_notification_action", {"action": "SOIL_MATE_DONE::gone"})
     hass.bus.async_fire("mobile_app_notification_action", {"action": "OTHER"})
     await hass.async_block_till_done()
     assert ev.last(entry.runtime_data.manager.events("p2"), ev.EventType.WATERING) is None
+
+
+async def test_still_moist_holds_the_task_until_the_soil_dried_further(
+    hass: HomeAssistant,
+    make_sensor: Callable[..., FakeSensor],
+    make_entry: Callable[..., MockConfigEntry],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """D-098: "still moist" records no watering and asks again a day later, 3 pp drier."""
+    probe = make_sensor("a1", moisture="17")
+    entry = make_entry(
+        plant_subentry(
+            "Lily", sensors={"soil_moisture": probe.entities["moisture"]}, subentry_id="p1"
+        )
+    )
+    await setup(hass, entry)
+    (item,) = await open_tasks(hass)
+    await hass.services.async_call(
+        "soil_mate",
+        "press_task_button",
+        {"task_key": item["key"], "button": 2},
+        blocking=True,
+        context=Context(user_id="carer"),
+    )
+    await hass.async_block_till_done()
+    manager = entry.runtime_data.manager
+    assert ev.last(manager.events("p1"), ev.EventType.WATERING) is None
+    assert [(c.answer.value, c.moisture) for c in manager.checks("p1")] == [("moist", 17.0)]
+    assert await open_tasks(hass) == []
+
+    async def later(hours: float, moisture: str) -> list[dict[str, Any]]:
+        freezer.tick(timedelta(hours=hours))
+        state = hass.states.get(probe.entities["moisture"])
+        assert state is not None
+        hass.states.async_set(state.entity_id, moisture, state.attributes)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        return await open_tasks(hass)
+
+    assert await later(25, "16") == []  # a day later, but only 1 pp drier
+    (back,) = await later(1, "14")
+    assert back["type"] == "check_soil" and back["key"] != item["key"]
 
 
 async def test_get_status_lists_tasks_with_ready_buttons(
@@ -126,11 +175,10 @@ async def test_get_status_lists_tasks_with_ready_buttons(
     assert task["plants"] == ["Lily"] and task["severity"] == "warning"
     assert task["device_ids"] == entry.runtime_data.manager.device_ids(["p1"]) != []
     assert task["since"].startswith("2026-11-30") and task["due"] == "2026-11-30"
+    # Named by their effect (D-078); a soil check takes its answers (D-098).
     assert task["actions"] == [
-        {
-            "action": f"SOIL_MATE_DONE::{task['key']}",
-            "title": "Sprawdzone: Lily",  # named by its effect (D-078)
-        }
+        {"action": f"SOIL_MATE_DRY::{task['key']}", "title": "Sucha, podlana: Lily"},
+        {"action": f"SOIL_MATE_MOIST::{task['key']}", "title": "Wilgotna, nie podlewam: Lily"},
     ]
     assert task["action"] == "Sprawdź ziemię palcem" and task["target"] == "Lily"
     assert task["why"] == "Ziemia 12%, doniczka jeszcze się uczy"
@@ -215,7 +263,10 @@ async def test_new_task_blueprint_pushes_the_task_with_its_buttons(
     (push,) = sent
     assert push.data["title"] == "Check the soil with a finger: Lily"
     assert push.data["message"] == task["why"]
-    assert [a["title"] for a in push.data["data"]["actions"]] == ["Checked: Lily"]
+    assert [a["title"] for a in push.data["data"]["actions"]] == [
+        "Dry, watered: Lily",
+        "Still moist, not watering: Lily",
+    ]
     assert urgent_only == [] and len(lily_only) == 1 and other_only == []
     # A task that is already gone sends nothing.
     hass.bus.async_fire("soil_mate_task_due", due | {"task_key": "gone", "task_type": "water"})
@@ -245,7 +296,10 @@ async def test_daily_blueprint_lists_todays_tasks(
     (push,) = sent  # the second one waits for someone at home
     assert push.data["title"] == "Plants"
     assert push.data["message"] == "Check the soil with a finger: Lily"
-    assert [a["title"] for a in push.data["data"]["actions"]] == ["Checked: Lily"]
+    assert [a["title"] for a in push.data["data"]["actions"]] == [
+        "Dry, watered: Lily",
+        "Still moist, not watering: Lily",
+    ]
 
 
 async def test_anomaly_blueprint_uses_the_phone_or_a_script(

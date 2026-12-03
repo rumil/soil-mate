@@ -304,7 +304,8 @@ async def test_plant_without_sensor_checks_and_learns(
     assert hass.states.get(status_id).state == "check_soil"
     (item,) = await open_tasks(hass)
     assert item["summary"] == "Check the soil with a finger: Lily"
-    assert "Water when the surface just starts to dry" in item["description"]
+    assert "Dry means the surface just starts to dry" in item["description"]
+    assert '"Still moist, not watering"' in item["description"]
 
     await press("soil_still_moist")
     assert await open_tasks(hass) == [] and hass.states.get(status_id).state == "ok"

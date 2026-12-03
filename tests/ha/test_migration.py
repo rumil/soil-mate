@@ -104,7 +104,7 @@ async def test_stored_data_of_removed_features_is_dropped(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     stored = hass_storage[f"{DOMAIN}.{entry.entry_id}"]
-    assert stored["minor_version"] == 4
+    assert stored["minor_version"] == 5
     plant = stored["data"]["plants"]["p1"]
     assert "forecast_log" not in plant and "log_cycle" not in plant
     assert set(plant["tasks"]) == {kept_task}
@@ -165,7 +165,7 @@ async def test_todo_list_user_items_and_snoozes_are_removed(
     assert not hass.states.async_all("todo")
     await entry.runtime_data.manager.store.async_save()
     stored = hass_storage[f"{DOMAIN}.{entry.entry_id}"]
-    assert stored["minor_version"] == 4 and "user_items" not in stored["data"]
+    assert stored["minor_version"] == 5 and "user_items" not in stored["data"]
     tasks = stored["data"]["plants"]["p1"]["tasks"]
     assert tasks["plant:p1:fertilize:2026-11-01"]["status"] == "done"
     assert not any("snoozed_until" in s or "snoozed_severity" in s for s in tasks.values())

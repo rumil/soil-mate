@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from custom_components.soil_mate.core.air import AirProblem, AirResult
 from custom_components.soil_mate.core.events import CareEvent, EventSource, EventType
 from custom_components.soil_mate.core.forecast import Confidence, Forecast
+from custom_components.soil_mate.core.manual import Check, CheckAnswer
 from custom_components.soil_mate.core.profile import Layer, Origin, default_profile, resolve
 from custom_components.soil_mate.core.status import (
     MITE_CHECK_EVERY,
@@ -16,6 +17,7 @@ from custom_components.soil_mate.core.status import (
     care_period,
     evaluate,
     room_states_per_plant,
+    soil_answers,
 )
 from custom_components.soil_mate.core.tasks import (
     Severity,
@@ -478,3 +480,69 @@ def test_a_weak_watering_starts_the_task_at_the_new_cycle() -> None:
     assert evaluate(inputs(moisture=19.0, dry_since=old_spell, **same_cycle)).tasks[0].started == (
         old_spell
     )
+
+
+def _moist(hours_ago: float, moisture: float | None) -> Check:
+    return Check(NOW - timedelta(hours=hours_ago), CheckAnswer.MOIST, moisture)
+
+
+def test_still_moist_holds_the_check_until_the_soil_dried_further() -> None:
+    """D-098: no task until 3 pp drier and a day later, or three days later whatever the reading."""
+    spell = {"dry_since": NOW - timedelta(days=2)}
+    held = evaluate(inputs(moisture=17.0, last_check=_moist(30, 18.0), **spell))
+    assert held.tasks == () and held.status is PlantStatus.OK and not held.needs_attention
+    assert held.reasons == ("below_fallback_level",)  # the need stays visible
+    # 3 pp drier, but within the first day: still held.
+    assert evaluate(inputs(moisture=15.0, last_check=_moist(20, 18.0), **spell)).tasks == ()
+    (back,) = evaluate(inputs(moisture=15.0, last_check=_moist(30, 18.0), **spell)).tasks
+    assert back.task_type is TaskType.CHECK_SOIL
+    assert back.key == "plant:p1:check_soil:2026-11-28T12:00+00:00-moist-2026-11-29T06:00+00:00"
+    late = evaluate(inputs(moisture=18.0, last_check=_moist(72, 18.0), **spell))
+    assert [t.task_type for t in late.tasks] == [TaskType.CHECK_SOIL]
+    # An answer without a reading comes back after a day.
+    assert evaluate(inputs(moisture=17.0, last_check=_moist(24, None), **spell)).tasks != ()
+
+
+def test_still_moist_holds_a_watering_of_a_calibrated_pot() -> None:
+    base = {"learned_threshold": 22.0, "cycle_start": NOW - timedelta(days=6), "cycles": 3}
+    held = evaluate(inputs(moisture=21.0, last_check=_moist(2, 21.0), **base))
+    assert held.tasks == () and held.status is PlantStatus.WATER_SOON
+    (back,) = evaluate(inputs(moisture=17.5, last_check=_moist(26, 21.0), **base)).tasks
+    assert back.task_type is TaskType.WATER and back.key.endswith("-moist-2026-11-29T10:00+00:00")
+
+
+def test_still_moist_below_the_floor_holds_only_a_day() -> None:
+    floor = {"below_floor_since": NOW - timedelta(hours=30), "dry_since": NOW - timedelta(days=3)}
+    held = evaluate(inputs(moisture=8.0, last_check=_moist(5, 8.0), **floor))
+    assert held.tasks == ()
+    (back,) = evaluate(inputs(moisture=8.0, last_check=_moist(25, 8.0), **floor)).tasks
+    assert back.task_type is TaskType.WATER and back.severity == Severity.CRITICAL
+
+
+def test_a_watering_ends_the_hold_and_other_answers_never_hold() -> None:
+    watered = CareEvent("w1", EventType.WATERING, NOW - timedelta(hours=10), EventSource.DETECTED)
+    after = evaluate(inputs(moisture=12.0, last_watering=watered, last_check=_moist(20, 18.0)))
+    assert [t.task_type for t in after.tasks] == [TaskType.CHECK_SOIL]
+    cycle = evaluate(
+        inputs(moisture=12.0, cycle_start=NOW - timedelta(hours=10), last_check=_moist(20, 18.0))
+    )
+    assert cycle.tasks != ()
+    dry = Check(NOW - timedelta(hours=2), CheckAnswer.DRY, 18.0)
+    assert evaluate(inputs(moisture=12.0, last_check=dry)).tasks != ()
+
+
+def test_soil_tasks_take_answers_after_a_finger_check() -> None:
+    def candidate(task_type: TaskType, *reasons: str) -> TaskCandidate:
+        return TaskCandidate("k", "p1", task_type, NOW.date(), Severity.WARNING, reasons)
+
+    assert soil_answers(candidate(TaskType.CHECK_SOIL, "below_fallback_level")) == ("dry", "moist")
+    assert soil_answers(candidate(TaskType.CHECK_SOIL, "low_after_watering")) == ("dry", "moist")
+    assert soil_answers(candidate(TaskType.CHECK_SOIL, "estimated_check", "top_dry")) == (
+        "dry",
+        "moist",
+    )
+    assert soil_answers(candidate(TaskType.WATER, "below_threshold", "learned")) == ("moist",)
+    assert soil_answers(candidate(TaskType.WATER, "below_safety_floor")) == ("moist",)
+    # Drainage after "wet too long" and routines take only "done".
+    assert soil_answers(candidate(TaskType.CHECK_SOIL, "wet_too_long")) == ()
+    assert soil_answers(candidate(TaskType.MIST, "routine")) == ()

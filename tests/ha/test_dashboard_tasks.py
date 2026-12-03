@@ -32,10 +32,11 @@ async def test_needs_attention_lists_tasks_and_buttons(
     assert attrs["task_1_action"] == "Podlej z nawozem"
     assert attrs["task_1_button_1"] == "Podlane z nawozem"
     assert attrs["task_1_button_2"] == "Podlane bez nawozu"
+    assert attrs["task_1_button_3"] == "Wilgotna, nie podlewam"
     assert attrs["task_2_action"] is None and attrs["task_2_button_1"] is None
     (task,) = attrs["tasks"]
     assert task["type"] == "water"
-    assert [b["action"] for b in task["buttons"]] == ["fed", "done"]
+    assert [b["action"] for b in task["buttons"]] == ["fed", "done", "moist"]
 
 
 async def test_press_task_button_records_the_user(

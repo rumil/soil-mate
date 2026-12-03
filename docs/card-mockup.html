@@ -183,7 +183,7 @@ const T = {
 const L = {
   pl: {
     action: { water: "Podlej", check_soil: "Sprawdź ziemię palcem", fertilize: "Podaj nawóz", air: "Za suche powietrze", repot: "Przesadź" },
-    button: { watered: "Podlane", dry: "Sucha, podlana", moist: "Wciąż wilgotna", fertilized: "Nawóz podany", done: "Zrobione" },
+    button: { watered: "Podlane", dry: "Sucha, podlana", moist: "Wilgotna, nie podlewam", fertilized: "Nawóz podany", done: "Zrobione" },
     why: { below_threshold: "Ziemia 18%, próg 24%", estimated_check: "Szacunek, brak czujnika", air_too_dry: "Powietrze ok. 34%, potrzeba 50%", routine_fertilize: "Raz na 4 tygodnie w sezonie" },
     status: { water_now: "Podlej teraz", water_soon: "Podlej wkrótce", ok: "OK", check_soil: "Sprawdź ziemię", fertilize: "Pora na nawóz" },
     next: { today: "Podlewanie dziś", tomorrow: "Podlewanie jutro", days: n => `Podlewanie za ${n} dni`, check_today: "Sprawdzenie dziś" },
@@ -205,7 +205,7 @@ const L = {
   },
   en: {
     action: { water: "Water", check_soil: "Check the soil with a finger", fertilize: "Fertilize", air: "Air too dry", repot: "Repot" },
-    button: { watered: "Watered", dry: "Dry, watered", moist: "Still moist", fertilized: "Fertilized", done: "Done" },
+    button: { watered: "Watered", dry: "Dry, watered", moist: "Still moist, not watering", fertilized: "Fertilized", done: "Done" },
     why: { below_threshold: "Soil 18%, threshold 24%", estimated_check: "Estimate, no sensor", air_too_dry: "Air about 34%, needs 50%", routine_fertilize: "Every 4 weeks in season" },
     status: { water_now: "Water now", water_soon: "Water soon", ok: "OK", check_soil: "Check the soil", fertilize: "Fertilize" },
     next: { today: "Water today", tomorrow: "Water tomorrow", days: n => `Water in ${n} days`, check_today: "Check today" },
@@ -382,7 +382,7 @@ function renderNotes() {
     ["Nawóz podany", "Fertilized", pl ? "przycisk zadania nawożenia" : "button of the fertilizing task", true],
     ["Pora na nawóz", "Fertilize", pl ? "status rośliny (dziś: Nawieź)" : "plant status (today: Nawieź)", true],
     ["Podlane", "Watered", pl ? "przycisk: Podlej" : "button: Water", true],
-    ["Sucha, podlana / Wciąż wilgotna", "Dry, watered / Still moist", pl ? "przyciski: Sprawdź ziemię bez czujnika" : "buttons: Check the soil without a sensor", false],
+    ["Sucha, podlana / Wilgotna, nie podlewam", "Dry, watered / Still moist, not watering", pl ? "przyciski: Sprawdź ziemię" : "buttons: Check the soil", false],
     ["Sprawdzone", "Checked", pl ? "przycisk: Sprawdź ziemię z czujnikiem, przędziorki, temperatura, odpływ" : "button: Check the soil with a sensor, spider mites, temperature, drainage", true],
     ["Zroszone / Wyczyszczone / Przesadzone / Przycięte / Obrócone", "Misted / Cleaned / Repotted / Pruned / Rotated", pl ? "przyciski pozostałych rutyn" : "buttons of the other routines", true],
     ["Zrobione", "Done", pl ? "przycisk: Za suche powietrze, zadanie własne" : "button: Air too dry, custom task", false],

@@ -320,6 +320,7 @@ class PlantCoordinator(DataUpdateCoordinator[PlantSnapshot]):
                 learned_threshold=self.pot.threshold,
                 forecast=self.pot.forecast,
                 cycle_start=self.pot.cycle_start,
+                last_check=checks[-1] if (checks := manager.checks(self.plant_id)) else None,
                 local_tz=dt_util.get_default_time_zone(),
             )
         )

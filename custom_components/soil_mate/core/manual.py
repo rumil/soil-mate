@@ -54,6 +54,8 @@ class CheckAnswer(StrEnum):
 class Check:
     at: datetime
     answer: CheckAnswer
+    # The soil sensor's reading at the answer (pots with a sensor, D-098); None without one.
+    moisture: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -126,8 +126,9 @@ class RecordCareTool(llm.Tool):
     name = "soil_mate_record_care"
     description = (
         "Record what the user did for a plant, e.g. 'I watered the ficus' (watering), 'I fed the "
-        "pilea' (fertilizing). For plants without a soil sensor, after checking the soil use "
-        "'soil_dry_watered' (it was dry and was watered) or 'soil_still_moist'. Confirm briefly."
+        "pilea' (fertilizing). After checking the soil by touch use 'soil_dry_watered' (it was "
+        "dry and was watered) or 'soil_still_moist' (not watered; Soil Mate asks again later). "
+        "Confirm briefly."
     )
     parameters = probatio.Schema(
         {

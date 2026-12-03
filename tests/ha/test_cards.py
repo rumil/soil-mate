@@ -88,7 +88,11 @@ async def test_cards_get_plants_tasks_and_texts(
     assert task["action"] == "Podlej" and task["target"] == "Monstera"
     assert task["why"] == "Ziemia 12%, poniżej minimum"
     assert task["description"].startswith("Wilgotność ziemi 12%")
-    assert task["buttons"] == [{"action": "done", "label": "Podlane", "primary": True}]
+    assert task["description"].endswith("Soil Mate zapyta znowu, gdy ziemia bardziej przeschnie.")
+    assert task["buttons"] == [
+        {"action": "done", "label": "Podlane", "primary": True},
+        {"action": "moist", "label": "Wilgotna, nie podlewam", "primary": False},
+    ]
     assert task["device_ids"] == [device.id] and task["level"] == "critical"
     assert data["texts"]["tasks_title"] == "To do"
     assert data["task_language"] == "pl"
