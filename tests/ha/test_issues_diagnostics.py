@@ -10,6 +10,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.soil_mate.const import DOMAIN
 from custom_components.soil_mate.diagnostics import async_get_config_entry_diagnostics
+from custom_components.soil_mate.knowledge.library import LIBRARY_DIR
 
 from .conftest import FakeSensor, plant_subentry
 
@@ -77,5 +78,5 @@ async def test_diagnostics_redacts_secrets(
     diag = await async_get_config_entry_diagnostics(hass, entry)
     assert diag["options"]["openplantbook_client_secret"] == "**REDACTED**"
     assert diag["options"]["openplantbook_client_id"] == "**REDACTED**"
-    assert diag["library_species"] == 40
+    assert diag["library_species"] == len(list(LIBRARY_DIR.glob("*.json")))
     assert diag["plants"]["p1"]["profile"]["fields"]["watering_style"]["origin"] == "library"
